@@ -60,7 +60,7 @@ def msg(
 
 
 def test_feature_names_are_unique_and_complete() -> None:
-    assert len(FEATURE_NAMES) == len(set(FEATURE_NAMES)) == 19
+    assert len(FEATURE_NAMES) == len(set(FEATURE_NAMES)) == 21  # v2: 19 + 2 write counts
     assert set(window_features([], CTX, 1)) == set(FEATURE_NAMES)
 
 
@@ -94,14 +94,25 @@ def test_sequence_gaps_repeats_backwards_with_wraparound() -> None:
     # (sys 1, comp 1): 254 -> 255 ok, 255 -> 0 ok (wraps at 255), 0 -> 0 repeat,
     # 0 -> 3 gap (2 frames missing), 3 -> 1 backwards ((1 - 3) mod 256 = 254).
     # (sys 255, comp 190) runs 7 -> 8 interleaved and must not disturb sys 1's counting.
-    seqs = [(1, 1, 254), (255, 190, 7), (1, 1, 255), (1, 1, 0), (255, 190, 8), (1, 1, 0)]
+    seqs = [
+        (1, 1, 254),
+        (255, 190, 7),
+        (1, 1, 255),
+        (1, 1, 0),
+        (255, 190, 8),
+        (1, 1, 0),
+    ]
     seqs += [(1, 1, 3), (1, 1, 1)]
     msgs = [
         msg(10 + i * 0.01, sys_id=s, comp_id=c, seq=q, src=GCS if s == 255 else DRONE)
         for i, (s, c, q) in enumerate(seqs)
     ]
     f = window_features(msgs, CTX, 1)
-    assert (f["seq_gap_count"], f["seq_repeat_count"], f["seq_backwards_count"]) == (1, 1, 1)
+    assert (f["seq_gap_count"], f["seq_repeat_count"], f["seq_backwards_count"]) == (
+        1,
+        1,
+        1,
+    )
 
 
 def test_unknown_sys_ids_endpoints_and_endpoints_per_sysid() -> None:
@@ -128,10 +139,33 @@ def test_unsigned_commands_and_command_ratio() -> None:
     f = window_features(msgs, CTX, 1)
     assert f["unsigned_command_count"] == 2  # COMMAND_LONG + SET_MODE, both unsigned
     assert f["command_ratio"] == 0.75  # 3 commands / 4 messages
+    assert f["unknown_param_write_count"] == f["unknown_mission_write_count"] == 0
+
+
+def test_param_and_mission_writes_from_unknown_senders() -> None:
+    """v2 (ADR-0005): parameter writes / mission uploads from a sender outside the system."""
+    msgs = [
+        msg(10.0, msg_type="PARAM_SET", sys_id=255, src=GCS),  # the real GCS: not counted
+        msg(10.1, msg_type="PARAM_SET", sys_id=42, src=ATTACKER, seq=1),  # unknown sys_id+endpoint
+        msg(10.2, msg_type="PARAM_SET", sys_id=255, src=ATTACKER, seq=2),  # GCS sys_id, new port
+        msg(10.3, msg_type="PARAM_REQUEST_READ", sys_id=42, src=ATTACKER, seq=3),  # a read
+        msg(10.4, msg_type="MISSION_COUNT", sys_id=42, src=ATTACKER, seq=4),
+        msg(10.5, msg_type="MISSION_ITEM_INT", sys_id=42, src=ATTACKER, seq=5),
+        msg(10.6, msg_type="MISSION_ITEM_INT", sys_id=255, src=GCS, seq=6),  # the real GCS
+        msg(10.7, msg_type="MISSION_REQUEST_INT", seq=7),  # the drone asking: not an upload
+    ]
+    f = window_features(msgs, CTX, 1)
+    assert f["unknown_param_write_count"] == 2  # the 2 PARAM_SET from the attacker's port
+    assert f["unknown_mission_write_count"] == 2  # MISSION_COUNT + 1 item from the attacker
+    assert f["unsigned_command_count"] == 6  # every PARAM_SET + mission write, any sender
 
 
 def test_duplicate_frames_by_raw_bytes_and_by_content() -> None:
-    raw = [msg(10.0, raw_hex="fd01"), msg(10.1, raw_hex="fd01"), msg(10.2, raw_hex="fd02")]
+    raw = [
+        msg(10.0, raw_hex="fd01"),
+        msg(10.1, raw_hex="fd01"),
+        msg(10.2, raw_hex="fd02"),
+    ]
     assert window_features(raw, CTX, 1)["duplicate_frame_count"] == 1  # 3 frames, 2 distinct
 
     same = [msg(10.0, seq=5, payload={"a": 1}), msg(10.1, seq=5, payload={"a": 1})]
@@ -151,7 +185,13 @@ def test_time_boot_regressions_only_for_the_drone() -> None:
         # another component of the drone has its own counter: 50 after 1100 is not a regression
         msg(10.4, comp_id=2, msg_type="ATTITUDE", payload={"time_boot_ms": 50}),
         # a different system is ignored
-        msg(10.5, sys_id=42, msg_type="ATTITUDE", payload={"time_boot_ms": 1}, src=ATTACKER),
+        msg(
+            10.5,
+            sys_id=42,
+            msg_type="ATTITUDE",
+            payload={"time_boot_ms": 1},
+            src=ATTACKER,
+        ),
     ]
     assert window_features(msgs, CTX, 1)["time_boot_regressions"] == 1
 

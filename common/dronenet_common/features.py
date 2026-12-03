@@ -21,6 +21,10 @@ Definitions (n = messages in the window):
 - ``endpoints_per_sysid_max``: max over sys_ids of the number of distinct (src_ip, src_port)
 - ``unsigned_command_count``: command-type messages (:data:`COMMAND_TYPES`) that are not signed
 - ``command_ratio``: command-type messages / n (0 if n = 0)
+- ``unknown_param_write_count``: PARAM_SET messages from an unknown sender (sys_id or endpoint not
+  known; v2)
+- ``unknown_mission_write_count``: mission-upload messages (:data:`MISSION_WRITE_TYPES`) from an
+  unknown sender (v2)
 - ``duplicate_frame_count``: n - number of distinct frames (raw bytes, or header+payload if no
   raw_hex)
 - ``time_boot_regressions``: pairs of consecutive messages from the drone (sys_id = drone_id), per
@@ -44,7 +48,10 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any, Protocol
 
-FEATURES_VERSION = 1
+# v2 (ADR-0005): + unknown_param_write_count, unknown_mission_write_count ("param write / mission
+# upload from an unknown endpoint" in CLAUDE.md's attack -> signal table; v1 could not tell a
+# PARAM_SET from a COMMAND_LONG, nor who sent it).
+FEATURES_VERSION = 2
 WINDOW_S = 1.0
 HOP_S = 0.1
 EARTH_RADIUS_M = 6_371_008.8
@@ -68,6 +75,11 @@ COMMAND_TYPES: frozenset[str] = frozenset(
     }
 )
 
+PARAM_WRITE_TYPES: frozenset[str] = frozenset({"PARAM_SET"})
+MISSION_WRITE_TYPES: frozenset[str] = frozenset(
+    {"MISSION_COUNT", "MISSION_ITEM", "MISSION_ITEM_INT", "MISSION_CLEAR_ALL"}
+)
+
 FEATURE_NAMES: tuple[str, ...] = (
     "msg_rate",
     "size_mean",
@@ -83,6 +95,8 @@ FEATURE_NAMES: tuple[str, ...] = (
     "endpoints_per_sysid_max",
     "unsigned_command_count",
     "command_ratio",
+    "unknown_param_write_count",
+    "unknown_mission_write_count",
     "duplicate_frame_count",
     "time_boot_regressions",
     "gps_max_speed",
@@ -233,6 +247,15 @@ def window_features(
     commands = [m for m in msgs if m.msg_type in COMMAND_TYPES]
     out["unsigned_command_count"] = float(sum(not m.signed for m in commands))
     out["command_ratio"] = len(commands) / n
+    unknown = [
+        m
+        for m in msgs
+        if m.sys_id not in ctx.known_sys_ids or (m.src_ip, m.src_port) not in ctx.known_endpoints
+    ]
+    out["unknown_param_write_count"] = float(sum(m.msg_type in PARAM_WRITE_TYPES for m in unknown))
+    out["unknown_mission_write_count"] = float(
+        sum(m.msg_type in MISSION_WRITE_TYPES for m in unknown)
+    )
 
     out["duplicate_frame_count"] = float(n - len({_frame_key(m) for m in msgs}))
     out["time_boot_regressions"] = float(_time_boot_regressions(msgs, drone_id))
@@ -253,6 +276,8 @@ class WindowResult:
     window_end: float
     n_messages: int
     features: dict[str, float]
+    # The window's messages, oldest first (inference cites them as alert evidence).
+    messages: tuple[MessageLike, ...] = field(default=(), repr=False, compare=False)
 
 
 class SlidingWindows:
@@ -281,7 +306,11 @@ class SlidingWindows:
             buf.popleft()
         msgs = [m for m in buf if m.ts <= window_end]
         return WindowResult(
-            drone_id, window_end, len(msgs), window_features(msgs, self.ctx, drone_id)
+            drone_id,
+            window_end,
+            len(msgs),
+            window_features(msgs, self.ctx, drone_id),
+            tuple(msgs),
         )
 
 
