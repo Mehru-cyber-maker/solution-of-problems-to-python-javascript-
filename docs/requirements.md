@@ -418,16 +418,16 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-13 | M | 3b | `attacks/tests/test_reproducible.py` (same seed → same packets) | M-16 |
 | FR-14 | M | 3b | `attacks/tests/test_normal_flight.py` + dataset report | M-4 |
 | FR-15 | M | 3c | `ml/tests/test_dataset_builder.py` (fixture streams → expected labelled windows, hash) | T4 |
-| FR-16 | M | 3a, 3c | `common/tests/test_features.py` (hand-computed values) + `ml/tests/test_train_serve_parity.py` | M-1 |
+| FR-16 | M | 3a, 3c | `common/tests/test_features.py` (hand-computed values) + `ml/tests/test_inference_engine.py::test_train_serve_parity` | M-1 |
 | FR-17 | M | 3c | `ml/tests/test_split.py` (no run appears in both train and test) | M-1 |
 | FR-18 | M | 3c | `ml/tests/test_baseline.py` + evaluation report | M-6 |
 | FR-19 | M | 3c | `ml/tests/test_classifier.py` (calibration, 9 classes) | M-1, M-2, M-3 |
 | FR-20 | S | 3c | `ml/tests/test_anomaly.py` (unseen-variant experiment) | T14 |
 | FR-21 | C | 11 | `ml/tests/test_autoencoder.py` | — |
-| FR-22 | M | 3c | `ml/tests/test_mlflow_logging.py` (local file store) | M-16 |
-| FR-23 | M | 3c | `ml/tests/test_inference.py` (sliding window, contract-valid alerts, components) | M-5 |
+| FR-22 | M | 3c | `ml/tests/test_mlflow_logging.py` (local SQLite store) | M-16 |
+| FR-23 | M | 3c | `ml/tests/test_inference_engine.py` (sliding window, contract-valid alerts, components) + `ml/tests/test_service.py` | M-5 |
 | FR-24 | M | 3c | `ml/tests/test_fast_path_rules.py` | M-5 |
-| FR-25 | M | 3c | `ml/tests/test_dedup.py` | T10 |
+| FR-25 | M | 3c | `ml/tests/test_inference_engine.py::test_dedup_one_alert_per_key_with_growing_evidence` | T10 |
 | FR-26 | M | 3c, 6 | `ml/tests/test_thresholds_reload.py` | US-A4 |
 | FR-27 | M | 4 | `backend/tests/test_auth.py` (login, expiry, refresh rotation) | US-A5 |
 | FR-28 | M | 4 | `backend/tests/integration/test_migrations.py` (upgrade/downgrade, testcontainers) | — |
