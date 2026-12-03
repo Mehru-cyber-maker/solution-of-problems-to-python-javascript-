@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 3a — Sensor (done on branch `phase-3a-sensor`, based on `phase-2-requirements`)
+- **Current phase:** Phase 3b — Attack simulator (done on branch `phase-3b-attacks`, based on `phase-3a-sensor`)
 - **Last updated:** 2026-12-03
 
 ## Phase checklist
@@ -13,7 +13,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 1 | Workspace setup | ✅ Implemented — `docker compose up` health + first CI run still to verify |
 | 2 | Requirements | ✅ `docs/requirements.md` — 65 FR, 34 NFR, 17 metrics, all traced |
 | 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
-| 3b | Attack simulator | ☐ |
+| 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
 | 3c | Dataset and ML | ☐ |
 | 4 | Backend and tools | ☐ |
 | 5 | Sentinel agent | ☐ |
@@ -151,10 +151,55 @@ developer machine: real SITL flight through the proxy (QGC and `gcs_fly.py`), `m
 record `fixtures/sitl_normal_3drones.jsonl`, measure the real per-drone message rate (assumption A5, ≤ 250 msg/s),
 MinIO upload against the compose MinIO, `docker build -f sensor/Dockerfile .`.
 
+## Phase 3b — Attack simulator (2026-12-03, branch `phase-3b-attacks`)
+Decisions (approved with the plan): injection is **through the sensor's proxy ports** (attacker sockets send to
+the proxy, so traffic flows through the inline proxy exactly as in the demo, not straight at the drone/GCS);
+dataset matrix is **8 attack types × 3 parameter sets × 3 seeds = 72 runs**.
+
+Built (`attacks/`, package `dronenet_attacks`):
+- `guard.py` — localhost guard (FR-11): resolves every address a target maps to and refuses before any socket
+  opens unless all are in `127.0.0.0/8`, `::1` or the compose subnet `172.28.0.0/16`; DNS-rebinding (mixed
+  loopback + public) refused; `ATTACK_ALLOWED_CIDR` widening must itself be private/loopback.
+- `config.py` — env-driven caps (FR-12: `ATTACK_MAX_RATE_HZ` 200, `ATTACK_MAX_DURATION_S` 120) and the sensor
+  port map (ADR-0003): inject *as GCS* → proxy GCS side `14560+i`; *as drone* → proxy drone side `14540+i`.
+- `scenarios.py` — Pydantic scenario schema (FR-8/FR-13): `scenario_id`, `seed`, `normal_prelude_s`, `phases`
+  (type, duration, target, attacker endpoint, optional role/rate/params); rejects unknown keys and `normal`.
+- `frames.py` — MAVLink frame builder (advances `seq` itself, which pymavlink's `pack()` does not) and a seeded,
+  jittered packet scheduler; generators are pure and reproduce byte-for-byte from a seed (FR-13).
+- `generators.py` — 8 attack generators (command injection with COMMAND_LONG / SET_MODE / RC override / gimbal
+  variants, replay, flooding, spoofed sys_id, GPS / param / mission / telemetry tampering). Component scenarios
+  (RC override, motor test, companion, gimbal, geofence, telemetry IMU/alt/battery, FR-9) are a core type with
+  specific `params`, so the label's `attack_type` stays correct.
+- `normal.py` — normal-flight generator (FR-14): per-drone PX4-like telemetry + GCS 1 Hz heartbeat and **hard
+  negatives** (mode change, mission upload, parameter-list read from the real GCS).
+- `labels.py` — `start`/`end` label pair to `mav:labels` with the `end` in a `finally` (FR-10: Ctrl-C, crash and
+  clean finish all pair); one `run_id` per run.
+- `sender.py`, `runner.py` — one UDP socket per source port; runner checks the guard first, plays the normal
+  prelude then each phase, clamps rate/duration to the caps, and installs a SIGINT/SIGTERM kill switch.
+- `dataset.py` — 72-scenario matrix with a stable `dataset_hash` (M-16); `__main__.py` — CLI `run` / `dataset`
+  with `--dry-run`. `scenarios/` — 16 YAML files (8 core + 8 component variants).
+
+| Acceptance criterion | Result |
+|---|---|
+| CLI `python -m attacks run scenarios/<file>.yaml` + `dataset` + `--dry-run` | ✅ `run`, `dataset --seeds`, `--dry-run` all work; non-local target exits 2 with a clear message |
+| 8 attack types run against SITL and are labelled | ✅ `test_scenarios.py` runs each type through a fake SITL UDP listener and asserts a start/end pair |
+| Component scenarios (FR-9) | ✅ 16 scenario files load; `test_component_scenarios_map_to_the_expected_core_type` |
+| `end` label always written (Ctrl-C/crash) | ✅ `test_labels.py` (body raises, KeyboardInterrupt, clean) |
+| Non-local targets refused, with a test | ✅ `test_guard.py` (IPv4/IPv6 literals, DNS names, compose subnet, public refusal, rebinding) |
+| Rate + duration caps enforced | ✅ `test_limits.py` (YAML over-asks → clamped to env caps) |
+| Reproducible from a seed | ✅ `test_reproducible.py` (same seed → identical bytes); dataset hash stable (`d731b4cd…c47a97`) |
+| Normal-flight generator with hard negatives | ✅ `test_normal_flight.py` |
+| `make lint` + `make test` | ✅ lint clean (ruff + black); **83 passed**, 93 % coverage |
+
+Measured here, not on PX4: tests use `fakeredis`, a fake SITL UDP listener and a no-wait clock — no PX4, Docker
+or network. Still to do on the developer machine: run a scenario against real PX4 SITL with the sensor proxy up
+and confirm the injected traffic appears on `mav:messages` and the labels on `mav:labels`; run the 72-scenario
+`dataset` to record raw traffic for Phase 3c; `docker build -f attacks/Dockerfile .`.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat), then the Phase 3a checks above: 3 PX4 instances → `mavlink stop -u 18570+i` →
    `python -m sensor` → `scripts/gcs_fly.py` / QGroundControl → `scripts/record_fixture.py`. Instructions in
    `sensor/README.md`.
 3. Push the phase branches to GitHub, check CI, open one PR per phase.
-4. Phase 3b — Attack simulator.
+4. Phase 3c — Dataset and ML (build the dataset from `mav:messages` + `mav:labels`, train the baseline + models).

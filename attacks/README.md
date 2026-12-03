@@ -1,33 +1,78 @@
 # Attacks — local attack simulator
 
-**Status:** skeleton (Phase 1). Implemented in Phase 3b — see `PROMPTS.md`.
+**Status:** implemented (Phase 3b).
 
 ## Purpose
-Runs predefined attack scenarios (`scenarios/*.yaml`) against the **local PX4 SITL simulation only**:
-command injection, replay, flooding, spoofed sys_id, GPS/param/mission/telemetry tampering. Every run writes
-`start`/`end` labels to Redis stream `mav:labels` (the `end` label is written in a `finally`, also on Ctrl-C).
+Runs predefined attack scenarios (`scenarios/*.yaml`) against the **local PX4 SITL simulation only** and
+produces labelled traffic for the detector: command injection, replay, flooding, spoofed sys_id, and
+GPS / param / mission / telemetry tampering. Every run writes a `start`/`end` label pair to Redis stream
+`mav:labels` (the `end` label is written in a `finally`, so it is emitted on a clean finish, a crash **and**
+Ctrl-C), which the Phase 3c dataset builder uses to bound each attack interval.
 
-Safety (enforced in code, with tests, in Phase 3b): targets are resolved and refused unless they are in
-127.0.0.0/8, ::1 or the compose subnet; packet rate and duration are capped; no RF/hardware attacks, ever.
+Packets are injected **through the sensor's proxy ports** (not straight at the drone or GCS), so the traffic
+flows through the inline proxy exactly as it will in the live demo and appears on `mav:messages`.
 
-## Run
+## Safety (enforced in code, with tests)
+- **Local targets only** (`attacks/guard.py`, FR-11 / NFR-21): the target host is resolved to every IP it
+  maps to, and the run is refused before a socket is opened unless *all* of them fall inside `127.0.0.0/8`,
+  `::1` or the compose subnet `172.28.0.0/16`. A hostname that resolves to both a loopback and a public
+  address (DNS rebinding) is refused. The only widening is `ATTACK_ALLOWED_CIDR`, which must itself be a
+  private/loopback range.
+- **Hard caps** (`attacks/config.py`, FR-12): `ATTACK_MAX_RATE_HZ` (default 200) and `ATTACK_MAX_DURATION_S`
+  (default 120) clamp every phase regardless of what the YAML asks for.
+- **Kill switch**: SIGINT/SIGTERM set a stop flag; in-flight sends stop and the `end` label is still written.
+- **MAVLink-level only**: no RF, hardware or firmware attacks — ever. Those stay documentation-only.
+
+## Usage
 ```bash
 # from the repo root, once:
-make setup                      # .venv with every Python service + dronenet_common (editable)
-.venv/bin/python -m attacks
+make setup                       # .venv with every Python service + dronenet_common (editable)
+
+# run one scenario against local SITL (writes labels to mav:labels):
+.venv/bin/python -m attacks run scenarios/command_injection.yaml
+
+# see exactly what a scenario would send, without sending or touching Redis:
+.venv/bin/python -m attacks run scenarios/replay.yaml --dry-run
+
+# build the full dataset matrix (8 attack types x 3 param sets x N seeds) and run it:
+.venv/bin/python -m attacks dataset --seeds 1,2,3
+.venv/bin/python -m attacks dataset --seeds 1,2,3 --dry-run   # preview + print the matrix hash
 
 # container (build context is the repo root):
 docker build -f attacks/Dockerfile -t dronenet/attacks .
 ```
+A non-local target exits with code 2 and a message naming the offending address.
+
+## Configuration (environment)
+| Variable | Default | Meaning |
+|---|---|---|
+| `ATTACK_TARGET_HOST` | `127.0.0.1` | target host (must resolve inside the allowed networks) |
+| `ATTACK_MAX_RATE_HZ` | `200` | hard per-phase packet-rate cap |
+| `ATTACK_MAX_DURATION_S` | `120` | hard per-phase duration cap |
+| `ATTACK_ALLOWED_CIDR` | — | comma-separated extra private/loopback ranges to allow |
+| `SENSOR_DRONES` | `3` | number of simulated drones |
+| `SENSOR_LISTEN_BASE_PORT` | `14540` | proxy drone side (inject **as a drone** to reach the GCS) |
+| `SENSOR_GCS_SIDE_BASE_PORT` | `14560` | proxy GCS side (inject **as the GCS** to reach drone `i`) |
+| `REDIS_URL` | `redis://localhost:6379/0` | where labels are written |
+
+Drone `i` (0-based) has `sys_id = i + 1`; see ADR-0003 for the full port map.
+
+## Scenario file format
+See [`scenarios/README.md`](../scenarios/README.md). A scenario is validated by a Pydantic schema
+(`attacks/scenarios.py`): a `scenario_id`, a `seed`, an optional `normal_prelude_s`, and one or more
+`phases`, each with an `attack_type`, `duration_s`, `target_sys_id`, an `attacker` endpoint, and optional
+`role`, `rate_hz` and type-specific `params`.
 
 ## Test and lint
 ```bash
 make -C attacks test PYTHON=$PWD/.venv/bin/python
 make -C attacks lint PYTHON=$PWD/.venv/bin/python
 ```
-Tests never need PX4, Docker or the network: they use `fixtures/` and mocks. Live tests are opt-in (`-m live`).
+Tests never need PX4, Docker or the network: they use `fakeredis`, a fake SITL UDP listener and a no-wait
+clock, so the suite is deterministic and fast. Generators are pure functions and are asserted to reproduce
+byte-for-byte from a seed. Live tests are opt-in (`-m live`).
 
 ## Dependencies
-`dronenet_common` (from `../common`) is installed next to this package, not declared as a pip
-dependency, so pip can never resolve it from PyPI (dependency-confusion guard, ADR-0001).
-Runtime dependencies arrive in Phase 3b: pymavlink, redis, pyyaml.
+`dronenet_common` (from `../common`) is installed next to this package, not declared as a pip dependency, so
+pip can never resolve it from PyPI (dependency-confusion guard, ADR-0001). Runtime dependencies: `pymavlink`,
+`redis`, `PyYAML`.

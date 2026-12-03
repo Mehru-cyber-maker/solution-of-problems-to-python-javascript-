@@ -411,7 +411,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-6 | M | 3a, 6 | `sensor/tests/test_control.py::test_protected_endpoints_are_never_blocked` | T1, M-8 |
 | FR-7 | S | 3a | `sensor/tests/test_pcap.py` | US-N5 |
 | FR-8 | M | 3b | `attacks/tests/test_scenarios.py` (each of 8 types loads and runs against a fake SITL) | M-1 |
-| FR-9 | S | 3b | `attacks/tests/test_scenarios.py::test_component_scenarios` | US-N7 |
+| FR-9 | S | 3b | `attacks/tests/test_scenarios.py::test_component_scenarios_map_to_the_expected_core_type` | US-N7 |
 | FR-10 | M | 3b | `attacks/tests/test_labels.py` (start/end pairing, Ctrl-C, crash) | FR-15 |
 | FR-11 | M | 3b | `attacks/tests/test_guard.py` (IPv4/IPv6, DNS names, compose subnet, refusals) | NFR-21 |
 | FR-12 | M | 3b | `attacks/tests/test_limits.py` | NFR-21 |
