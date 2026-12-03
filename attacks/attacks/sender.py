@@ -1,0 +1,60 @@
+"""UDP senders. The real one binds a socket per source port so the sensor sees the right (ip, port);
+the dry-run one records what would be sent without touching the network.
+"""
+
+from __future__ import annotations
+
+import logging
+import socket
+from typing import Protocol
+
+log = logging.getLogger("attacks.sender")
+
+
+class Sender(Protocol):
+    def send(self, dest_port: int, src_port: int, data: bytes) -> None: ...
+    def close(self) -> None: ...
+
+
+class UdpSender:
+    """Sends from a fixed source port per endpoint (bound once, reused)."""
+
+    def __init__(self, host: str = "127.0.0.1") -> None:
+        self.host = host
+        self._socks: dict[int, socket.socket] = {}
+
+    def _sock(self, src_port: int) -> socket.socket:
+        sock = self._socks.get(src_port)
+        if sock is None:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                sock.bind((self.host, src_port))
+            except OSError as exc:
+                sock.close()
+                raise OSError(
+                    f"cannot bind attacker source port {src_port} on {self.host}: {exc}. "
+                    "Is a real PX4/GCS or another run already using it?"
+                ) from exc
+            self._socks[src_port] = sock
+        return sock
+
+    def send(self, dest_port: int, src_port: int, data: bytes) -> None:
+        self._sock(src_port).sendto(data, (self.host, dest_port))
+
+    def close(self) -> None:
+        for sock in self._socks.values():
+            sock.close()
+        self._socks.clear()
+
+
+class DryRunSender:
+    """Records sends instead of transmitting; used by ``--dry-run`` and some tests."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[int, int, bytes]] = []
+
+    def send(self, dest_port: int, src_port: int, data: bytes) -> None:
+        self.sent.append((dest_port, src_port, data))
+
+    def close(self) -> None:
+        pass
