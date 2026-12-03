@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Control",
+  "description": "Entry in Redis stream mav:control. Written ONLY by the backend approval endpoint after an admin approves; enforced by the sensor proxy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "control_id", "action", "approval_id", "match", "expires_at", "ts"],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "control_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "action": { "$ref": "defs.schema.json#/$defs/control_action" },
+    "approval_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "match": {
+      "description": "Sender to (un)block, derived from the alert's evidence packets — never from LLM text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src_ip", "src_port", "sys_id"],
+      "properties": {
+        "src_ip": { "$ref": "defs.schema.json#/$defs/ip" },
+        "src_port": { "$ref": "defs.schema.json#/$defs/port" },
+        "sys_id": { "$ref": "defs.schema.json#/$defs/mav_id" }
+      }
+    },
+    "expires_at": {
+      "description": "Epoch seconds when the block lapses (default 1 h after ts). Must be later than ts.",
+      "$ref": "defs.schema.json#/$defs/ts"
+    },
+    "ts": { "$ref": "defs.schema.json#/$defs/ts" }
+  }
+}

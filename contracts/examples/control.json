@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "control_id": "0d9c8b7a-6f5e-4d3c-b2a1-908172635445",
+  "action": "block_sender",
+  "approval_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "match": { "src_ip": "127.0.0.1", "src_port": 14999, "sys_id": 42 },
+  "expires_at": 1732878000.0,
+  "ts": 1732874400.0
+}

@@ -3,14 +3,14 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 1 — Workspace setup (plan proposed, awaiting approval)
+- **Current phase:** Phase 1 — Workspace setup (implemented on branch `phase-1-scaffold`; 2 checks need your machine)
 - **Last updated:** 2026-12-03
 
 ## Phase checklist
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Environment check | ⚠️ Partial — cloud container checked; PX4 SITL + Docker must be verified on the developer machine |
-| 1 | Workspace setup | ⏳ Plan proposed |
+| 1 | Workspace setup | ✅ Implemented — `docker compose up` health + first CI run still to verify |
 | 2 | Requirements | ☐ |
 | 3a | Sensor (MAVLink proxy) | ☐ |
 | 3b | Attack simulator | ☐ |
@@ -70,5 +70,31 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
 - Cloud sessions have no Docker daemon, no PX4, no Anthropic API key, no Ollama: compose/SITL/live-LLM steps are
   written and validated (`docker compose config`, unit tests with fixtures) here, and run for real on the developer machine.
 
+## Phase 1 — Workspace setup (2026-12-03, branch `phase-1-scaffold`)
+Built: monorepo layout; `docker-compose.yml` (Postgres 16 + TimescaleDB + pgvector, Redis 7, MinIO + bucket init,
+MLflow, optional Ollama profile; healthchecks + named volumes + fixed subnet 172.28.0.0/16); root `Makefile`;
+`.env.example`; `.python-version`, `.nvmrc`, `.gitignore`, `.editorconfig`, `ruff.toml`; pre-commit; GitHub Actions CI;
+READMEs; ADR-0001. `contracts/`: 8 JSON Schemas + examples. `common/` (`dronenet_common`): Pydantic models,
+schema validator, stream names/caps/encoding. Skeletons with Dockerfile, Makefile, README and placeholder tests:
+sensor, attacks, ml, backend (`app/` + `agent/`), web (Next.js 16 config, vitest, one tested config module).
+
+| Acceptance criterion | Result |
+|---|---|
+| `make lint` passes | ✅ all 6 services (ruff, black, eslint, prettier, tsc) |
+| `make test` passes, contract tests real | ✅ common 95 tests (99% coverage), 3 placeholder tests per Python service, 3 web tests |
+| pre-commit hooks pass on all files | ✅ |
+| `docker compose config` validates | ✅ (`make config`); fails with a clear message when `.env` is missing |
+| `docker compose up -d` → all healthy | ⏳ not runnable in the cloud container (no Docker daemon) — run `make up` on your machine |
+| CI green on first push | ⏳ no remote repository connected yet |
+| Dockerfile installs | ⚠️ simulated only (non-editable `pip install ./common ./sensor` + `DRONENET_CONTRACTS_DIR`); real `docker build` on your machine |
+
+Decisions (ADR-0001): stream entries are `{"data": "<json>"}`; WS `messages` items are `{"id", "msg"}`;
+models are strict for numbers/booleans; services don't declare `dronenet-common` as a pip dependency
+(dependency-confusion guard). Web: vitest 4 (vitest 5 needs Node ≥ 22), Vite pinned to 7 via `overrides`,
+TypeScript 5.9 and ESLint 9 (eslint-config-next compatibility).
+
 ## Next
-- Approve the Phase 1 plan, then scaffold the monorepo on branch `phase-1-scaffold`.
+1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
+2. Finish Phase 0: PX4 SITL heartbeat check (commands above).
+3. Push `phase-1-scaffold` to GitHub, check CI is green, open the Phase 1 PR.
+4. Then Phase 2 — Requirements (`docs/requirements.md`).

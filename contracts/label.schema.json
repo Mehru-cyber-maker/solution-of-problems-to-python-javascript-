@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Label",
+  "description": "Entry in Redis stream mav:labels, written by attacks/. Every start has a matching end (also on crash).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "label_id", "scenario_id", "run_id", "attack_type", "phase", "ts",
+    "target_sys_id", "attacker", "params"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "label_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "scenario_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+    "run_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "attack_type": { "$ref": "defs.schema.json#/$defs/attack_type" },
+    "phase": { "$ref": "defs.schema.json#/$defs/label_phase" },
+    "ts": { "$ref": "defs.schema.json#/$defs/ts" },
+    "target_sys_id": { "$ref": "defs.schema.json#/$defs/mav_id" },
+    "attacker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ip", "port", "sys_id"],
+      "properties": {
+        "ip": { "$ref": "defs.schema.json#/$defs/ip" },
+        "port": { "$ref": "defs.schema.json#/$defs/port" },
+        "sys_id": { "$ref": "defs.schema.json#/$defs/mav_id" }
+      }
+    },
+    "params": { "$ref": "defs.schema.json#/$defs/json_object" }
+  }
+}

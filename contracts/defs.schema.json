@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shared definitions",
+  "description": "Enums and formats shared by every DroneNet Sentinel contract. Change only with an ADR.",
+  "$defs": {
+    "schema_version": {
+      "description": "Contract version. Breaking changes bump it and get an ADR.",
+      "const": 1
+    },
+    "ts": {
+      "description": "Capture time, Unix epoch seconds (UTC), float. Never local time.",
+      "type": "number",
+      "minimum": 0
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "stream_id": {
+      "description": "Redis stream entry ID in mav:messages, e.g. 1732874400123-0. This is a message's ID.",
+      "type": "string",
+      "pattern": "^[0-9]+-[0-9]+$"
+    },
+    "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+    "mav_id": {
+      "description": "MAVLink system or component ID (uint8).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "ip": {
+      "description": "IPv4 or IPv6 address as text.",
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 45
+    },
+    "component_id": { "type": "string", "pattern": "^cmp_[a-z0-9_]+$" },
+    "attack_type": {
+      "description": "Attack class. Last three added by ADR-0002.",
+      "type": "string",
+      "enum": [
+        "normal",
+        "command_injection",
+        "replay",
+        "flooding",
+        "spoofed_sysid",
+        "gps_tampering",
+        "param_tampering",
+        "mission_tampering",
+        "telemetry_tampering"
+      ]
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["drone_to_gcs", "gcs_to_drone", "unknown"]
+    },
+    "alert_status": {
+      "type": "string",
+      "enum": ["open", "investigating", "awaiting_approval", "resolved", "dismissed"]
+    },
+    "label_phase": { "type": "string", "enum": ["start", "end"] },
+    "control_action": { "type": "string", "enum": ["block_sender", "unblock_sender"] },
+    "agent_mode": { "type": "string", "enum": ["investigation", "chat"] },
+    "agent_step_kind": {
+      "type": "string",
+      "enum": [
+        "thought",
+        "tool_call",
+        "tool_result",
+        "analysis",
+        "decision",
+        "approval_request",
+        "guardrail",
+        "report",
+        "answer",
+        "error",
+        "final"
+      ]
+    },
+    "severity": {
+      "description": "MIL-STD-882E hazard severity: I catastrophic, II critical, III marginal, IV negligible.",
+      "type": "string",
+      "enum": ["I", "II", "III", "IV"]
+    },
+    "likelihood": {
+      "description": "MIL-STD-882E probability: A frequent … E improbable (assuming unsigned MAVLink).",
+      "type": "string",
+      "enum": ["A", "B", "C", "D", "E"]
+    },
+    "impact_tag": {
+      "type": "string",
+      "enum": [
+        "loss_of_control",
+        "navigation_integrity",
+        "datalink",
+        "payload_isr",
+        "data_exposure",
+        "safety_failsafe"
+      ]
+    },
+    "mitigation_layer": { "type": "string", "enum": ["prevent", "detect", "respond", "recover"] },
+    "json_object": {
+      "description": "Free-form JSON object. Bytes are hex strings; NaN/Inf are encoded as null.",
+      "type": "object"
+    }
+  }
+}

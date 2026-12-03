@@ -1,0 +1,28 @@
+{
+  "type": "batch",
+  "seq": 1234,
+  "messages": [
+    {
+      "id": "1732874400123-0",
+      "msg": {
+        "schema_version": 1,
+        "ts": 1732874400.123,
+        "src_ip": "127.0.0.1",
+        "src_port": 14580,
+        "dst_port": 14550,
+        "sys_id": 1,
+        "comp_id": 1,
+        "seq": 42,
+        "msg_id": 0,
+        "msg_type": "HEARTBEAT",
+        "length": 9,
+        "signed": false,
+        "payload": { "type": 2, "autopilot": 12 },
+        "direction": "drone_to_gcs"
+      }
+    }
+  ],
+  "alerts": [],
+  "agent_steps": [],
+  "dropped": 0
+}

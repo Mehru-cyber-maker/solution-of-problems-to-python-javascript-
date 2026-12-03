@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WsFrame",
+  "description": "Frame sent on WebSocket /ws/live, batched every 100 ms. A slow client loses messages (never alerts or agent steps); the count is in dropped.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "seq", "messages", "alerts", "agent_steps", "dropped"],
+  "properties": {
+    "type": { "const": "batch" },
+    "seq": { "description": "Frame counter per connection; gaps mean lost frames.", "type": "integer", "minimum": 0 },
+    "messages": {
+      "description": "mav:messages entries with their stream ID (ADR-0001: envelope keeps the entry unchanged).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "msg"],
+        "properties": {
+          "id": { "$ref": "defs.schema.json#/$defs/stream_id" },
+          "msg": { "$ref": "mav_message.schema.json" }
+        }
+      }
+    },
+    "alerts": { "type": "array", "items": { "$ref": "alert.schema.json" } },
+    "agent_steps": { "type": "array", "items": { "$ref": "agent_step.schema.json" } },
+    "dropped": { "type": "integer", "minimum": 0 }
+  }
+}

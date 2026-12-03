@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "alert_id": "3f1c9a52-7d4e-4b8a-9c21-0e5f6a7b8c9d",
+  "ts": 1732874400.456,
+  "drone_id": 1,
+  "attack_type": "command_injection",
+  "score": 0.97,
+  "evidence_msg_ids": ["1732874400123-0"],
+  "shap_top_features": [["unknown_sys_id_count", 0.61], ["unsigned_command_count", 0.22]],
+  "model_version": "xgb-2026-12-01-a1b2",
+  "affected_components": ["cmp_fc"],
+  "status": "open"
+}

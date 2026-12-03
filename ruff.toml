@@ -1,0 +1,14 @@
+# Shared Ruff config for every Python service (service pyproject.toml files have no [tool.ruff],
+# so Ruff walks up to this file).
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "N", "PT", "TID"]
+ignore = []
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S101"]  # assert is how pytest works
+
+[lint.isort]
+known-first-party = ["dronenet_common", "sensor", "attacks", "ml", "app", "agent"]
