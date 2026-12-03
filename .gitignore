@@ -30,6 +30,8 @@ test-results/
 # ML artefacts and data (models > 50 MB and large captures never go in git)
 mlruns/
 mlartifacts/
+models/
+*.parquet
 *.pt
 *.pth
 *.onnx
