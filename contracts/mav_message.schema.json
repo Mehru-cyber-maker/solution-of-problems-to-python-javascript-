@@ -5,12 +5,16 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "ts", "src_ip", "src_port", "dst_port", "sys_id", "comp_id", "seq",
+    "schema_version", "ts", "drone_id", "src_ip", "src_port", "dst_port", "sys_id", "comp_id", "seq",
     "msg_id", "msg_type", "length", "signed", "payload", "direction"
   ],
   "properties": {
     "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
     "ts": { "$ref": "defs.schema.json#/$defs/ts" },
+    "drone_id": {
+      "description": "sys_id of the drone whose proxied link carried this frame (ADR-0003). Differs from sys_id when another sender (GCS, attacker) uses that link.",
+      "type": "integer", "minimum": 1, "maximum": 255
+    },
     "src_ip": { "$ref": "defs.schema.json#/$defs/ip" },
     "src_port": { "$ref": "defs.schema.json#/$defs/port" },
     "dst_port": { "$ref": "defs.schema.json#/$defs/port" },

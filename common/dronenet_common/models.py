@@ -110,6 +110,8 @@ class MavMessage(VersionedContract):
     """One decoded MAVLink frame. Its ID is the Redis stream entry ID, not a field."""
 
     ts: Ts
+    # sys_id of the drone whose proxied link carried the frame (ADR-0003).
+    drone_id: Annotated[int, Strict(), Field(ge=1, le=255)]
     src_ip: IpStr
     src_port: Port
     dst_port: Port
