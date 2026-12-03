@@ -1,0 +1,14 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/spoofed_sysid.yaml   (--dry-run to preview)
+scenario_id: spoofed_sysid
+description: Attacker uses the real GCS sys_id 255 from a new endpoint (T-TEL-02).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: spoofed_sysid
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 42
+    port: 14965
+  params: {}

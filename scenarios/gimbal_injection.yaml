@@ -1,0 +1,18 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/gimbal_injection.yaml   (--dry-run to preview)
+scenario_id: gimbal_injection
+description: Gimbal/camera command injection from an unknown endpoint (T-PAY-01).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: command_injection
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 42
+    port: 14973
+  params:
+    message: gimbal
+    command_params:
+    - 30
+    - 0
