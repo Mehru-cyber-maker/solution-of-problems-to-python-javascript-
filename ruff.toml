@@ -8,7 +8,9 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "N", "PT", "TID"]
 ignore = []
 
 [lint.per-file-ignores]
-"**/tests/**" = ["S101"]  # assert is how pytest works
+# assert is how pytest works; tests start fixed local binaries (redis-server, the sensor) and use
+# non-crypto randomness for port picking.
+"**/tests/**" = ["S101", "S603", "S607", "S311"]
 
 [lint.isort]
 known-first-party = ["dronenet_common", "sensor", "attacks", "ml", "app", "agent"]

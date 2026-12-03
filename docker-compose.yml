@@ -1,5 +1,6 @@
 # DroneNet Sentinel — infrastructure (Phase 1).
-# Application services (sensor, ml, backend, web) are added in their phases.
+# Application services (ml, backend, web) are added in their phases. The sensor has its own profile:
+#   docker compose --profile sensor up -d   (Linux: host networking, PX4 SITL on the same host)
 # PX4 SITL runs on the host: see CLAUDE.md "Commands".
 # Ports are published on 127.0.0.1 only (requirement NFR-17): nothing is reachable from the LAN.
 #
@@ -117,6 +118,50 @@ services:
         - "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"
     networks: [sentinel]
 
+  # Inline MAVLink proxy (Phase 3a, ADR-0003). Host networking: PX4 SITL and the GCS run on the host and use
+  # fixed loopback UDP ports. Linux only (Docker Desktop host networking differs) — or run it natively:
+  #   .venv/bin/python -m sensor
+  sensor:
+    build:
+      context: .
+      dockerfile: sensor/Dockerfile
+    profiles: ["sensor"]
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://127.0.0.1:${REDIS_PORT:-6379}/0
+      MINIO_ENDPOINT: http://127.0.0.1:${MINIO_API_PORT:-9000}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sentinel}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+      MINIO_BUCKET_PCAPS: ${MINIO_BUCKET_PCAPS:-pcaps}
+      SENSOR_DRONES: ${SENSOR_DRONES:-3}
+      SENSOR_LISTEN_HOST: ${SENSOR_LISTEN_HOST:-127.0.0.1}
+      SENSOR_LISTEN_BASE_PORT: ${SENSOR_LISTEN_BASE_PORT:-14540}
+      SENSOR_DRONE_HOST: ${SENSOR_DRONE_HOST:-127.0.0.1}
+      SENSOR_DRONE_BASE_PORT: ${SENSOR_DRONE_BASE_PORT:-14580}
+      SENSOR_GCS_SIDE_BASE_PORT: ${SENSOR_GCS_SIDE_BASE_PORT:-14560}
+      SENSOR_GCS_HOST: ${SENSOR_GCS_HOST:-127.0.0.1}
+      SENSOR_GCS_PORT: ${SENSOR_GCS_PORT:-14550}
+      SENSOR_SOCKET_RCVBUF: ${SENSOR_SOCKET_RCVBUF:-4194304}
+      SENSOR_PCAP_DIR: /var/spool/dronenet-pcaps
+      SENSOR_METRICS_HOST: 127.0.0.1
+      SENSOR_METRICS_PORT: ${SENSOR_METRICS_PORT:-9101}
+    volumes:
+      - pcapspool:/var/spool/dronenet-pcaps
+    healthcheck:
+      <<: *hc
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ['SENSOR_METRICS_PORT'], timeout=3)"
+
   # Optional offline LLM fallback for the agent: docker compose --profile ollama up -d
   ollama:
     image: ollama/ollama:latest
@@ -145,3 +190,4 @@ volumes:
   miniodata:
   mlflowdata:
   ollamadata:
+  pcapspool:

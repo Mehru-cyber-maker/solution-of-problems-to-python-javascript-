@@ -32,6 +32,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e "common[dev]"
           if [ "${{ matrix.service }}" != "common" ]; then pip install -e "${{ matrix.service }}[dev]"; fi
+      - name: Install redis-server (sensor integration tests run against a real local Redis)
+        if: matrix.service == 'sensor'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
       - name: Lint
         run: make -C ${{ matrix.service }} lint PYTHON=python
       - name: Test
