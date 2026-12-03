@@ -8,7 +8,7 @@
 
 | Item | Value |
 |---|---|
-| Commit | `a2cad8214ee6-dirty` |
+| Commit | `491db33a44fa` |
 | MLflow run | `080e22d804c2440ca4a8cd69f679e27a` |
 | Model version | `xgb-2026-12-03-7912` (anomaly: `iforest-2026-12-03-7912`) |
 | Dataset hash | `016feb827893d91170d8d18a533fe4b4bc2e468ee5104ed0f1ef14eb6cff800a` |
@@ -147,4 +147,4 @@ Mean |SHAP| per feature on held-out windows (TreeSHAP, margin space); top 5 per 
 
 ![Global SHAP importance](img/eval/shap_global.png)
 
-_Evaluation took 146.2 s._
+_Evaluation took 144.3 s._
