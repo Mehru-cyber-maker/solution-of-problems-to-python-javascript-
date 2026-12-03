@@ -403,13 +403,13 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 ### 12.1 Functional requirements
 | ID | Pri | Phase | Planned test | Story / metric |
 |---|---|---|---|---|
-| FR-1 | M | 3a | `sensor/tests/test_forwarding.py` (3 instances, both directions) + manual QGC flight | US-N1 |
-| FR-2 | M | 3a | `sensor/tests/test_decode.py` (fixtures incl. MAVLink 1 and corrupt frames) | US-N2 |
-| FR-3 | M | 3a | `sensor/tests/test_contract_messages.py` (schema validation) | NFR-29 |
-| FR-4 | M | 3a, 6 | `sensor/tests/test_blocklist.py` + `backend/tests/integration/test_block_flow.py` | US-A1, US-A3, M-7 |
-| FR-5 | M | 3a | `sensor/tests/test_fail_open.py` (Redis/MinIO down) | NFR-9 |
-| FR-6 | M | 3a, 6 | `sensor/tests/test_blocklist.py::test_protected_endpoint_refused` | T1, M-8 |
-| FR-7 | S | 3a | `sensor/tests/test_pcap_rotation.py` | US-N5 |
+| FR-1 | M | 3a | `sensor/tests/test_proxy.py` (3 links, both directions) + `sensor/tests/test_scripts.py` (`gcs_fly.py` arm/takeoff/land through the proxy) + manual SITL flight | US-N1 |
+| FR-2 | M | 3a | `sensor/tests/test_header_decode.py` (fixtures incl. MAVLink 1, signed and corrupt frames) | US-N2 |
+| FR-3 | M | 3a | `sensor/tests/test_header_decode.py::test_every_decoded_message_is_contract_valid` + `sensor/tests/test_publisher.py` (schema validation) | NFR-29 |
+| FR-4 | M | 3a, 6 | `sensor/tests/test_control.py` + `sensor/tests/test_proxy.py` + `backend/tests/integration/test_block_flow.py` | US-A1, US-A3, M-7 |
+| FR-5 | M | 3a | `sensor/tests/test_proxy.py::test_forwarding_continues_when_redis_is_down` + `sensor/tests/test_integration_redis.py` (Redis down) + `sensor/tests/test_pcap.py` (MinIO down) | NFR-9 |
+| FR-6 | M | 3a, 6 | `sensor/tests/test_control.py::test_protected_endpoints_are_never_blocked` | T1, M-8 |
+| FR-7 | S | 3a | `sensor/tests/test_pcap.py` | US-N5 |
 | FR-8 | M | 3b | `attacks/tests/test_scenarios.py` (each of 8 types loads and runs against a fake SITL) | M-1 |
 | FR-9 | S | 3b | `attacks/tests/test_scenarios.py::test_component_scenarios` | US-N7 |
 | FR-10 | M | 3b | `attacks/tests/test_labels.py` (start/end pairing, Ctrl-C, crash) | FR-15 |
@@ -477,10 +477,10 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-3 | M | 3a | `sensor/tests/bench/test_proxy_latency.py` | — |
 | NFR-4 | M | 3c | `ml/tests/bench/test_inference_latency.py` | — |
 | NFR-5 | M | 6 | `backend/tests/integration/test_block_flow.py::test_drop_within_1s` | M-7 |
-| NFR-6 | M | 3a, 7 | `sensor/tests/load/test_throughput.py` (2,250 msg/s, 10 min) | — |
+| NFR-6 | M | 3a, 7 | `sensor/tests/bench/test_proxy_latency.py::test_throughput_3x_design_load` (2,250 msg/s, `BENCH_LOAD_S=600`) | — |
 | NFR-7 | M | 4 | `backend/tests/load/test_ws_load.py` (1,000 msg/s, 10 clients, one slow) | — |
 | NFR-8 | S | 5, 7 | `backend/tests/agent/test_budget_and_outage.py::test_fallback_time` + e2e timing | — |
-| NFR-9 | M | 3a | `sensor/tests/test_fail_open.py` | M-8 |
+| NFR-9 | M | 3a | `sensor/tests/test_integration_redis.py` (0 loss while Redis is down, publishing resumes ≤ 5 s) | M-8 |
 | NFR-10 | M | 4, 7 | `backend/tests/integration/test_idempotent_consumers.py` (redelivery, restart) | — |
 | NFR-11 | M | 5 | `backend/tests/agent/test_budget_and_outage.py` | M-12 |
 | NFR-12 | M | 1, 4 | compose healthchecks + `backend/tests/test_health_metrics.py` | — |
