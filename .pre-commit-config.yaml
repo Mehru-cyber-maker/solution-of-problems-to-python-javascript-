@@ -11,13 +11,15 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=5000]
       - id: detect-private-key
+  # ruff and black pinned to the versions the services' dev installs resolve to (CI's python jobs use
+  # the same), so a file that passes `make lint` also passes pre-commit. Bump them together.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.6
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
   - repo: https://github.com/psf/black
-    rev: 24.10.0
+    rev: 26.10.1
     hooks:
       - id: black
         # Same settings as the services' [tool.black] (pre-commit runs from the repo root).
