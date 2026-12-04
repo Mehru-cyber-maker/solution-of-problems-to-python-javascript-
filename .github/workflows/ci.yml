@@ -42,8 +42,18 @@ jobs:
       - name: Lint
         run: make -C ${{ matrix.service }} lint PYTHON=python
       # backend: PostgreSQL 16 + TimescaleDB + pgvector via testcontainers (Docker on the runner)
+      # backend: tests/agent/test_evals.py also gates the offline agent eval (FR-49) and writes its reports
       - name: Test
+        env:
+          EVAL_REPORT_DIR: ${{ github.workspace }}/backend/eval_results
         run: make -C ${{ matrix.service }} test PYTHON=python
+      - name: Upload agent eval reports (reference analyst + no-LLM baseline)
+        if: matrix.service == 'backend' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-eval-reports
+          path: backend/eval_results/
+          if-no-files-found: ignore
       - name: OpenAPI document is current (web/src/lib/api/openapi.json)
         if: matrix.service == 'backend'
         run: |
