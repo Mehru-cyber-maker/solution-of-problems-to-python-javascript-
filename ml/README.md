@@ -34,7 +34,8 @@ make pipeline PYTHON=../.venv/bin/python     # data -> dataset -> train -> evalu
 #   make evaluate  -> ../docs/evaluation.md + ../docs/img/eval/*.png (+ metrics into the MLflow run)
 
 # on the developer machine, from a real recording instead of the synthetic one:
-../.venv/bin/python -m ml build-dataset --redis-url redis://localhost:6379/0 --out ../data/dataset.parquet
+# (compose Redis has ACL users, NFR-18: connect as ml, which may read mav:messages and mav:labels)
+../.venv/bin/python -m ml build-dataset --redis-url "redis://ml:$REDIS_ML_PASSWORD@localhost:6379/0" --out ../data/dataset.parquet
 
 # inference service (needs Redis and a trained bundle)
 ../.venv/bin/python -m ml serve              # or: docker compose --profile ml up -d
@@ -46,7 +47,7 @@ uses the compose MLflow server. Third-party telemetry of MLflow is forced off (`
 ## Configuration (environment)
 | Variable | Default | Meaning |
 |---|---|---|
-| `REDIS_URL` | `redis://localhost:6379/0` | streams |
+| `REDIS_URL` | `redis://localhost:6379/0` | streams; against the compose Redis connect as the `ml` ACL user: `redis://ml:<REDIS_ML_PASSWORD>@…` (NFR-18) |
 | `ML_MODEL_DIR` / `ML_MODEL_URI` | `models/current` / – | bundle directory, or an MLflow URI fetched into it (`models:/sentinel-classifier@serving`) |
 | `ML_XGB_THRESHOLD`, `ML_IFOREST_THRESHOLD` | from the bundle | start-up alert thresholds; the admin settings override them at run time (below) |
 | `ML_SETTINGS_POLL_S` | 0.5 | how often `mav:settings` is checked for a new admin snapshot |

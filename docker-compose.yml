@@ -34,17 +34,31 @@ services:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
     networks: [sentinel]
 
+  # One ACL user per service (NFR-18, ADR-0008); the unauthenticated default user is off. The users
+  # are generated at start from the REDIS_*_PASSWORD values (scripts/redis_acl.sh has the rules):
+  # only the sensor writes mav:messages, only the backend writes mav:control and mav:settings.
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/sentinel/redis_acl.sh"]
     command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:?Set REDIS_ADMIN_PASSWORD in .env}
+      REDIS_SENSOR_PASSWORD: ${REDIS_SENSOR_PASSWORD:?Set REDIS_SENSOR_PASSWORD in .env}
+      REDIS_ML_PASSWORD: ${REDIS_ML_PASSWORD:?Set REDIS_ML_PASSWORD in .env}
+      REDIS_BACKEND_PASSWORD: ${REDIS_BACKEND_PASSWORD:?Set REDIS_BACKEND_PASSWORD in .env}
+      REDIS_ATTACKS_PASSWORD: ${REDIS_ATTACKS_PASSWORD:?Set REDIS_ATTACKS_PASSWORD in .env}
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
+      - ./scripts/redis_acl.sh:/sentinel/redis_acl.sh:ro
     healthcheck:
       <<: *hc
-      test: ["CMD", "redis-cli", "ping"]
+      # redis-cli exits 0 even on NOAUTH, hence the grep; the password comes from the environment.
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$REDIS_ADMIN_PASSWORD" redis-cli --user admin --no-auth-warning ping | grep -q PONG
     networks: [sentinel]
 
   minio:
@@ -135,7 +149,7 @@ services:
         condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      REDIS_URL: redis://127.0.0.1:${REDIS_PORT:-6379}/0
+      REDIS_URL: redis://sensor:${REDIS_SENSOR_PASSWORD:?Set REDIS_SENSOR_PASSWORD in .env}@127.0.0.1:${REDIS_PORT:-6379}/0
       MINIO_ENDPOINT: http://127.0.0.1:${MINIO_API_PORT:-9000}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sentinel}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
@@ -177,7 +191,7 @@ services:
         condition: service_healthy
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://ml:${REDIS_ML_PASSWORD:?Set REDIS_ML_PASSWORD in .env}@redis:6379/0
       ML_MODEL_DIR: ${ML_MODEL_DIR:-/app/models/current}
       ML_MODEL_URI: ${ML_MODEL_URI:-}
       MLFLOW_TRACKING_URI: http://mlflow:5000
@@ -225,7 +239,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-sentinel}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://backend:${REDIS_BACKEND_PASSWORD:?Set REDIS_BACKEND_PASSWORD in .env}@redis:6379/0
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: 8000
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}

@@ -70,7 +70,7 @@ because no attack phase started.
 | `SENSOR_DRONES` | `3` | number of simulated drones |
 | `SENSOR_LISTEN_BASE_PORT` | `14540` | proxy drone side (inject **as a drone** to reach the GCS) |
 | `SENSOR_GCS_SIDE_BASE_PORT` | `14560` | proxy GCS side (inject **as the GCS** to reach drone `i`) |
-| `REDIS_URL` | `redis://localhost:6379/0` | where labels are written |
+| `REDIS_URL` | `redis://localhost:6379/0` | where labels are written; against the compose Redis connect as the `attacks` ACL user (may only XADD `mav:labels`): `redis://attacks:<REDIS_ATTACKS_PASSWORD>@…` (NFR-18) |
 
 Drone `i` (0-based) has `sys_id = i + 1`; see ADR-0003 for the full port map.
 
