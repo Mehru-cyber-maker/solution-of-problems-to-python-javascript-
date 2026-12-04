@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import HTTPException, Query, Request, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 
 from agent.runner import AlertNotFound
@@ -19,6 +19,7 @@ from app.api.schemas import AgentRunOut, ChatIn, ChatOut, InvestigateIn, Page
 from app.db.models import AgentRun
 from app.db.models import Alert as AlertRow
 from app.deps import CurrentUser, Db, State, analyst_router, client_ip
+from app.ratelimit import limit
 
 router = analyst_router(prefix="/api/agent", tags=["agent"])
 
@@ -97,6 +98,7 @@ async def get_run(run_id: uuid.UUID, db: Db) -> AgentRunOut:
     response_model=AgentRunOut,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Investigate an alert now (runs in the background; follow agent:steps)",
+    dependencies=[Depends(limit("chat"))],  # spends LLM tokens like a chat turn
 )
 async def start_investigation(
     body: InvestigateIn, request: Request, principal: CurrentUser, db: Db, state: State
@@ -123,7 +125,10 @@ async def start_investigation(
 
 
 @router.post(
-    "/chat", response_model=ChatOut, summary="Ask Sentinel (read-only tools, cited answers)"
+    "/chat",
+    response_model=ChatOut,
+    summary="Ask Sentinel (read-only tools, cited answers; rate-limited per user)",
+    dependencies=[Depends(limit("chat"))],
 )
 async def chat(body: ChatIn, principal: CurrentUser, state: State) -> ChatOut:
     service = _agent(state)

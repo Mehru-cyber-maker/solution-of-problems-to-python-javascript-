@@ -10,6 +10,8 @@ from typing import Any
 from app.api.schemas import (
     AlertOut,
     ApprovalOut,
+    BlockOut,
+    ControlOut,
     IncidentOut,
     ReportOut,
     SenderTarget,
@@ -138,6 +140,36 @@ def approval_out(row: m.Approval) -> ApprovalOut:
         created_at=row.created_at.timestamp(),
         expires_at=row.expires_at.timestamp(),
         decided_at=epoch(row.decided_at),
+    )
+
+
+def block_out(row: m.Block) -> BlockOut:
+    return BlockOut(
+        id=row.id,
+        approval_id=row.approval_id,
+        alert_id=row.alert_id,
+        match=SenderTarget(**row.match),
+        status=row.status,  # type: ignore[arg-type]
+        created_at=row.created_at.timestamp(),
+        expires_at=row.expires_at.timestamp(),
+        renewals=row.renewals,
+        ended_at=epoch(row.ended_at),
+        ended_by=row.ended_by,
+        end_reason=row.end_reason,
+    )
+
+
+def control_out(row: m.ControlEntry) -> ControlOut:
+    return ControlOut(
+        control_id=row.control_id,
+        approval_id=row.approval_id,
+        block_id=row.block_id,
+        action=row.action,  # type: ignore[arg-type]
+        match=SenderTarget(**row.match),
+        ts=row.ts.timestamp(),
+        expires_at=row.expires_at.timestamp(),
+        stream_id=row.stream_id,
+        published_at=epoch(row.published_at),
     )
 
 

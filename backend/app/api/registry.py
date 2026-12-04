@@ -6,7 +6,18 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app import live
-from app.api import alerts, auth, health, pcaps, sentinel, traffic, users, workflow
+from app.api import (
+    alerts,
+    auth,
+    blocking,
+    health,
+    pcaps,
+    sentinel,
+    settings,
+    traffic,
+    users,
+    workflow,
+)
 
 ROUTERS: list[APIRouter] = [
     health.router,
@@ -18,12 +29,13 @@ ROUTERS: list[APIRouter] = [
     traffic.stats,
     alerts.alerts,
     alerts.incidents,
-    workflow.approvals,
-    workflow.controls,
+    blocking.approvals,
+    blocking.blocks,
+    blocking.controls,
     workflow.agent,
     sentinel.router,
     workflow.reports,
-    workflow.settings,
+    settings.settings,
     workflow.audit_log,
     pcaps.router,
     live.router,  # /ws/live authenticates in the handler (subprotocol token, ADR-0006)

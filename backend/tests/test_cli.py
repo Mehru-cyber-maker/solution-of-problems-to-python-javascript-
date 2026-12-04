@@ -16,7 +16,10 @@ from tests.conftest import PASSWORD, SECRET, TestDb
 
 
 @pytest.fixture
-def env(monkeypatch: pytest.MonkeyPatch, test_db: TestDb) -> TestDb:
+def env(monkeypatch: pytest.MonkeyPatch, db_clean: TestDb) -> TestDb:
+    """An empty database: rows other tests left behind (e.g. approvals decided by an admin) would
+    otherwise pin the users these tests delete."""
+    test_db = db_clean
     monkeypatch.setenv("DATABASE_URL", test_db.url)
     monkeypatch.setenv("JWT_SECRET", SECRET)
     monkeypatch.setenv("DB_TIMESCALE", "required" if test_db.timescale else "optional")

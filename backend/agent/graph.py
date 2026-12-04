@@ -314,7 +314,15 @@ async def decide_node(state: State) -> dict[str, Any]:
     anomaly = next((s for s in ctx.ledger.sources.values() if s.tool == "run_anomaly_model"), None)
     threshold = None
     if anomaly is not None and isinstance(anomaly.data, dict):
-        threshold = (anomaly.data.get("thresholds") or {}).get("xgb")
+        # The threshold the alert's own detector had to reach (ADR-0008): the Isolation Forest's
+        # for an iforest alert, else the admin's threshold for the alert's attack type, else the
+        # global classifier threshold. Rule alerts score 1.0 and pass any of them.
+        th = anomaly.data.get("thresholds") or {}
+        per_type = anomaly.data.get("attack_thresholds") or {}
+        if a.model_version.startswith("iforest-"):
+            threshold = th.get("iforest")
+        else:
+            threshold = per_type.get(a.attack_type.value, th.get("xgb"))
     analysis = ctx.analysis or {}
     d = decide(
         attack_type=a.attack_type.value,

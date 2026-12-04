@@ -43,12 +43,13 @@ TAGS = [
     {"name": "incidents", "description": "Incidents and similarity search (pgvector)"},
     {
         "name": "approvals",
-        "description": "Requests for state-changing actions (decided in Phase 6)",
+        "description": "Block requests and admin decisions (reason required; four-eyes)",
     },
-    {"name": "controls", "description": "mav:control entries published after approval"},
+    {"name": "blocks", "description": "Approved blocks: list, unblock and renew (admin)"},
+    {"name": "controls", "description": "mav:control entries (outbox) written by decisions"},
     {"name": "agent", "description": "Sentinel agent: investigations, chat, runs and steps"},
     {"name": "reports", "description": "Investigation reports"},
-    {"name": "settings", "description": "Admin settings (read; editing in Phase 6)"},
+    {"name": "settings", "description": "Admin settings: thresholds, rules, lifetimes, limits"},
     {"name": "pcaps", "description": "Packet captures via short-lived pre-signed URLs"},
     {"name": "audit", "description": "Append-only audit log (admin)"},
     {"name": "health", "description": "Health, readiness and Prometheus metrics"},
@@ -138,6 +139,10 @@ async def _start_background(state: AppState) -> None:
         state.background += start_consumers(state)
     if state.agent is not None:
         state.background += state.agent.start()
+    if cfg.sweep_enabled:
+        from app.jobs import run_sweeper
+
+        state.background.append(asyncio.create_task(run_sweeper(state), name="approval-sweep"))
     if cfg.ws_enabled:
         from app.live import LiveHub
 

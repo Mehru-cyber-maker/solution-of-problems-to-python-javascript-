@@ -107,8 +107,12 @@ class AnomalyResult(ToolModel):
     features: dict[str, float]
     probabilities: dict[str, float] = Field(description="calibrated, per attack type")
     anomaly_score: float = Field(description="Isolation Forest score in (0, 1]")
-    thresholds: dict[str, float]
-    threshold_source: dict[str, Literal["settings", "bundle"]]
+    thresholds: dict[str, float] = Field(description="xgb (global) and iforest, as applied")
+    attack_thresholds: dict[str, float] = Field(
+        default_factory=dict,
+        description="per attack type classifier thresholds set by an admin (override xgb)",
+    )
+    threshold_source: dict[str, Literal["settings", "environment", "bundle"]]
     decision: AttackType | None = Field(description="None: below both thresholds")
     decision_source: Literal["xgb", "iforest"] | None
     score: float | None

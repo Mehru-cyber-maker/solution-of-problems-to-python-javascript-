@@ -11,10 +11,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import uuid
-from collections import Counter
-from datetime import timedelta
 from functools import cached_property
-from typing import Any
 
 import numpy as np
 from sqlalchemy import select, text
@@ -38,7 +35,8 @@ from agent.tools.schemas import (
     TrafficStatsArgs,
     TrafficStatsResult,
 )
-from app import audit
+from app import approvals
+from app import settings_registry as reg
 from app.api.alerts import similar_incidents
 from app.api.schemas import SenderTarget
 from app.convert import (
@@ -48,9 +46,9 @@ from app.convert import (
     message_contract,
     report_out,
 )
-from app.db.models import Alert, Approval, Message, Report, Setting
+from app.db.models import Alert, Approval, Message, Report
 from app.deps import AppState
-from dronenet_common import AlertStatus, WsMessage
+from dronenet_common import WsMessage
 from dronenet_common.features import (
     COMMAND_TYPES,
     FEATURES_VERSION,
@@ -61,9 +59,7 @@ from dronenet_common.features import (
 )
 
 MAX_ENDPOINTS = 20
-MAX_EVIDENCE = 200
 REPORT_STATS_S = 60.0
-CLOSED = (AlertStatus.RESOLVED.value, AlertStatus.DISMISSED.value)
 
 # Traffic statistics over the raw hypertable (second resolution; the 1-minute aggregate is too
 # coarse for a 60 s look-back). Constant SQL with bound parameters only.
@@ -113,6 +109,14 @@ class DbToolBackend:
     def protected_endpoints(self) -> frozenset[tuple[str, int]]:
         return self.feature_context.known_endpoints
 
+    @cached_property
+    def env_thresholds(self) -> dict[str, float | None]:
+        """``ML_XGB_THRESHOLD`` / ``ML_IFOREST_THRESHOLD``: the inference service's own fallback."""
+        from ml.config import MlConfig
+
+        cfg = MlConfig.from_env()
+        return {"xgb": cfg.xgb_threshold, "iforest": cfg.iforest_threshold}
+
     # ── helpers ─────────────────────────────────────────────────────────────────
     def _now(self) -> float:
         return float(self.state.clock())
@@ -123,16 +127,9 @@ class DbToolBackend:
             raise ToolError(f"alert {alert_id} not found")
         return row
 
-    async def _setting(self, db: AsyncSession, key: str) -> Any:
-        row = await db.get(Setting, key)
-        return None if row is None else row.value
-
     async def _evidence(self, db: AsyncSession, ids: list[str]) -> list[Message]:
         """The stored evidence messages, in the order the alert cites them."""
-        ids = ids[:MAX_EVIDENCE]
-        rows = (await db.execute(select(Message).where(Message.msg_id.in_(ids)))).scalars()
-        found = {r.msg_id: r for r in rows}
-        return [found[i] for i in ids if i in found]
+        return await approvals.evidence_messages(db, ids)
 
     # ── read-only tools ─────────────────────────────────────────────────────────
     async def get_recent_packets(
@@ -235,10 +232,14 @@ class DbToolBackend:
                 )
             ).scalars()
             msgs = [message_contract(r).msg for r in rows]
-            overrides = {
-                "xgb": await self._setting(db, "detection.xgb_threshold"),
-                "iforest": await self._setting(db, "detection.iforest_threshold"),
-            }
+            detection = await reg.read(db, reg.DETECTION_KEYS)
+        # Same precedence as the inference service: admin settings, then ML_* env, then bundle.
+        overrides = {
+            "xgb": detection["detection.xgb_threshold"],
+            "iforest": detection["detection.iforest_threshold"],
+        }
+        per_type = reg.attack_thresholds(detection)
+        env = self.env_thresholds
         try:
             loaded = await asyncio.to_thread(self.models.get)
         except ModelUnavailableError as exc:
@@ -253,10 +254,10 @@ class DbToolBackend:
             x = np.array([to_vector(features)], dtype=np.float64)
             proba, anomaly = bundle.predict(x)
             thresholds = {
-                k: float(v) if v is not None else float(bundle.thresholds[k])
+                k: float(next(x for x in (v, env.get(k), bundle.thresholds[k]) if x is not None))
                 for k, v in overrides.items()
             }
-            decision = decide(proba[0], float(anomaly[0]), thresholds) if msgs else None
+            decision = decide(proba[0], float(anomaly[0]), thresholds, per_type) if msgs else None
             cls = decision.class_index if decision else attack_class(proba[0])
             return AnomalyResult(
                 drone_id=drone_id,
@@ -269,8 +270,14 @@ class DbToolBackend:
                 },
                 anomaly_score=round(float(anomaly[0]), 6),
                 thresholds=thresholds,
+                attack_thresholds=per_type,
                 threshold_source={
-                    k: "settings" if v is not None else "bundle" for k, v in overrides.items()
+                    k: (
+                        "settings"
+                        if v is not None
+                        else "environment" if env.get(k) is not None else "bundle"
+                    )
+                    for k, v in overrides.items()
                 },
                 decision=decision.attack_type if decision else None,
                 decision_source=decision.source if decision else None,  # type: ignore[arg-type]
@@ -304,105 +311,30 @@ class DbToolBackend:
 
     # ── the one state-changing tool: a pending approval, nothing more ───────────
     async def block_sender(self, args: BlockSenderArgs, ctx: ToolContext) -> BlockSenderResult:
-        now = self._now()
-        protected = self.protected_endpoints
-
-        def refused(detail: str, target: SenderTarget | None = None) -> BlockSenderResult:
-            return BlockSenderResult(
-                outcome="refused", detail=detail, target=target, target_evidence=[], approval=None
-            )
-
+        """A pending approval for the evidence sender (``app.approvals.request_block``, shared with
+        the analyst endpoint); an admin decides it, and only that decision writes mav:control."""
+        if self._ctx is not None and self.state.feature_context is None:
+            self.state.feature_context = self._ctx
         async with self.state.sessions() as db, db.begin():
-            # Row lock: concurrent requests for one alert are serialised (one pending approval).
-            alert = await self._alert(db, args.alert_id, lock=True)
-            if alert.status in CLOSED:
-                return refused(f"alert is {alert.status}; nothing to block")
-            evidence = await self._evidence(db, list(alert.evidence_msg_ids))
-            if not evidence:
-                return refused("none of the alert's evidence messages are stored")
-            suspects = [r for r in evidence if (str(r.src_ip), r.src_port) not in protected]
-            if not suspects:
-                return refused(
-                    "every evidence message comes from a configured drone or GCS endpoint; "
-                    "blocking it would cut a legitimate link"
-                )
-            senders = Counter((str(r.src_ip), r.src_port, r.sys_id) for r in suspects)
-            (ip, port, sys_id), _n = senders.most_common(1)[0]  # ties: first cited wins
-            target = SenderTarget(src_ip=ip, src_port=port, sys_id=sys_id)
-            target_evidence = [
-                r.msg_id
-                for r in suspects
-                if (str(r.src_ip), r.src_port, r.sys_id) == (ip, port, sys_id)
-            ]
-            existing = (
-                await db.execute(
-                    select(Approval).where(
-                        Approval.alert_id == alert.alert_id,
-                        Approval.action == "block_sender",
-                        Approval.status == "pending",
-                        Approval.target == target.model_dump(),
-                    )
-                )
-            ).scalar()
-            if existing is not None and existing.expires_at.timestamp() > now:
-                return BlockSenderResult(
-                    outcome="already_pending",
-                    detail="an approval for this sender is already waiting for an admin",
-                    target=target,
-                    target_evidence=target_evidence,
-                    approval=approval_out(existing),
-                )
-            if existing is not None:  # lapsed before anyone decided (Phase 6 expires them too)
-                existing.status = "expired"
-                existing.decided_at = dt(now)
-                existing.reason = "expired before a decision"
-                await audit.record(
+            try:
+                req = await approvals.request_block(
                     db,
-                    actor="system",
-                    action="approval.expire",
-                    target_type="approval",
-                    target_id=existing.id,
-                    reason="expired before a decision",
+                    self.state,
+                    alert_id=args.alert_id,
+                    requested_by=ctx.actor,
+                    actor=ctx.actor,
+                    reason=args.reason,
+                    now=self._now(),
+                    run_id=ctx.run_id,
                 )
-            ttl_min = await self._setting(db, "approvals.ttl_min")
-            ttl = timedelta(minutes=int(ttl_min or self.state.cfg.approval_ttl_min))
-            approval = Approval(
-                id=uuid.uuid4(),
-                alert_id=alert.alert_id,
-                action="block_sender",
-                target=target.model_dump(),
-                evidence_msg_ids=target_evidence,
-                status="pending",
-                requested_by=ctx.actor,
-                request_reason=args.reason,
-                created_at=dt(now),
-                expires_at=dt(now) + ttl,
-            )
-            db.add(approval)
-            alert.status = AlertStatus.AWAITING_APPROVAL.value
-            alert.updated_at = dt(now)
-            await db.flush()
-            await audit.record(
-                db,
-                actor=ctx.actor,
-                action="approval.request",
-                target_type="approval",
-                target_id=approval.id,
-                reason=args.reason,
-                data={
-                    "alert_id": str(alert.alert_id),
-                    "action": "block_sender",
-                    "target": target.model_dump(),
-                    "evidence_msg_ids": target_evidence,
-                    "run_id": str(ctx.run_id) if ctx.run_id else None,
-                },
-            )
-            out = approval_out(approval)
+            except LookupError as exc:
+                raise ToolError(str(exc)) from exc
+            out = approval_out(req.approval) if req.approval is not None else None
         return BlockSenderResult(
-            outcome="pending_approval",
-            detail="approval requested; an admin must approve before anything is blocked",
-            target=target,
-            target_evidence=target_evidence,
+            outcome=req.outcome,
+            detail=req.detail,
+            target=SenderTarget(**req.target) if req.target else None,
+            target_evidence=req.target_evidence,
             approval=out,
         )
 

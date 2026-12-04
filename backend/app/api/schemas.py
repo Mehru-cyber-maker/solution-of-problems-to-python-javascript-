@@ -189,11 +189,78 @@ class ApprovalOut(BaseModel):
 class ControlOut(BaseModel):
     control_id: uuid.UUID
     approval_id: uuid.UUID
+    block_id: uuid.UUID | None = None
     action: Literal["block_sender", "unblock_sender"]
     match: SenderTarget
     ts: float
     expires_at: float
-    stream_id: str | None
+    stream_id: str | None = Field(description="null until the entry is on mav:control (outbox)")
+    published_at: float | None = None
+
+
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+
+
+class ApprovalRequestIn(BaseModel):
+    """An analyst or admin asks for the alert's evidence sender to be blocked."""
+
+    model_config = ConfigDict(extra="forbid")
+    alert_id: uuid.UUID
+    reason: Reason
+
+
+class ApprovalRequestOut(BaseModel):
+    outcome: Literal["pending_approval", "already_pending"]
+    detail: str
+    target: SenderTarget
+    target_evidence: list[str]
+    approval: ApprovalOut
+
+
+class ApprovalDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: Reason = Field(description="mandatory; recorded in the audit log")
+
+
+class ApprovalRejectIn(ApprovalDecisionIn):
+    alert_status: Literal["open", "dismissed"] = Field(
+        "open", description="where the alert goes once no other request for it is pending"
+    )
+
+
+class BlockOut(BaseModel):
+    id: uuid.UUID
+    approval_id: uuid.UUID
+    alert_id: uuid.UUID | None
+    match: SenderTarget
+    status: Literal["active", "unblocked", "expired"]
+    created_at: float
+    expires_at: float
+    renewals: int
+    ended_at: float | None
+    ended_by: str | None
+    end_reason: str | None
+
+
+class ApprovalDecisionOut(BaseModel):
+    approval: ApprovalOut
+    block: BlockOut | None = None
+    control: ControlOut | None = None
+    published: bool = Field(
+        False, description="the control is on mav:control (false: queued, retried every few s)"
+    )
+
+
+class BlockRenewIn(ApprovalDecisionIn):
+    minutes: Annotated[int, Field(ge=1, le=10080)] | None = Field(
+        None, description="new lifetime from now; default: the blocks.ttl_min setting"
+    )
+
+
+class BlockActionOut(BaseModel):
+    block: BlockOut
+    control: ControlOut
+    published: bool
 
 
 # ── audit / agent / reports / settings / pcaps ──────────────────────────────────
@@ -232,12 +299,46 @@ class ReportSummary(BaseModel):
     created_at: float
 
 
+class SettingSchema(BaseModel):
+    kind: Literal["threshold", "int", "bool"]
+    nullable: bool
+    minimum: float | None
+    maximum: float | None
+    default: Any
+    consumer: Literal["ml", "approvals", "agent"]
+
+
 class SettingOut(BaseModel):
     key: str
     value: Any
     description: str
     updated_at: float
     updated_by: str | None
+    schema_: SettingSchema | None = Field(None, alias="schema", serialization_alias="schema")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class SettingsPatch(BaseModel):
+    """Change several settings at once (all or none); the reason is audited per key."""
+
+    model_config = ConfigDict(extra="forbid")
+    values: Annotated[dict[str, Any], Field(min_length=1, max_length=50)]
+    reason: Reason
+
+
+class SettingChange(BaseModel):
+    key: str
+    old: Any
+    new: Any
+
+
+class SettingsPatchOut(BaseModel):
+    changed: list[SettingChange]
+    settings: list[SettingOut]
+    published: bool = Field(
+        description="a detection-settings snapshot was written to mav:settings for the ML service"
+    )
 
 
 class PcapOut(BaseModel):
