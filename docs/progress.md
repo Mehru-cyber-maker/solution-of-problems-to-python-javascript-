@@ -15,7 +15,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
 | 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
 | 3c | Dataset and ML | ✅ Implemented on **synthetic** data (ADR-0004) — retrain/re-evaluate on recorded PX4 SITL traffic on the developer machine; fast-path rule (b) latency target not met |
-| 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 awaiting confirmation |
+| 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 accepted |
 | 5 | Sentinel agent | ✅ Implemented — offline eval 100 % (reference analyst); live LLM eval (M-9) to run with an API key; ADR-0007 |
 | 6 | Settings and guardrails | ☐ |
 | 7 | Testing | ☐ |
@@ -272,7 +272,7 @@ Owner decisions (approved with the plan): run the database tests against a local
 here), `run_anomaly_model` imports the `ml` package, "sessions" are login sessions, Phase 4 creates approvals and
 Phase 6 decides them, component/demo endpoints move to Phase 8d, deterministic embeddings, WebSocket token in
 the subprotocol, DB tests via `TEST_DATABASE_URL` → testcontainers → skip, openapi-typescript client with a CI
-freshness check. Recorded in **ADR-0006 (Proposed — please confirm)**.
+freshness check. Recorded in **ADR-0006 (Accepted at the start of Phase 6)**.
 
 Built:
 - `backend/app/`: config with refusal of weak/placeholder secrets; SQLAlchemy 2 models + Alembic `0001`
@@ -414,7 +414,8 @@ Honest caveats:
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
 4. Push the phase branches to GitHub, check CI, open one PR per phase.
-5. Confirm ADR-0006 and decide on the hop-drift fix (*Known issues*). ADR-0007 records the approved Phase 5 plan.
+5. ~~Confirm ADR-0006 and decide on the hop-drift fix~~ — done: ADR-0006 accepted; the hop-drift fix is approved and
+   follows Phase 6 on its own branch (`fix-hop-drift`).
 6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
    `docker compose up -d` → backend `/readyz` ok.
 7. With an API key: `make -C backend eval-live`. Record the live score (M-9, target ≥ 90 %) here.

@@ -1,6 +1,7 @@
 # ADR-0006: `/ws/live` authentication, the Timescale-optional test mode, and the Phase 4 / 6 approval split
 
-- Status: Proposed (2026-12-04, Phase 4) — awaiting the project owner's confirmation
+- Status: Accepted (2026-12-04). Proposed in Phase 4; the project owner confirmed it at the start of
+  Phase 6. The Phase 6 half of the approval split is recorded in ADR-0008.
 - Context: Phase 4 builds the backend. Five decisions came up that CLAUDE.md and PROMPTS.md do not settle:
   1. **WebSocket authentication.** Every endpoint is authenticated (deny by default), but the browser
      `WebSocket` API cannot set an `Authorization` header. The usual workaround, `?token=<jwt>`, puts the
