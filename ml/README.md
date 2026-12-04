@@ -48,10 +48,25 @@ uses the compose MLflow server. Third-party telemetry of MLflow is forced off (`
 |---|---|---|
 | `REDIS_URL` | `redis://localhost:6379/0` | streams |
 | `ML_MODEL_DIR` / `ML_MODEL_URI` | `models/current` / – | bundle directory, or an MLflow URI fetched into it (`models:/sentinel-classifier@serving`) |
-| `ML_XGB_THRESHOLD`, `ML_IFOREST_THRESHOLD` | from the bundle | alert thresholds (Phase 6: admin settings) |
+| `ML_XGB_THRESHOLD`, `ML_IFOREST_THRESHOLD` | from the bundle | start-up alert thresholds; the admin settings override them at run time (below) |
+| `ML_SETTINGS_POLL_S` | 0.5 | how often `mav:settings` is checked for a new admin snapshot |
 | `ML_DEDUP_WINDOW_S`, `ML_ALERT_UPDATE_S` | 10, 2 | de-duplication window; min interval between updates of a growing alert |
 | `SENSOR_DRONES`, `SENSOR_DRONE_HOST`, `SENSOR_DRONE_BASE_PORT`, `SENSOR_GCS_HOST`, `SENSOR_GCS_PORT`, `SENSOR_GCS_SYS_IDS` | as the sensor | what the legitimate system looks like (features compare against it) |
 | `ML_METRICS_HOST`, `ML_METRICS_PORT` | 127.0.0.1, 9102 | health and metrics endpoint |
+
+## Admin settings at run time (FR-26, ADR-0008)
+The backend writes a full snapshot of the detection settings to Redis `mav:settings`
+(`contracts/detection_settings.schema.json`) whenever an admin changes one, and once at start. The service
+reads the newest snapshot every `ML_SETTINGS_POLL_S` and applies it between two batches — no restart:
+- **thresholds:** global classifier threshold, Isolation Forest threshold, and one classifier threshold per
+  attack type (the predicted type's threshold applies; a type without one uses the global threshold). Each value
+  comes from the snapshot if set there, else `ML_*`, else the bundle;
+- **fast-path rules:** `unknown_sysid_command` and `sysid_two_endpoints` on/off (a switched-off rule keeps its
+  history, so switching it back on needs no warm-up).
+
+An invalid snapshot is logged, counted (`ml_settings_invalid_total`) and ignored; the settings in force stay.
+`/metrics` shows what is in force (`ml_threshold`, `ml_attack_threshold`, `ml_rule_enabled`, `ml_settings_info`),
+`/readyz` the active `settings_id`.
 
 ## Alerts
 `mav:alerts` entries follow `contracts/alert.schema.json`. One open alert per (drone, attack type, attacker

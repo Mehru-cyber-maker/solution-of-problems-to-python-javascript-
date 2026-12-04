@@ -11,6 +11,11 @@ Per message, in capture-time order:
    ``alert_id`` at most every ``update_interval_s`` (the backend upserts by ``alert_id``); after
    ``dedup_window_s`` of silence the incident is closed and the next hit opens a new alert.
 
+**Live settings (ADR-0008):** :meth:`InferenceEngine.apply_settings` swaps the thresholds (global
+and per attack type) and the fast-path rule switches between two messages. Each value comes from
+the latest ``mav:settings`` snapshot if set there, else from the environment (``ML_*``), else from
+the model bundle.
+
 ``alert_id`` is a UUIDv5 of the key and the first evidence message ID, so re-processing the same
 stream entries (at-least-once delivery after a restart) reproduces the same IDs.
 
@@ -32,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from dronenet_common import SCHEMA_VERSION, Alert, AlertStatus, AttackType
+from dronenet_common import SCHEMA_VERSION, Alert, AlertStatus, AttackType, DetectionSettings
 from dronenet_common.features import (
     HOP_S,
     WINDOW_S,
@@ -196,16 +201,9 @@ class InferenceEngine:
     ) -> None:
         self.bundle = bundle.for_serving()
         self.cfg = cfg
-        self.thresholds = {
-            "xgb": (
-                cfg.xgb_threshold if cfg.xgb_threshold is not None else bundle.thresholds["xgb"]
-            ),
-            "iforest": (
-                cfg.iforest_threshold
-                if cfg.iforest_threshold is not None
-                else bundle.thresholds["iforest"]
-            ),
-        }
+        self.thresholds: dict[str, float] = {}
+        self.attack_thresholds: dict[str, float] = {}
+        self.settings_id: str | None = None
         self.known_endpoints = cfg.known_endpoints
         self.known_sys_ids = cfg.known_sys_ids
         self.windows = SlidingWindows(cfg.feature_context())
@@ -215,6 +213,7 @@ class InferenceEngine:
             cfg.drone_sys_ids,
             cooldown_s=cfg.dedup_window_s,
         )
+        self.apply_settings(None)
         self.book = AlertBook(cfg.dedup_window_s, cfg.update_interval_s, cfg.max_evidence)
         self.explainer = Explainer(bundle)
         self.on_window = on_window
@@ -222,6 +221,37 @@ class InferenceEngine:
         self.latest_ts = 0.0
         self.stats: Counter[str] = Counter()
         self.window_latency_ms: list[float] = []  # per scored batch, drained by the service
+
+    # ── settings ─────────────────────────────────────────────────────────────────────────────
+    def apply_settings(self, settings: DetectionSettings | None) -> None:
+        """Use ``settings`` (None = environment and bundle only) from the next message on."""
+        bundle_th = self.bundle.thresholds
+
+        def pick(live: float | None, env: float | None, key: str) -> float:
+            return float(next(v for v in (live, env, bundle_th[key]) if v is not None))
+
+        self.thresholds = {
+            "xgb": pick(settings and settings.xgb_threshold, self.cfg.xgb_threshold, "xgb"),
+            "iforest": pick(
+                settings and settings.iforest_threshold, self.cfg.iforest_threshold, "iforest"
+            ),
+        }
+        per_type = settings.attack_thresholds.model_dump() if settings else {}
+        self.attack_thresholds = {k: float(v) for k, v in per_type.items() if v is not None}
+        if settings is None:
+            self.rules.enabled = dict.fromkeys(self.rules.enabled, True)
+        else:
+            self.rules.enabled = {k: bool(v) for k, v in settings.rules.model_dump().items()}
+        self.settings_id = str(settings.settings_id) if settings else None
+
+    def active_settings(self) -> dict[str, Any]:
+        """What is in force now (logged and shown on /readyz)."""
+        return {
+            "settings_id": self.settings_id,
+            "thresholds": dict(self.thresholds),
+            "attack_thresholds": dict(self.attack_thresholds),
+            "rules": dict(self.rules.enabled),
+        }
 
     # ── input ────────────────────────────────────────────────────────────────────────────────
     def process(self, m: Msg) -> list[Alert]:
@@ -266,7 +296,7 @@ class InferenceEngine:
             self.stats["windows_scored"] += 1
             if self.on_window is not None:
                 self.on_window(WindowScore(w, proba[i], float(anomaly[i])))
-            d = decide(proba[i], float(anomaly[i]), self.thresholds)
+            d = decide(proba[i], float(anomaly[i]), self.thresholds, self.attack_thresholds)
             if d is None:
                 continue
             self.stats[f"window_alerts_{d.source}"] += 1

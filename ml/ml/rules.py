@@ -111,8 +111,15 @@ def command_attack_type(msg_type: str) -> AttackType:
     return AttackType.COMMAND_INJECTION
 
 
+RULE_NAMES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints")
+
+
 class FastPathRules:
-    """Per-message rules with bounded state (old entries are evicted as time advances)."""
+    """Per-message rules with bounded state (old entries are evicted as time advances).
+
+    Each rule can be switched off (admin settings, ADR-0008). A switched-off rule still keeps its
+    state up to date, so switching it back on does not start from an empty history.
+    """
 
     def __init__(
         self,
@@ -138,6 +145,7 @@ class FastPathRules:
         self._recent: dict[tuple[int, tuple[str, int]], deque[Msg]] = {}
         self._frames: dict[int, dict[str, float]] = {}  # link -> raw frame -> first seen
         self._fired: dict[tuple[int, tuple[str, int], str], float] = {}
+        self.enabled: dict[str, bool] = dict.fromkeys(RULE_NAMES, True)
 
     # state helpers
     def _remember(self, m: Msg) -> deque[Msg]:
@@ -176,7 +184,8 @@ class FastPathRules:
 
         # (a) unknown sys_id sending a command
         if (
-            m.msg_type in COMMAND_TYPES
+            self.enabled["unknown_sysid_command"]
+            and m.msg_type in COMMAND_TYPES
             and m.sys_id not in self.known_sys_ids
             and not self._cooldown(m.drone_id, m.endpoint, "unknown_sysid_command", m.ts)
         ):
@@ -201,7 +210,7 @@ class FastPathRules:
             sw.append(m.ts)
             while sw and sw[0] < m.ts - self.window_s:
                 sw.popleft()
-            if len(sw) >= 2:
+            if len(sw) >= 2 and self.enabled["sysid_two_endpoints"]:
                 intruder = self._intruder(m, last)
                 if not self._cooldown(m.drone_id, intruder, "sysid_two_endpoints", m.ts):
                     evidence = list(self._recent.get((m.drone_id, intruder), ()))

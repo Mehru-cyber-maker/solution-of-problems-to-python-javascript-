@@ -7,6 +7,10 @@
 * When the stream is idle, windows are still closed on the wall clock (capture time is the sensor's
   clock on the same host), so an attack that ends with silence is still scored.
 * Malformed entries are counted, logged and acknowledged (never block the stream).
+* Admin settings (ADR-0008): every ``ML_SETTINGS_POLL_S`` the latest ``mav:settings`` snapshot is
+  read and, if new, applied between two batches - no restart. Every replica reads it (no consumer
+  group: a settings change is a broadcast). An invalid snapshot is counted, logged and ignored; the
+  settings in force stay.
 * ``/healthz``, ``/readyz`` and ``/metrics`` (Prometheus text) on ``ML_METRICS_PORT``.
 """
 
@@ -23,7 +27,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from dronenet_common import Alert, MavMessage, streams
+from dronenet_common import Alert, DetectionSettings, MavMessage, streams
 from ml.bundle import ModelBundle
 from ml.config import MlConfig
 from ml.engine import InferenceEngine
@@ -39,6 +43,7 @@ class Metrics:
         self.latencies: list[float] = []  # per-window inference ms (bounded below)
         self.redis_up = False
         self.model_version = ""
+        self.settings: dict[str, Any] = {}  # InferenceEngine.active_settings()
         self.lock = threading.Lock()
 
     def add_latencies(self, values: list[float]) -> None:
@@ -63,6 +68,22 @@ class Metrics:
             lines.append(f'ml_window_inference_ms{{quantile="{q}"}} {self.quantile(q):.3f}')
         lines.append(f"ml_redis_up {int(self.redis_up)}")
         lines.append(f'ml_model_info{{model_version="{self.model_version}"}} 1')
+        st = self.settings
+        if st:
+            lines.append("# TYPE ml_threshold gauge")
+            lines += [
+                f'ml_threshold{{name="{k}"}} {v}' for k, v in sorted(st["thresholds"].items())
+            ]
+            lines.append("# TYPE ml_attack_threshold gauge")
+            lines += [
+                f'ml_attack_threshold{{attack_type="{k}"}} {v}'
+                for k, v in sorted(st["attack_thresholds"].items())
+            ]
+            lines.append("# TYPE ml_rule_enabled gauge")
+            lines += [
+                f'ml_rule_enabled{{rule="{k}"}} {int(v)}' for k, v in sorted(st["rules"].items())
+            ]
+            lines.append(f'ml_settings_info{{settings_id="{st["settings_id"] or "none"}"}} 1')
         return "\n".join(lines) + "\n"
 
 
@@ -73,7 +94,14 @@ def serve_health(cfg: MlConfig, metrics: Metrics, engine: InferenceEngine) -> Th
                 self._send(200, "application/json", json.dumps({"status": "ok"}))
             elif self.path == "/readyz":
                 ok = metrics.redis_up
-                body = json.dumps({"ready": ok, "redis": ok, "model": metrics.model_version})
+                body = json.dumps(
+                    {
+                        "ready": ok,
+                        "redis": ok,
+                        "model": metrics.model_version,
+                        "settings_id": metrics.settings.get("settings_id"),
+                    }
+                )
                 self._send(200 if ok else 503, "application/json", body)
             elif self.path == "/metrics":
                 self._send(200, "text/plain; version=0.0.4", metrics.render(engine.stats))
@@ -112,7 +140,10 @@ class Service:
         self.engine = InferenceEngine(bundle, cfg)
         self.metrics = Metrics()
         self.metrics.model_version = bundle.model_version
+        self.metrics.settings = self.engine.active_settings()
         self.stop = threading.Event()
+        self.settings_seen: str | None = None  # newest mav:settings entry ID looked at
+        self.next_settings_poll = 0.0
 
     def ensure_group(self) -> None:
         try:
@@ -177,7 +208,43 @@ class Service:
         )
         return res[0][1] if res else []
 
+    def poll_settings(self, now: float | None = None) -> bool:
+        """Apply the newest valid ``mav:settings`` snapshot if it is new; True if applied."""
+        now = time.monotonic() if now is None else now
+        if now < self.next_settings_poll:
+            return False
+        self.next_settings_poll = now + self.cfg.settings_poll_s
+        # The first look scans back a little, so one bad entry does not hide the last good one.
+        entries = self.r.xrevrange(
+            streams.SETTINGS, "+", "-", count=1 if self.settings_seen else 50
+        )
+        if not entries:
+            return False
+        newest = entries[0][0]
+        newest = newest.decode() if isinstance(newest, bytes) else str(newest)
+        if newest == self.settings_seen:
+            return False
+        self.settings_seen = newest
+        for raw_id, fields in entries:
+            sid = raw_id.decode() if isinstance(raw_id, bytes) else str(raw_id)
+            try:
+                snapshot = streams.decode_entry(DetectionSettings, fields)
+            except (ValidationError, ValueError) as e:
+                self.metrics.counters["settings_invalid"] += 1
+                log.error(
+                    "invalid mav:settings entry ignored; the settings in force stay",
+                    extra={"entry_id": sid, "error": str(e)[:200]},
+                )
+                continue
+            self.engine.apply_settings(snapshot)
+            self.metrics.settings = self.engine.active_settings()
+            self.metrics.counters["settings_applied"] += 1
+            log.info("detection settings applied", extra=self.metrics.settings | {"entry_id": sid})
+            return True
+        return False
+
     def run_once(self, start_id: str = ">") -> int:
+        self.poll_settings()
         n = self.handle(self.read(start_id))
         if n == 0 and self.engine.latest_ts:  # idle: close windows on the wall clock
             self.publish(self.engine.advance(time.time() - IDLE_GRACE_S))
@@ -222,6 +289,7 @@ def run_service(cfg: MlConfig) -> int:
         extra={
             "model_version": bundle.model_version,
             "thresholds": svc.engine.thresholds,
+            "settings": "applied from mav:settings when present (ADR-0008)",
             "synthetic_training_data": bundle.synthetic,
         },
     )

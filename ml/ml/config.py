@@ -2,9 +2,10 @@
 
 Thresholds live in configuration, not in code (CLAUDE.md "ML rules"): ``ML_XGB_THRESHOLD`` and
 ``ML_IFOREST_THRESHOLD`` override the thresholds recommended by training (stored in the model
-bundle); Phase 6 moves them to the admin settings table. The "known" sys_ids and endpoints that the
-features compare against mirror the sensor's own configuration (same ``SENSOR_*`` variables), so the
-sensor, training and inference agree on what the legitimate system looks like.
+bundle); the admin settings (``mav:settings``, ADR-0008) override both at run time. The "known"
+sys_ids and endpoints that the features compare against mirror the sensor's own configuration (same
+``SENSOR_*`` variables), so the sensor, training and inference agree on what the legitimate system
+looks like.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ class MlConfig:
     consumer_name: str = field(default_factory=socket.gethostname)
     read_count: int = 500
     block_ms: int = 200
+    settings_poll_s: float = 0.5  # how often mav:settings is checked for a new snapshot
     alerts_maxlen: int = 100_000
     mlflow_tracking_uri: str = "sqlite:///mlruns/mlflow.db"
     mlflow_experiment: str = "dronenet-sentinel"
@@ -109,6 +111,7 @@ class MlConfig:
             dedup_window_s=float(get("ML_DEDUP_WINDOW_S", "10")),
             update_interval_s=float(get("ML_ALERT_UPDATE_S", "2")),
             max_evidence=int(get("ML_MAX_EVIDENCE", "50")),
+            settings_poll_s=float(get("ML_SETTINGS_POLL_S", "0.5")),
             consumer_name=get("ML_CONSUMER_NAME", socket.gethostname()),
             alerts_maxlen=int(get("STREAM_MAXLEN_DEFAULT", "100000")),
             mlflow_tracking_uri=get("MLFLOW_TRACKING_URI", "sqlite:///mlruns/mlflow.db"),

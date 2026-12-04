@@ -9,7 +9,9 @@ only load bundles you trained (see ml/model_card.md).
 :func:`decide` is the single decision policy, shared by the evaluation and the inference service:
 alert if the classifier's attack probability ``1 - P(normal)`` reaches its threshold (attack type =
 most likely attack class), else if the Isolation Forest's anomaly score reaches its threshold
-(attack type = the classifier's most likely attack class, score = anomaly score).
+(attack type = the classifier's most likely attack class, score = anomaly score). The classifier's
+threshold can be set per attack type (admin settings, ADR-0008): the threshold of the *predicted*
+attack type applies, and a type without its own threshold uses the global one.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -74,11 +77,16 @@ def attack_class(proba_row: np.ndarray) -> int:
 
 
 def decide(
-    proba_row: np.ndarray, iforest_score: float, thresholds: dict[str, float]
+    proba_row: np.ndarray,
+    iforest_score: float,
+    thresholds: Mapping[str, float],
+    per_type: Mapping[str, float] | None = None,
 ) -> Decision | None:
+    """``thresholds``: {"xgb", "iforest"}; ``per_type``: attack type -> classifier threshold."""
     attack_p = 1.0 - float(proba_row[NORMAL_INDEX])
     cls = attack_class(proba_row)
-    if attack_p >= thresholds["xgb"]:
+    xgb = (per_type or {}).get(CLASSES[cls], thresholds["xgb"])
+    if attack_p >= xgb:
         return Decision(AttackType(CLASSES[cls]), float(proba_row[cls]), "xgb", cls)
     if iforest_score >= thresholds["iforest"]:
         return Decision(AttackType(CLASSES[cls]), float(iforest_score), "iforest", cls)

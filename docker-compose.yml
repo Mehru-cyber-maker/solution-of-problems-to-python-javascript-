@@ -183,6 +183,7 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       ML_XGB_THRESHOLD: ${ML_XGB_THRESHOLD:-}
       ML_IFOREST_THRESHOLD: ${ML_IFOREST_THRESHOLD:-}
+      ML_SETTINGS_POLL_S: ${ML_SETTINGS_POLL_S:-0.5}
       ML_METRICS_HOST: 0.0.0.0
       ML_METRICS_PORT: ${ML_METRICS_PORT:-9102}
       # The legitimate system, as the sensor sees it (same variables as the sensor).
