@@ -1,8 +1,8 @@
 name: e2e
 
 # Full-stack smoke evaluation (Phase 7, ADR-0010): `python -m e2e run --quick` against the local
-# process stack. It takes about 12 minutes, so it runs nightly and on demand, not on every push.
-# The full spec (`make e2e`, ~70 min, with the ML reproduction) runs on the developer machine.
+# process stack. It takes about 10 minutes, so it runs nightly and on demand, not on every push.
+# The full spec (`make e2e`, ~40 min, with the ML reproduction) runs on the developer machine.
 on:
   workflow_dispatch:
   schedule:

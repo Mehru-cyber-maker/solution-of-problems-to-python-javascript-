@@ -4,7 +4,7 @@
 #   make up / down / logs / ps            infrastructure via docker compose
 #   make check-docs                       requirements traceability check (Phase 2 acceptance)
 #   make api-client                       regenerate the web API types from the backend OpenAPI
-#   make e2e     full-stack evaluation (Phase 7, ~70 min)   make e2e-quick   smoke version (~12 min)
+#   make e2e     full-stack evaluation (Phase 7, ~40 min)   make e2e-quick   smoke version (~8 min)
 #   make demo    scripted demo (Phase 10)
 
 PY_SERVICES := common sensor attacks ml backend e2e

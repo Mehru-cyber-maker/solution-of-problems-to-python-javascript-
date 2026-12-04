@@ -20,8 +20,8 @@ Design and trade-offs: [ADR-0010](../docs/adr/0010-end-to-end-evaluation-harness
 ```bash
 # from the repo root, after `make setup` (the e2e package is installed with the services)
 export E2E_DATABASE_URL=postgresql+asyncpg://postgres:<password>@127.0.0.1:5432/postgres
-make e2e-quick   # ~12 min: 3 runs per attack type, 2 min normal flight, no ML reproduction
-make e2e         # ~70 min: 20 runs per type, 10 min normal flight, ML reproduction
+make e2e-quick   # ~8 min: 3 runs per attack type, 2 min normal flight, no ML reproduction
+make e2e         # ~40 min: 20 runs per type, 10 min normal flight, ML reproduction
 make e2e E2E_LLM=live   # a live-LLM sample (needs ANTHROPIC_API_KEY): results JSON only
 ```
 

@@ -12,10 +12,10 @@ test:
 fmt:
 	$(PYTHON) -m ruff check --fix .
 	$(PYTHON) -m black .
-# Full spec (about 70 min with the ML reproduction): 20 runs per attack type, 10 min normal flight.
+# Full spec (about 40 min, 7 of them the ML reproduction): 20 runs per attack type, 10 min normal flight.
 run:
 	$(PYTHON) -m e2e run
-# Smoke run (about 12 min): 3 runs per type, 2 min normal flight, no ML reproduction.
+# Smoke run (about 8 min): 3 runs per type, 2 min normal flight, no ML reproduction.
 quick:
 	$(PYTHON) -m e2e run --quick
 # A small model trained on the committed fixture (fixtures/synth_mini), for CI where models/ is

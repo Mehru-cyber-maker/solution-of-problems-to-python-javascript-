@@ -41,6 +41,12 @@ def _yes_or(problems: list[str]) -> str:
     return "yes" if not problems else "no — " + ", ".join(problems)
 
 
+def _slow_drops(load: dict[str, Any]) -> str:
+    if "server_dropped" in load:
+        return f"server dropped {int(load['server_dropped']):,} messages for the slow client"
+    return "slow client's drop count not observable (its frames queue up; see Load)"
+
+
 def _pct(v: float | None) -> str:
     return "—" if v is None else f"{v * 100:.0f} %"
 
@@ -153,7 +159,7 @@ def verdicts(res: dict[str, Any]) -> list[tuple[str, str, str, bool | None]]:
                 "—"
                 if ws_p95 is None
                 else f"fast clients' interval p95 {_ms(ws_p95)}, {fast_dropped} messages dropped "
-                f"for them; slow client dropped {load['slow_client']['dropped_total']:,}"
+                f"for them; {_slow_drops(load)}"
             ),
             (
                 None
@@ -280,6 +286,16 @@ def _detection_table(res: dict[str, Any], a: Any) -> None:
             "First alert of another type (the fast-path rule's first guess, refined later): "
             + "; ".join(f"`{t}` → {', '.join(f'`{w}`' for w in ws)}" for t, ws in wrong.items())
             + "."
+        )
+        a("")
+    if "replay" in det["per_type"]:
+        a(
+            "The replay scenario (`attacks.generators._replay`) first sends 5 or 8 fresh frames "
+            "and "
+            "only then repeats them, so the first repeated frame comes 0.5 s (parameter set 0) or "
+            "0.8 s (set 2) after the label start; set 1 replays 10 times faster. Its correct-type "
+            "latency includes that capture phase. The fresh frames are alerted at once as other "
+            "types (*Any* column)."
         )
         a("")
     fa, un = res["false_alarms_normal"], res["unattributed_alerts"]
@@ -427,14 +443,34 @@ def _load(res: dict[str, Any], a: Any) -> None:
         f"p95 {_ms(t.get('p95'))}, p99 {_ms(t.get('p99'))}."
     )
     a("")
-    a("| Client | Frames | Interval p50 | Interval p95 | Within 100 ± 20 ms | Messages dropped |")
-    a("|---|---|---|---|---|---|")
+    a(
+        "| Client | Frames | Interval p50 | Interval p95 | Within 100 ± 20 ms | Messages received "
+        "| Drops reported to it |"
+    )
+    a("|---|---|---|---|---|---|---|")
     for c in [*load["clients"], load["slow_client"]]:
         a(
             f"| {c['name']}{' (slow)' if c['slow'] else ''} | {c['frames']} | "
             f"{_ms(c['interval_ms']['p50'])} | {_ms(c['interval_ms']['p95'])} | "
-            f"{_pct(c['within_20ms_share'])} | {int(c['dropped_total']):,} |"
+            f"{_pct(c['within_20ms_share'])} | {int(c['messages_total']):,} | "
+            f"{int(c['dropped_total']):,} |"
         )
+    a("")
+    slow = load["slow_client"]
+    a(
+        f"The slow client reads about 20 KB/s through a 4 KB socket buffer. It received "
+        f"{slow['frames']} frames during the flood: frames queued before and during it, which is "
+        "why it shows long intervals. The server drops its messages while its previous frame is "
+        "still being sent and reports the count in its *next* frame, which it had not read yet "
+        "when the phase ended. "
+        + (
+            f"The backend's own counter shows {int(load['server_dropped']):,} messages dropped "
+            f"and {int(load['server_disconnects'])} clients closed during the flood."
+            if "server_dropped" in load
+            else "This run did not read the backend's drop counter (added after it); the Phase 4 "
+            "load test (`backend/tests/load/test_ws_load.py`) checks that drops are reported."
+        )
+    )
     a("")
 
 
@@ -453,6 +489,34 @@ def _agent(res: dict[str, Any], a: Any) -> None:
         + f". Checker: {g['checker_ok']} passed, {g['checker_failed_n']} failed."
     )
     a("")
+    evals = agent_eval_summaries()
+    if evals:
+        a(
+            "Agent eval set (`backend/agent/evals`, M-9; committed reports in `docs/evals/`): "
+            + "; ".join(
+                f"{mode} — {s['cases']} cases, "
+                f"decision accuracy {s['decision_accuracy'] * 100:.0f} %, "
+                f"checker pass rate {s['checker_pass_rate'] * 100:.0f} %, "
+                f"{s['false_blocks']} false blocks"
+                for mode, s in evals.items()
+            )
+            + ". The live-LLM score (M-9) needs an API key and is run separately."
+        )
+        a("")
+
+
+def agent_eval_summaries(root: Path | None = None) -> dict[str, dict[str, Any]]:
+    """The committed agent eval summaries (``docs/evals/agent-eval-<mode>.json``)."""
+    base = (root or Path(__file__).resolve().parents[2]) / "docs" / "evals"
+    out: dict[str, dict[str, Any]] = {}
+    for mode in ("reference", "no-llm", "live"):
+        f = base / f"agent-eval-{mode}.json"
+        if f.exists():
+            try:
+                out[mode] = json.loads(f.read_text(encoding="utf-8"))["summary"]
+            except (ValueError, KeyError):
+                continue
+    return out
 
 
 def _caveats(res: dict[str, Any], a: Any) -> None:
@@ -500,7 +564,9 @@ def latency_figure(runs: Sequence[dict[str, Any]], path: Path) -> Path | None:
     import matplotlib.pyplot as plt
 
     by_type: dict[str, list[float]] = {}
+    totals: dict[str, int] = {}
     for r in runs:
+        totals[r["attack_type"]] = totals.get(r["attack_type"], 0) + 1
         if r.get("first_correct_ms") is not None:
             by_type.setdefault(r["attack_type"], []).append(max(r["first_correct_ms"], 0.5))
     if not by_type:
@@ -528,12 +594,16 @@ def latency_figure(runs: Sequence[dict[str, Any]], path: Path) -> Path | None:
     )
     ax.set_xscale("log")
     ax.set_xlim(0.4, max(2000.0, max(max(v) for v in by_type.values()) * 1.5))
-    ax.set_yticks(range(len(types)), types, fontsize=9, color=INK)
+    labels = [f"{t}  ({len(by_type[t])}/{totals[t]})" for t in types]
+    ax.set_yticks(range(len(types)), labels, fontsize=9, color=INK)
     ax.set_ylim(-0.6, len(types) - 0.2)
     ax.invert_yaxis()
     ax.set_xlabel("label start → first correct-type alert (ms, log scale)", fontsize=9, color=INK_2)
     ax.set_title(
-        "Detection latency per attack run (dots) and p95 (bar)", fontsize=10, color=INK, loc="left"
+        "Detection latency per attack run (dots) and p95 (bar); (detected/runs)",
+        fontsize=10,
+        color=INK,
+        loc="left",
     )
     ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
     for side in ("top", "right", "left"):

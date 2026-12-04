@@ -7,6 +7,7 @@ could not be carried out (the stack did not start, ...). Results are always writ
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import secrets
@@ -51,6 +52,7 @@ def _model_version(res: dict[str, Any]) -> str:
 
 def run(cfg: E2eConfig, *, repro: bool, write_report: bool) -> int:
     started = datetime.now(UTC)
+    commit = git_commit()  # the code under test: read before anything can change the tree
     run_id = f"e2e-{started:%Y%m%dT%H%M%SZ}-{secrets.token_hex(2)}"
     run_dir = cfg.work_dir / run_id
     log.info(
@@ -80,7 +82,7 @@ def run(cfg: E2eConfig, *, repro: bool, write_report: bool) -> int:
     results_file = cfg.results_dir / f"{run_id}.json"
     res["meta"] = {
         "run_id": run_id,
-        "commit": git_commit(),
+        "commit": commit,
         "started_utc": started.strftime("%Y-%m-%d %H:%M"),
         "duration_s": time.time() - t0,
         "quick": cfg.quick,
@@ -98,14 +100,19 @@ def run(cfg: E2eConfig, *, repro: bool, write_report: bool) -> int:
             else str(results_file)
         ),
     }
-    figure = report.latency_figure(res["runs"], cfg.figures_dir / "e2e_latency.png")
     report.write_results(res, results_file)
     if write_report and cfg.report is not None:
+        figure = report.latency_figure(res["runs"], cfg.figures_dir / "e2e_latency.png")
         report.write_section(cfg.report, report.render(res, figure, cfg.report))
         log.info("report section written to %s", cfg.report)
+    return summarize(res, results_file)
+
+
+def summarize(res: dict[str, Any], results_file: Path) -> int:
+    run_id, quick = res["meta"]["run_id"], res["meta"]["quick"]
     verdicts = report.verdicts(res)
     width = max(len(v[0]) for v in verdicts)
-    print(f"\nE2E {run_id} ({'quick' if cfg.quick else 'full'})  results: {results_file}")
+    print(f"\nE2E {run_id} ({'quick' if quick else 'full'})  results: {results_file}")
     for rid, _target, measured, met in verdicts:
         mark = "n/a " if met is None else ("PASS" if met else "FAIL")
         print(f"  {mark}  {rid:<{width}}  {measured}")
@@ -113,6 +120,17 @@ def run(cfg: E2eConfig, *, repro: bool, write_report: bool) -> int:
     if failed:
         print(f"\nnot met: {', '.join(failed)}")
     return 1 if failed else 0
+
+
+def rerender(results_file: Path, target: Path | None) -> int:
+    """Rewrite the report section and figure from a saved run (same run ID and commit)."""
+    res = json.loads(results_file.read_text(encoding="utf-8"))
+    cfg = E2eConfig()
+    out = target or cfg.report
+    figure = report.latency_figure(res["runs"], cfg.figures_dir / "e2e_latency.png")
+    if out is not None:
+        report.write_section(out, report.render(res, figure, out))
+    return summarize(res, results_file)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -128,6 +146,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     r.add_argument("--no-report", action="store_true", help="do not touch docs/evaluation.md")
     r.add_argument("--report", type=Path, help="write the section to this file instead")
+    rr = sub.add_parser("report", help="re-render the section and figure from a results JSON")
+    rr.add_argument("results", type=Path)
+    rr.add_argument("--report", type=Path, help="default: docs/evaluation.md")
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -135,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     for noisy in ("httpx", "attacks", "websockets"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    if args.cmd == "report":
+        return rerender(args.results, args.report)
     try:
         cfg = E2eConfig.from_env(quick=args.quick)
     except ValueError as exc:

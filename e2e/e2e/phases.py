@@ -284,6 +284,7 @@ class FullRun:
         slow = self.ws.add("load-slow", slow=True)
         time.sleep(3.0)
         sensor_before = metrics_snapshot(self.stack.sensor_metrics_url)
+        backend_before = metrics_snapshot(self.stack.backend_url)
         flood = plan_runs(
             replace(cfg, runs_per_type=1, attack_types=("flooding",)), port_offset=6000
         )[0]
@@ -299,6 +300,7 @@ class FullRun:
         end = time.time()
         time.sleep(3.0)
         sensor_after = metrics_snapshot(self.stack.sensor_metrics_url)
+        backend_after = metrics_snapshot(self.stack.backend_url)
         self.rec.runs.append(rec)
         clients = [c for c in self.ws.logs if c is not slow]
         self.rec.load = {
@@ -316,6 +318,9 @@ class FullRun:
             - sensor_before.get("sensor_published_total", 0),
             "sensor_publish_dropped": sensor_after.get("sensor_publish_dropped_total", 0)
             - sensor_before.get("sensor_publish_dropped_total", 0),
+            # Server-side truth: a slow client reads its drop counts late (frames queue up).
+            "server_dropped": _delta(backend_before, backend_after, "backend_ws_messages_dropped"),
+            "server_disconnects": _delta(backend_before, backend_after, "backend_ws_disconnects"),
         }
         self.ws.remove_all_but(self.monitor)  # type: ignore[arg-type]
         del extra
@@ -333,6 +338,15 @@ class FullRun:
                 break
             time.sleep(2.0)
         self.rec.phase("settle", start, time.time(), stream=target, stored=stored)
+
+
+def _delta(before: dict[str, float], after: dict[str, float], prefix: str) -> float:
+    """Increase of every series of a counter (all label sets) between two snapshots."""
+    return sum(
+        v - before.get(k, 0.0)
+        for k, v in after.items()
+        if k.startswith(prefix) and "_created" not in k  # skip prometheus_client timestamps
+    )
 
 
 def _client_summary(c: ClientLog, start: float, end: float) -> dict[str, Any]:
