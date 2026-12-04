@@ -34,13 +34,32 @@ jobs:
           if [ "${{ matrix.service }}" != "common" ]; then pip install -e "${{ matrix.service }}[dev]"; fi
           # ml's harness test regenerates the synthetic fixture with the attack generators + sensor decoder
           if [ "${{ matrix.service }}" = "ml" ]; then pip install -e sensor -e attacks; fi
-      - name: Install redis-server (sensor integration tests run against a real local Redis)
-        if: matrix.service == 'sensor'
+          # the agent's run_anomaly_model tool imports the ml package as a library (Phase 4)
+          if [ "${{ matrix.service }}" = "backend" ]; then pip install -e ml; fi
+      - name: Install redis-server (sensor and backend integration tests use a real local Redis)
+        if: matrix.service == 'sensor' || matrix.service == 'backend'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
       - name: Lint
         run: make -C ${{ matrix.service }} lint PYTHON=python
+      # backend: PostgreSQL 16 + TimescaleDB + pgvector via testcontainers (Docker on the runner)
       - name: Test
         run: make -C ${{ matrix.service }} test PYTHON=python
+      - name: OpenAPI document is current (web/src/lib/api/openapi.json)
+        if: matrix.service == 'backend'
+        run: |
+          cd backend && python -m app openapi --out ../web/src/lib/api/openapi.json
+          git diff --exit-code -- ../web/src/lib/api/openapi.json \
+            || (echo "::error::run 'make api-client' and commit the result" && exit 1)
+      - name: WebSocket load test (1,000 msg/s, Phase 4 acceptance)
+        if: matrix.service == 'backend'
+        run: make -C backend load PYTHON=python
+      - name: Upload load-test results
+        if: matrix.service == 'backend' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-load-results
+          path: backend/bench_results/ws_load.json
+          if-no-files-found: ignore
 
   web:
     runs-on: ubuntu-latest
@@ -55,6 +74,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - name: API types are current (src/lib/api/schema.d.ts)
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/lib/api/schema.d.ts \
+            || (echo "::error::run 'make api-client' and commit the result" && exit 1)
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -65,6 +89,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate docker-compose.yml
         run: docker compose --env-file .env.example config --quiet
+      - name: Published ports bound to 127.0.0.1 only (NFR-17)
+        run: pip install pyyaml && python3 scripts/check_compose.py
 
   docs:
     runs-on: ubuntu-latest
