@@ -8,7 +8,7 @@
 
 | Item | Value |
 |---|---|
-| Commit | `7d0b42d0f01e-dirty` |
+| Commit | `20b7afc8d672` |
 | MLflow run | `9f38cc9b9ab34f3ea934cfa41c8e5219` |
 | Model version | `xgb-2026-12-04-9428` (anomaly: `iforest-2026-12-04-9428`) |
 | Dataset hash | `98ccb8ba2963aba0413af53b512135e16a524dbece9a05f99ced441b77010e9d` |
@@ -65,6 +65,8 @@ Isolation Forest alone: precision 0.956, recall 0.103, F1 0.186, ROC-AUC 0.981 (
 ![Confusion matrix, Sentinel policy](img/eval/confusion_policy.png)
 
 ![Confusion matrix, rule baseline](img/eval/confusion_baseline.png)
+
+![ROC curves per class, XGBoost](img/eval/roc_xgb.png)
 
 ## False alarms on held-out normal flight
 
@@ -147,7 +149,7 @@ Mean |SHAP| per feature on held-out windows (TreeSHAP, margin space); top 5 per 
 
 ![Global SHAP importance](img/eval/shap_global.png)
 
-_Evaluation took 313.6 s._
+_Evaluation took 171.0 s._
 
 <!-- e2e:begin -->
 
