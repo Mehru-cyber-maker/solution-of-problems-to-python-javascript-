@@ -1,7 +1,8 @@
 """Acceptance (Phase 6): the whole loop, end to end, with the real services.
 
 attack -> sensor -> ``mav:messages`` -> ML fast path -> ``mav:alerts`` -> backend -> Sentinel agent
-(auto-investigation; the rule-based reference analyst stands in for the LLM) -> pending
+(auto-investigation; ``LLM_PROVIDER=reference``, the rule-based reference analyst, stands in for
+the LLM) -> pending
 ``block_sender`` approval -> the attacker is still forwarded (a human decides) -> an admin approves
 -> ``mav:control`` -> the sensor drops the attacker; drone and GCS keep talking.
 
@@ -19,8 +20,7 @@ import asyncpg
 import pytest
 
 from agent.config import AgentConfig
-from agent.evals.reference import reference_script
-from agent.llm.scripted import ScriptedLlm
+from agent.llm import build_llm
 from agent.tools.models import BundleModelProvider
 from app.config import BackendConfig
 from dronenet_common import Alert, Control, streams
@@ -39,7 +39,8 @@ from tests.integration.stack import (
 
 pytestmark = pytest.mark.integration
 
-AUTO = AgentConfig(provider="none", fallback="none", auto_investigate=True)
+# The offline reference analyst through the production provider factory (LLM_PROVIDER=reference).
+AUTO = AgentConfig(provider="reference", fallback="none", auto_investigate=True)
 DETECT_S = 0.5  # the < 500 ms target; Phase 7 reports percentiles
 ENFORCE_S = 1.0
 
@@ -68,7 +69,7 @@ async def test_attack_to_block_with_a_human_in_the_loop(
     mini_model_dir: Path,
 ) -> None:
     tl = Timeline("full loop")
-    llm = ScriptedLlm(reference_script, name="reference")
+    llm = build_llm(AUTO, env={})
     async with (
         sensor_stack(acl_redis, monkeypatch) as stack,
         backend(
@@ -117,9 +118,16 @@ async def test_attack_to_block_with_a_human_in_the_loop(
             assert approval["requested_by"].startswith("agent:")
             assert approval["target"] == stack.attacker_endpoint  # from evidence, not LLM text
             run_id = approval["requested_by"].split(":", 1)[1]
-            steps = await pg.fetch(
-                "SELECT kind, summary FROM agent_steps WHERE run_id = $1 ORDER BY seq", run_id
-            )
+
+            # Steps are persisted asynchronously, so the approval row can be visible first.
+            async def steps_recorded() -> list[Any]:
+                steps = await pg.fetch(
+                    "SELECT kind, summary FROM agent_steps WHERE run_id = $1 ORDER BY seq", run_id
+                )
+                kinds = {s["kind"] for s in steps}
+                return list(steps) if {"decision", "approval_request"} <= kinds else []
+
+            steps = await eventually(steps_recorded, timeout=5)
             assert any(s["kind"] == "decision" and "block_sender" in s["summary"] for s in steps)
             assert any(s["kind"] == "approval_request" for s in steps)
 
