@@ -29,15 +29,9 @@ from tests.blocking_support import (
     request_block,
     seed_alert,
 )
-from tests.conftest import T0, Api, Users, add_user
+from tests.conftest import T0, Api, Users
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-async def admin2_h(api: Api, pg: asyncpg.Connection) -> dict[str, str]:
-    await add_user(pg, "admin2@sentinel.test", "admin")
-    return await api.headers("admin2@sentinel.test")
 
 
 async def _alert_status(pg: asyncpg.Connection, alert_id: Any) -> str:

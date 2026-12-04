@@ -344,6 +344,13 @@ async def analyst_h(api: Api, users: Users) -> dict[str, str]:
     return await api.headers(users.analyst_email)
 
 
+@pytest.fixture
+async def admin2_h(api: Api, users: Users, pg: asyncpg.Connection) -> dict[str, str]:
+    """A second admin (four-eyes, concurrent changes)."""
+    await add_user(pg, "admin2@sentinel.test", "admin")
+    return await api.headers("admin2@sentinel.test")
+
+
 def with_cfg(cfg: BackendConfig, **changes: Any) -> BackendConfig:
     return replace(cfg, **changes)
 
