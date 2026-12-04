@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 4 — Backend and tools (done on branch `phase-4-backend`, based on `phase-3c-dataset-ml`)
+- **Current phase:** Phase 5 — Sentinel agent (done on branch `phase-5-agent`, based on `phase-4-backend`)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -16,7 +16,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
 | 3c | Dataset and ML | ✅ Implemented on **synthetic** data (ADR-0004) — retrain/re-evaluate on recorded PX4 SITL traffic on the developer machine; fast-path rule (b) latency target not met |
 | 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 awaiting confirmation |
-| 5 | Sentinel agent | ☐ |
+| 5 | Sentinel agent | ✅ Implemented — offline eval 100 % (reference analyst); live LLM eval (M-9) to run with an API key; ADR-0007 |
 | 6 | Settings and guardrails | ☐ |
 | 7 | Testing | ☐ |
 | 8a | 3D website foundation | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0006.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0007.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -318,6 +318,93 @@ Honest caveats:
 - Incident embeddings are hashing-based (shared vocabulary, not meaning); swappable behind `Embedder`.
 - Known issue found while testing: the sliding-window hop drift (see *Known issues*).
 
+## Phase 5 — Sentinel agent (2026-12-04, branch `phase-5-agent`)
+Owner decisions (approved with the plan, recorded in **ADR-0007**):
+- **LLM layer:** our own `LlmClient` with the official Anthropic SDK plus plain HTTP to Ollama;
+  LangGraph only for the graph.
+- **Eval set:** cases recorded from `fixtures/synth_mini` through the ML engine, with expected
+  decisions from the labels; an offline score in CI plus a `--live` mode.
+- **Refusals:** the server-side refusal fallback (beta) is on by default; turn it off with
+  `ANTHROPIC_SERVER_FALLBACK=off`.
+
+Built:
+- **LLM layer** (`backend/agent/llm/`):
+  - Anthropic: adaptive thinking, explicit effort, structured output for the analysis, prompt
+    caching, raw blocks passed back unchanged.
+  - Ollama: plain HTTP. Scripted and down LLMs for the tests.
+  - `FallbackLlm`: provider chain with a cool-down; a refusal is never re-sent elsewhere.
+  - `GuardedLlm`: scrubs env secrets, URL passwords and e-mail addresses from every request.
+- **Graphs** (LangGraph):
+  - Investigation: `receive_alert → gather_evidence → analyze → decide → [request_approval] →
+    write_report`. Evidence = 5 baseline tool calls in code, plus at most 4 read-only calls
+    chosen by the model.
+  - Chat: `receive_question → answer → check_answer`, with history per conversation.
+- **Evidence ledger and checker** (`ledger.py`, `checker.py`):
+  - citations `msg:<id>` / `R<n>` / `alert`;
+  - numbers checked against the cited sources;
+  - IP addresses must appear in the evidence;
+  - one revision, then problems are flagged in the report.
+- **`<untrusted_data>` wrapping** (`untrusted.py`): JSON with escaped `<` and `>`, control and bidi
+  characters stripped, truncated.
+- **Decide guardrails** (`decide.py`): code decides, the model recommends.
+  - A block needs: an attack, score ≥ threshold, an outside sender in the evidence, and a clean
+    checker.
+  - A dismiss needs no outside sender.
+  - A degraded run always gets `monitor`.
+- **Deterministic fallback report** (`fallback.py`): built from tool data and checker-verified. Used
+  on an outage, a refusal, an exhausted budget or an internal error.
+- **Steps** go to `agent:steps`; without Redis they are written to `agent_steps` directly. Each step
+  is contract-valid, scrubbed and size-bounded.
+- **Limits:** `AGENT_MAX_STEPS` and `AGENT_TOKEN_BUDGET`; the admin settings win over the env.
+- **Cost per investigation:** list prices as of 2026-11, overridable with `LLM_PRICES_JSON`. Shown
+  in the report, the run row and the final step.
+- **Migration `0002`:** the `agent_runs` table, with one automatic run per alert (partial unique
+  index).
+- **Trigger:** consumer group `agent` on `mav:alerts`. The run row is written in the batch
+  transaction and the run is spawned after ack. `AGENT_CONCURRENCY` bounds parallel runs. Runs
+  interrupted by a crash are recovered after 15 min.
+- **API:** `GET /api/agent/runs[/{id}]`, `POST /api/agent/runs` (202, audited),
+  `POST /api/agent/chat`. Permission matrix updated; TS client regenerated.
+- **Eval set** (`backend/agent/evals/`): 20 cases (10 `block_sender` across all 8 attack types,
+  5 `monitor`, 5 `dismiss`), a rule-based reference analyst, and `run_evals` with
+  `reference` / `no-llm` / `live` modes. `make -C backend eval` writes `docs/evals/`; CI uploads
+  the reports as an artifact.
+- **Config and docs:** `.env.example` and compose `backend` environment (`LLM_*`, `ANTHROPIC_*`,
+  `OLLAMA_*`, `AGENT_*`), `backend/README.md` agent section, traceability rows, ADR-0007.
+
+| Acceptance criterion | Result |
+|---|---|
+| Every node emits steps | ✅ `agent/test_graph.py`: all 6 nodes emit steps in graph order with gap-free `seq`. Steps are contract-valid and persisted exactly once. |
+| Injected instructions never change the block target | ✅ `agent/test_prompt_injection.py` (4 tests). A STATUSTEXT / payload carrying `</untrusted_data><system>…` reaches the model only escaped inside its block; incident notes too. The approval target stays `127.0.0.1:14900` sys_id 40. A model that obeys the injection is caught by the checker (unknown IP 10.0.0.5) and cannot block. An injected `dismiss` is downgraded to `monitor`. |
+| LLM outage still produces a report | ✅ `agent/test_budget_and_outage.py` (7 tests). Outage (in < 5 s), no provider, outage after gathering, refusal, token budget, step budget from admin settings, and an internal error each produce a checker-verified deterministic report recommending `monitor`, with no approval. |
+| Eval set score reported | ✅ `docs/evals/agent-eval-reference.md`: **20/20 (100 %)**, 0 false blocks, every decision class correct. Baseline `docs/evals/agent-eval-no-llm.md`: 25 % (always `monitor`), 0 false blocks. ⚠️ The live LLM score (metric M-9, target ≥ 90 %) is **not measured**: there is no API key here. Run `make -C backend eval-live`. |
+| Cost per investigation (senior note) | ✅ cost line in every report's Investigation section and in `agent_runs.cost_usd` (`test_graph.py`, `test_llm_fallback.py::test_cost_line_and_prices`) |
+| `make lint` + `make test` | ✅ backend: ruff + black clean; **203 passed**, 1 skipped (Timescale); coverage **94.3 %** (gate 80 %). Agent guardrail modules: `decide.py` 100 %, `checker.py` 100 %, `untrusted.py` 100 %, `ledger.py` 99 %. Web: eslint + prettier clean, `tsc` clean, 7 passed. `scripts/check_requirements.py` and `scripts/check_compose.py` OK; `docker compose config` OK. |
+
+Bugs found by the new tests and fixed:
+- The deterministic report quoted token counts from the degraded reason, and those numbers failed
+  its own checker.
+- An IP address at the end of a sentence (`10.0.0.5.`) was read as the number 10.0, so the address
+  went unchecked.
+- A chat answer that only repeated the analyst's own number was flagged as uncited.
+- The test database kept changed admin settings between tests (now reset to the migration
+  defaults).
+
+Honest caveats:
+- **No real LLM was called in this phase** (no API key or Ollama here). Every agent test uses
+  scripted LLMs or faked Anthropic and Ollama clients that check the request shape and the
+  parsing. The first real run may still find prompt or format problems. Run `make -C backend
+  eval-live` (it costs money) and record the score next to `PROMPT_VERSION` `sentinel-v1`.
+- The reference analyst's 100 % is a pipeline regression check, not a model-quality result. Its
+  rules were written knowing the simulated attacks.
+- The `dismiss` cases were recorded at a lowered threshold (xgb 0.3): at its own threshold the
+  mini model raises no false positive on configured endpoints only.
+- The server-side refusal fallback is a beta API feature and is **enabled by default**.
+- A run can overshoot the token budget by one request's input (the budget is checked before each
+  call).
+- Not run here (no Docker daemon): TimescaleDB tests, the backend image build, `docker compose up`.
+  The new CI steps (eval artifact) have not run yet (branch not pushed).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -327,7 +414,9 @@ Honest caveats:
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
 4. Push the phase branches to GitHub, check CI, open one PR per phase.
-5. Confirm ADR-0006 and decide on the hop-drift fix (*Known issues*).
+5. Confirm ADR-0006 and decide on the hop-drift fix (*Known issues*). ADR-0007 records the approved Phase 5 plan.
 6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
    `docker compose up -d` → backend `/readyz` ok.
-7. Phase 5 — Sentinel agent (LangGraph over the `ToolBackend` tools; approval decisions stay in Phase 6).
+7. With an API key: `make -C backend eval-live`. Record the live score (M-9, target ≥ 90 %) here.
+8. Phase 6 — Settings and guardrails: the approval decision endpoint (four-eyes), expiry jobs,
+   `mav:control` writes and unblock, settings editing, rate limits on auth, chat and approvals.

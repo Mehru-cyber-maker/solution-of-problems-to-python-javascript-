@@ -443,16 +443,16 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-38 | M | 8d | `backend/tests/test_components_api.py` (schema-valid, §9 rules) | US-N7 |
 | FR-39 | S | 8d | `backend/tests/test_demo_endpoint.py` (DEMO_MODE off → 404, catalogue-only, audit) | US-A6, T13 |
 | FR-40 | M | 4 | `backend/tests/test_health_metrics.py` + compose healthchecks | NFR-12, NFR-31 |
-| FR-41 | M | 5 | `backend/tests/agent/test_graph.py` (every node emits steps) | US-N2 |
+| FR-41 | M | 5 | `backend/tests/agent/test_graph.py` (every node emits steps); `backend/tests/agent/test_chat_and_api.py::test_trigger_starts_one_investigation_per_alert_even_when_redelivered` | US-N2 |
 | FR-42 | M | 4, 5 | `backend/tests/agent/test_tools.py` (read-only tools; block_sender creates pending approval) | NFR-15 |
-| FR-43 | M | 5 | `backend/tests/agent/test_step_sink.py` (contract-valid `agent:steps`) | US-N2 |
-| FR-44 | M | 5 | `backend/tests/agent/test_citations.py` (invented number → revision → flagged) | M-10 |
+| FR-43 | M | 5 | `backend/tests/agent/test_step_sink.py` (contract-valid `agent:steps`, DB fallback); `backend/tests/agent/test_graph.py` (steps persisted once) | US-N2 |
+| FR-44 | M | 5 | `backend/tests/agent/test_citations.py` (invented number → revision → flagged; checker unit tests) | M-10 |
 | FR-45 | M | 5 | `backend/tests/agent/test_prompt_injection.py` (STATUSTEXT/payload/notes) | T5 |
 | FR-46 | M | 5 | `backend/tests/agent/test_budget_and_outage.py` | NFR-11 |
-| FR-47 | M | 5 | `backend/tests/agent/test_chat.py` | US-N3 |
-| FR-48 | S | 5 | `backend/tests/agent/test_llm_fallback.py` (mocked providers) | T8 |
-| FR-49 | M | 5 | `backend/agent/evals/run_evals.py` score in report | M-9 |
-| FR-50 | S | 5 | `backend/tests/agent/test_report.py::test_cost_line` | US-N6 |
+| FR-47 | M | 5 | `backend/tests/agent/test_chat_and_api.py` (tools, citations, history, outage, `POST /api/agent/chat`) | US-N3 |
+| FR-48 | S | 5 | `backend/tests/agent/test_llm_fallback.py` (mocked Anthropic and Ollama, fallback chain, cool-down) | T8 |
+| FR-49 | M | 5 | `backend/tests/agent/test_evals.py` (offline score gate); `docs/evals/agent-eval-*.md` (`make eval`, `make eval-live`) | M-9 |
+| FR-50 | S | 5 | `backend/tests/agent/test_llm_fallback.py::test_cost_line_and_prices`; `backend/tests/agent/test_graph.py` (cost line in the report) | US-N6 |
 | FR-51 | M | 8a–8d | `web/e2e/navigation.spec.ts` (every page renders on mock data) | US-N1 |
 | FR-52 | M | 8a | `web/e2e/mock_mode.spec.ts` (no network calls to the backend) | US-E1 |
 | FR-53 | M | 8b | `web/src/**/particles.test.ts` (cap, sampling rate, shape per class) | US-N1, M-13 |
@@ -491,7 +491,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-17 | M | 4, 6 | `backend/tests/test_cors.py` + `scripts/check_compose.py` (ports bound to 127.0.0.1) | — |
 | NFR-18 | S | 6 | `backend/tests/integration/test_redis_acl.py` | — |
 | NFR-19 | S | 7 | CI jobs `pip-audit` / `npm audit` + pre-commit `detect-private-key` | — |
-| NFR-20 | M | 5 | `backend/tests/agent/test_data_minimisation.py` (no secrets/env values in prompts) | — |
+| NFR-20 | M | 5 | `backend/tests/agent/test_data_minimisation.py` (no secrets, env values or e-mails in prompts or steps) | — |
 | NFR-21 | M | 3b | `attacks/tests/test_guard.py`, `attacks/tests/test_limits.py` | — |
 | NFR-22 | S | 8c, 9 | `web/e2e/alert_flow.spec.ts` (click count) | M-15 |
 | NFR-23 | S | 9 | SUS questionnaire results in `docs/evaluation.md` | M-15 |
