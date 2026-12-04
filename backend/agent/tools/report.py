@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from agent.tools.schemas import TrafficStatsResult
+from agent.tools.schemas import InvestigationNotes, TrafficStatsResult
 from app.api.schemas import ApprovalOut
 from dronenet_common import Alert, WsMessage
 
@@ -41,6 +41,7 @@ def render_report(
     analysis: str,
     generated_at: float,
     actor: str,
+    investigation: InvestigationNotes | None = None,
 ) -> str:
     lines = [
         f"# {_cell(title)}",
@@ -126,4 +127,37 @@ def render_report(
         lines += [f"> {line}" if line else ">" for line in analysis.strip().splitlines()]
     else:
         lines.append("No analysis provided (deterministic report).")
+    if investigation is not None:
+        lines += ["", *render_investigation(investigation)]
     return "\n".join(lines) + "\n"
+
+
+def render_investigation(n: InvestigationNotes) -> list[str]:
+    """The code-written section: provenance, checker, guardrails, cost (FR-44/46/50)."""
+    if n.analysis_source == "llm":
+        source = "the language model"
+    else:
+        source = f"the deterministic fallback ({_cell(n.degraded_reason or 'no LLM')})"
+    lines = [
+        "## Investigation",
+        "",
+        f"- Run `{n.run_id}`, prompt `{_cell(n.prompt_version)}`; analysis written by {source}.",
+    ]
+    if n.model_recommendation:
+        lines.append(f"- Model recommendation: {n.model_recommendation}.")
+    checked = f"{n.citations_checked} citation(s) and {n.numbers_checked} number(s)"
+    if n.checker_ok:
+        revised = " after one revision" if n.revised else ""
+        lines.append(f"- Citation checker: passed{revised} ({checked} verified).")
+    else:
+        lines.append(
+            f"- **Citation checker: {len(n.checker_problems)} unresolved problem(s)** "
+            f"({checked} checked{', after one revision' if n.revised else ''}). "
+            "These statements are not supported by the evidence:"
+        )
+        lines += [f"  - {_cell(p)}" for p in n.checker_problems[:20]]
+    if n.guardrails:
+        lines.append("- Guardrails applied:")
+        lines += [f"  - {_cell(g)}" for g in n.guardrails]
+    lines.append(f"- {_cell(n.cost_line)}")
+    return lines
