@@ -428,16 +428,16 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-23 | M | 3c | `ml/tests/test_inference_engine.py` (sliding window, contract-valid alerts, components) + `ml/tests/test_service.py` | M-5 |
 | FR-24 | M | 3c | `ml/tests/test_fast_path_rules.py` | M-5 |
 | FR-25 | M | 3c | `ml/tests/test_inference_engine.py::test_dedup_one_alert_per_key_with_growing_evidence` | T10 |
-| FR-26 | M | 3c, 6 | `ml/tests/test_thresholds_reload.py` | US-A4 |
+| FR-26 | M | 3c, 6 | `ml/tests/test_thresholds_reload.py` (mav:settings applied without a restart) + `backend/tests/test_settings.py` (snapshot published on change, retried by the sweep) | US-A4 |
 | FR-27 | M | 4 | `backend/tests/test_auth.py` (login, expiry, refresh rotation) | US-A5 |
 | FR-28 | M | 4 | `backend/tests/integration/test_migrations.py` (upgrade/downgrade, testcontainers) | — |
 | FR-29 | M | 4 | `backend/tests/test_api_alerts.py`, `test_api_messages.py` | US-N2 |
 | FR-30 | M | 4 | `backend/tests/test_ws_live.py` + `backend/tests/load/test_ws_load.py` | NFR-7 |
-| FR-31 | M | 6 | `backend/tests/test_approvals.py` (states, expiry, reason, admin-only) | US-A1, US-A2 |
-| FR-32 | M | 6 | `backend/tests/test_approvals.py::test_target_from_evidence` + injection test in agent evals | T1, T5 |
-| FR-33 | M | 6 | `backend/tests/test_blocks.py` (expiry, renew, unblock) | US-A3 |
-| FR-34 | M | 4, 6 | `backend/tests/test_audit_log.py` (append-only, every audited action) | T6 |
-| FR-35 | M | 6 | `backend/tests/test_settings.py` | US-A4 |
+| FR-31 | M | 6 | `backend/tests/test_approvals.py` (states, reason, admin-only, four-eyes) + `backend/tests/test_expiry_job.py` (15 min expiry) | US-A1, US-A2 |
+| FR-32 | M | 6 | `backend/tests/test_approvals.py::test_analyst_requests_admin_approves_and_mav_control_gets_the_evidence_sender` + `::test_a_request_cannot_carry_a_target` + `backend/tests/agent/test_prompt_injection.py` + `backend/tests/integration/test_redis_acl.py` (only the backend writes `mav:control`) | T1, T5 |
+| FR-33 | M | 6 | `backend/tests/test_blocks.py` (renew, unblock, ordered outbox) + `backend/tests/test_expiry_job.py` (1 h expiry) | US-A3 |
+| FR-34 | M | 4, 6 | `backend/tests/test_audit_log.py` (append-only, logins) + audit assertions in `backend/tests/test_approvals.py`, `test_blocks.py`, `test_expiry_job.py`, `test_settings.py` (request, approve, reject, refusal, expiry, unblock, renew, settings change with old/new) | T6 |
+| FR-35 | M | 6 | `backend/tests/test_settings.py` (registry bounds, validation, agent limits, approval/block lifetimes) | US-A4 |
 | FR-36 | S | 4 | `backend/tests/test_pcap_urls.py` (TTL, RBAC) | US-N5, T7 |
 | FR-37 | S | 4 | `backend/tests/integration/test_incident_search.py` (deterministic embeddings) | US-N8 |
 | FR-38 | M | 8d | `backend/tests/test_components_api.py` (schema-valid, §9 rules) | US-N7 |
@@ -476,7 +476,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-2 | M | 3c, 7 | `ml/tests/test_fast_path_rules.py::test_latency` + e2e latency report | M-5 |
 | NFR-3 | M | 3a | `sensor/tests/bench/test_proxy_latency.py` | — |
 | NFR-4 | M | 3c | `ml/tests/bench/test_inference_latency.py` | — |
-| NFR-5 | M | 6 | `backend/tests/integration/test_block_flow.py::test_drop_within_1s` | M-7 |
+| NFR-5 | M | 6 | `backend/tests/integration/test_block_flow.py::test_approve_stops_the_attacker_within_1s_and_unblock_lets_it_through_again` (real sensor + backend) + `test_full_loop.py` | M-7 |
 | NFR-6 | M | 3a, 7 | `sensor/tests/bench/test_proxy_latency.py::test_throughput_3x_design_load` (2,250 msg/s, `BENCH_LOAD_S=600`) | — |
 | NFR-7 | M | 4 | `backend/tests/load/test_ws_load.py` (1,000 msg/s, 10 clients, one slow) | — |
 | NFR-8 | S | 5, 7 | `backend/tests/agent/test_budget_and_outage.py::test_fallback_time` + e2e timing | — |
@@ -486,10 +486,10 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-12 | M | 1, 4 | compose healthchecks + `backend/tests/test_health_metrics.py` | — |
 | NFR-13 | M | 6 | `backend/tests/test_permission_matrix.py` (every route × role) | — |
 | NFR-14 | M | 4 | `backend/tests/test_auth.py` (hash algorithm, TTLs, rotation, revocation) | — |
-| NFR-15 | M | 5, 6 | `backend/tests/agent/test_tools.py` + `backend/tests/test_approvals.py` + eval set | M-12 |
-| NFR-16 | M | 6 | `backend/tests/test_rate_limits.py` | — |
+| NFR-15 | M | 5, 6 | `backend/tests/agent/test_tools.py` + `backend/tests/test_approvals.py` + `backend/tests/agent/test_prompt_injection.py` + `backend/tests/integration/test_full_loop.py` (nothing blocked until an admin approves) + eval set | M-12 |
+| NFR-16 | M | 6 | `backend/tests/test_rate_limits.py` (login, refresh, chat/agent runs, approvals, settings) | — |
 | NFR-17 | M | 4, 6 | `backend/tests/test_cors.py` + `scripts/check_compose.py` (ports bound to 127.0.0.1) | — |
-| NFR-18 | S | 6 | `backend/tests/integration/test_redis_acl.py` | — |
+| NFR-18 | S | 6 | `backend/tests/integration/test_redis_acl.py` (permission matrix on a real redis-server, one writer per stream) + `scripts/check_compose.py` (every service connects as its own user) | — |
 | NFR-19 | S | 7 | CI jobs `pip-audit` / `npm audit` + pre-commit `detect-private-key` | — |
 | NFR-20 | M | 5 | `backend/tests/agent/test_data_minimisation.py` (no secrets, env values or e-mails in prompts or steps) | — |
 | NFR-21 | M | 3b | `attacks/tests/test_guard.py`, `attacks/tests/test_limits.py` | — |
