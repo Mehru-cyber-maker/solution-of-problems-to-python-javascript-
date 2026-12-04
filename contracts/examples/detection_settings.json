@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "settings_id": "5b0f3c1e-2d4a-4e6b-9c8d-7a6b5c4d3e2f",
+  "ts": 1732874400.0,
+  "xgb_threshold": null,
+  "iforest_threshold": 0.62,
+  "attack_thresholds": {
+    "command_injection": null,
+    "replay": 0.8,
+    "flooding": null,
+    "spoofed_sysid": null,
+    "gps_tampering": null,
+    "param_tampering": null,
+    "mission_tampering": null,
+    "telemetry_tampering": null
+  },
+  "rules": {
+    "unknown_sysid_command": true,
+    "sysid_two_endpoints": true
+  }
+}

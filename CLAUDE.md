@@ -98,7 +98,7 @@ Rules for every contract:
 - A message's ID is its **Redis stream entry ID** in `mav:messages` (e.g. `"1732874400123-0"`). This is what
   `evidence_msg_ids` and the agent's `msg:<id>` citations refer to.
 - `payload` = decoded MAVLink fields as JSON; bytes → hex string; NaN/Inf → null. Optional `raw_hex` (whole frame) for replay.
-- Streams are trimmed with `MAXLEN ~` (messages: 1,000,000; others: 100,000). Consumers use consumer groups and must be idempotent (at-least-once delivery).
+- Streams are trimmed with `MAXLEN ~` (messages: 1,000,000; settings: 1,000; others: 100,000). Consumers use consumer groups and must be idempotent (at-least-once delivery).
 
 Redis `mav:messages` entry:
 ```json
@@ -132,6 +132,15 @@ Redis `mav:control` entry (written by backend ONLY after an admin approves; cons
  "match": {"src_ip": "127.0.0.1", "src_port": 14999, "sys_id": 42}, "expires_at": 0.0, "ts": 0.0}
 ```
 `action` enum: `block_sender, unblock_sender`.
+
+Redis `mav:settings` entry (ADR-0008; written by the backend ONLY — after an admin changes a detection setting, and
+once at start; read by ml inference, which applies the latest entry without a restart):
+```json
+{"schema_version": 1, "settings_id": "uuid", "ts": 0.0, "xgb_threshold": null, "iforest_threshold": null,
+ "attack_thresholds": {"command_injection": null, "replay": 0.8, "...": null},
+ "rules": {"unknown_sysid_command": true, "sysid_two_endpoints": true}}
+```
+Every entry is a full snapshot; `null` = not set (fall back to the service's env, then the model bundle).
 
 Redis `agent:steps` entry (every agent step; persisted to `agent_steps` table and relayed on `/ws/live`):
 ```json

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DetectionSettings",
+  "description": "Entry in Redis stream mav:settings (ADR-0008). Written ONLY by the backend after an admin changes a detection setting (and once at backend start); read by the ML inference service, which applies the latest entry without a restart. Every entry is a full snapshot: null means 'not set here', and the service falls back to its environment, then to the thresholds stored in the model bundle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "settings_id",
+    "ts",
+    "xgb_threshold",
+    "iforest_threshold",
+    "attack_thresholds",
+    "rules"
+  ],
+  "$defs": {
+    "threshold": {
+      "description": "Probability or anomaly-score threshold in [0, 1]; null = fall back.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "$ref": "defs.schema.json#/$defs/schema_version"
+    },
+    "settings_id": {
+      "$ref": "defs.schema.json#/$defs/uuid"
+    },
+    "ts": {
+      "$ref": "defs.schema.json#/$defs/ts"
+    },
+    "xgb_threshold": {
+      "description": "Global attack-probability threshold (1 - P(normal)) for the classifier.",
+      "$ref": "#/$defs/threshold"
+    },
+    "iforest_threshold": {
+      "description": "Isolation Forest anomaly-score threshold.",
+      "$ref": "#/$defs/threshold"
+    },
+    "attack_thresholds": {
+      "description": "Per attack type: the classifier alerts when P(attack) reaches the threshold of the predicted attack type; null = use xgb_threshold.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command_injection",
+        "replay",
+        "flooding",
+        "spoofed_sysid",
+        "gps_tampering",
+        "param_tampering",
+        "mission_tampering",
+        "telemetry_tampering"
+      ],
+      "properties": {
+        "command_injection": {
+          "$ref": "#/$defs/threshold"
+        },
+        "replay": {
+          "$ref": "#/$defs/threshold"
+        },
+        "flooding": {
+          "$ref": "#/$defs/threshold"
+        },
+        "spoofed_sysid": {
+          "$ref": "#/$defs/threshold"
+        },
+        "gps_tampering": {
+          "$ref": "#/$defs/threshold"
+        },
+        "param_tampering": {
+          "$ref": "#/$defs/threshold"
+        },
+        "mission_tampering": {
+          "$ref": "#/$defs/threshold"
+        },
+        "telemetry_tampering": {
+          "$ref": "#/$defs/threshold"
+        }
+      }
+    },
+    "rules": {
+      "description": "Fast-path rules on/off (ml.rules.FastPathRules).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unknown_sysid_command",
+        "sysid_two_endpoints"
+      ],
+      "properties": {
+        "unknown_sysid_command": {
+          "description": "Unknown sys_id sending a command.",
+          "type": "boolean"
+        },
+        "sysid_two_endpoints": {
+          "description": "One sys_id seen from two endpoints, interleaved.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

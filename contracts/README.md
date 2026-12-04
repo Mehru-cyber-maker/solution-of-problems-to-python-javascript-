@@ -7,6 +7,7 @@
 | `alert.schema.json` | Redis `mav:alerts` entry | ml inference / fast-path rules → backend, agent, web |
 | `label.schema.json` | Redis `mav:labels` entry (attack `start`/`end`) | attacks → ml dataset builder |
 | `control.schema.json` | Redis `mav:control` entry (`block_sender` / `unblock_sender`) | backend approval endpoint **only** → sensor |
+| `detection_settings.schema.json` | Redis `mav:settings` entry: full snapshot of thresholds and fast-path rule switches (ADR-0008) | backend settings API **only** → ml inference |
 | `agent_step.schema.json` | Redis `agent:steps` entry | agent → backend, web |
 | `component.schema.json` | Drone Anatomy component catalogue entry | `common/.../components.yaml` → backend, web |
 | `ws_frame.schema.json` | `/ws/live` batch frame (every 100 ms) | backend → web |

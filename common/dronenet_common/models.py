@@ -184,6 +184,41 @@ class Control(VersionedContract):
         return self
 
 
+# ── mav:settings (ADR-0008) ─────────────────────────────────────────────────────
+Threshold = Annotated[float, Strict(), Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class AttackThresholds(Contract):
+    """Per attack type: alert when P(attack) reaches this threshold (None = the global one)."""
+
+    command_injection: Threshold | None
+    replay: Threshold | None
+    flooding: Threshold | None
+    spoofed_sysid: Threshold | None
+    gps_tampering: Threshold | None
+    param_tampering: Threshold | None
+    mission_tampering: Threshold | None
+    telemetry_tampering: Threshold | None
+
+
+class RuleSwitches(Contract):
+    """Fast-path rules on/off."""
+
+    unknown_sysid_command: Bool
+    sysid_two_endpoints: Bool
+
+
+class DetectionSettings(VersionedContract):
+    """Full detection-settings snapshot; written ONLY by the backend, read by ml inference."""
+
+    settings_id: UUID
+    ts: Ts
+    xgb_threshold: Threshold | None
+    iforest_threshold: Threshold | None
+    attack_thresholds: AttackThresholds
+    rules: RuleSwitches
+
+
 # ── agent:steps ─────────────────────────────────────────────────────────────────
 class AgentStep(VersionedContract):
     step_id: UUID
@@ -276,6 +311,7 @@ CONTRACT_MODELS: dict[str, type[Contract]] = {
     "alert": Alert,
     "label": Label,
     "control": Control,
+    "detection_settings": DetectionSettings,
     "agent_step": AgentStep,
     "component": Component,
     "ws_frame": WsFrame,

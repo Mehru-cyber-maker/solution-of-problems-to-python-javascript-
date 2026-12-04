@@ -15,6 +15,7 @@ from dronenet_common.models import (
     Alert,
     Contract,
     Control,
+    DetectionSettings,
     Label,
     MavMessage,
 )
@@ -23,6 +24,7 @@ MESSAGES: Final = "mav:messages"
 ALERTS: Final = "mav:alerts"
 LABELS: Final = "mav:labels"
 CONTROL: Final = "mav:control"
+SETTINGS: Final = "mav:settings"  # detection settings snapshots (ADR-0008)
 AGENT_STEPS: Final = "agent:steps"
 
 # XADD ... MAXLEN ~ <n>
@@ -31,6 +33,7 @@ MAXLEN: Final[dict[str, int]] = {
     ALERTS: 100_000,
     LABELS: 100_000,
     CONTROL: 100_000,
+    SETTINGS: 1_000,
     AGENT_STEPS: 100_000,
 }
 
@@ -39,6 +42,7 @@ STREAM_MODELS: Final[dict[str, type[Contract]]] = {
     ALERTS: Alert,
     LABELS: Label,
     CONTROL: Control,
+    SETTINGS: DetectionSettings,
     AGENT_STEPS: AgentStep,
 }
 
