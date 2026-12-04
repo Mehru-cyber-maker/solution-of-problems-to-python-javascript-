@@ -5,3 +5,9 @@ package-lock.json
 next-env.d.ts
 src/lib/api/schema.d.ts
 src/lib/api/openapi.json
+src/lib/contracts/types.ts
+public/mock/
+public/models/
+playwright-report/
+test-results/
+lighthouse-report/
