@@ -48,6 +48,7 @@ TABLES = (
     "reports",
     "agent_steps",
     "controls",
+    "blocks",
     "approvals",
     "incidents",
     "alerts",
@@ -58,6 +59,13 @@ TABLES = (
 PASSWORD = "correct horse battery staple"  # noqa: S105 - test users only
 SECRET = "test-secret-" + "x" * 40
 T0 = 1_796_400_000.0  # 2026-12-04T15:20:00Z
+NO_RATE_LIMITS: dict[str, int] = {
+    "rate_limit_login_per_min": 0,
+    "rate_limit_refresh_per_min": 0,
+    "rate_limit_chat_per_min": 0,
+    "rate_limit_approvals_per_min": 0,
+    "rate_limit_settings_per_min": 0,
+}
 
 
 # ── PostgreSQL ──────────────────────────────────────────────────────────────────
@@ -129,9 +137,14 @@ def test_db(server_url: str) -> Iterator[TestDb]:
 
 
 def _default_settings() -> tuple[tuple[str, Any, str], ...]:
+    """The settings rows the migrations seed (0001 + 0003)."""
     import importlib
 
-    return importlib.import_module("app.migrations.versions.0001_initial").DEFAULT_SETTINGS  # type: ignore[no-any-return]
+    versions = "app.migrations.versions."
+    return (
+        *importlib.import_module(versions + "0001_initial").DEFAULT_SETTINGS,
+        *importlib.import_module(versions + "0003_blocks_and_settings").NEW_SETTINGS,
+    )
 
 
 @pytest.fixture
@@ -240,6 +253,9 @@ def cfg(db_clean: TestDb) -> BackendConfig:
         consumers_enabled=False,
         ws_enabled=False,
         timescale=TimescaleMode.REQUIRED if db_clean.timescale else TimescaleMode.OPTIONAL,
+        # Tests drive the sweep (app.jobs.sweep_once) and enable rate limits where they test them.
+        sweep_enabled=False,
+        **NO_RATE_LIMITS,
     )
 
 
@@ -271,6 +287,10 @@ async def make_api(cfg: BackendConfig, clock: FakeClock, **kwargs: Any) -> Async
     kwargs.setdefault("agent_cfg", TEST_AGENT_CFG)
     kwargs.setdefault("agent_llm", None)
     app = create_app(cfg, clock=clock, **kwargs)
+    # The configured system (never a block target): 2 drones + GCS, independent of SENSOR_* env.
+    from ml.config import MlConfig
+
+    app.state.sentinel.feature_context = MlConfig(drones=2).feature_context()
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

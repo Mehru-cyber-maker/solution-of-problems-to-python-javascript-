@@ -38,6 +38,10 @@ class AppState:
     model_provider: Any | None = None
     hub: Any | None = None
     agent: Any | None = None  # agent.service.AgentService
+    # dronenet_common.features.FeatureContext: the configured drones and GCS (app.approvals)
+    feature_context: Any | None = None
+    limiter: Any | None = None  # app.ratelimit.RateLimiter (created on first use)
+    settings_dirty: bool = True  # a mav:settings snapshot is due (start-up, failed publish)
     background: list[Any] = field(default_factory=list)
 
 

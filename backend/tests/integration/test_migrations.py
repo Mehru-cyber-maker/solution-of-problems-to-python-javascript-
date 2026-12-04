@@ -16,6 +16,7 @@ import pytest
 
 from app.config import TimescaleMode
 from app.db import migrate
+from app.settings_registry import REGISTRY
 from tests.conftest import _with_db
 
 pytestmark = pytest.mark.integration
@@ -30,6 +31,7 @@ APP_TABLES = {
     "alerts",
     "incidents",
     "approvals",
+    "blocks",
     "controls",
     "audit_log",
     "agent_steps",
@@ -80,10 +82,10 @@ def test_upgrade_downgrade_upgrade_round_trip(fresh: tuple[str, bool]) -> None:
     url, has_ts = fresh
     migrate.upgrade(url, timescale=_mode(has_ts))
     assert _tables(url) == APP_TABLES | {"alembic_version"}
-    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0002"
+    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0003"
     assert _q(_dsn(url), "SELECT 1 FROM pg_views WHERE viewname = 'messages_1m'") or has_ts
     settings = {r["key"] for r in _q(_dsn(url), "SELECT key FROM settings")}
-    assert {"approvals.ttl_min", "blocks.ttl_min", "agent.max_steps"} <= settings
+    assert settings == set(REGISTRY)  # every registered setting is seeded, nothing else
 
     migrate.downgrade(url)
     assert _tables(url) == {"alembic_version"}
@@ -116,6 +118,30 @@ def test_schema_guards_exist(fresh: tuple[str, bool]) -> None:
     auto = idx["uq_agent_runs_auto_alert"]  # one automatic investigation per alert (0002)
     for part in ("UNIQUE", "alert_id", "trigger", "auto"):
         assert part in auto
+    active = idx["uq_blocks_active_sender"]  # one active block per sender (0003)
+    for part in ("UNIQUE", "src_ip", "src_port", "sys_id", "active"):
+        assert part in active
+    assert "stream_id IS NULL" in idx["ix_controls_unpublished"]  # the control outbox
+
+
+def test_0003_downgrades_to_0002_alone(fresh: tuple[str, bool]) -> None:
+    url, has_ts = fresh
+    migrate.upgrade(url, timescale=_mode(has_ts))
+    migrate.downgrade(url, "0002", timescale=_mode(has_ts))
+    assert "blocks" not in _tables(url)
+    cols = {
+        r["column_name"]
+        for r in _q(
+            _dsn(url),
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'controls'",
+        )
+    }
+    assert not {"block_id", "seq", "published_at"} & cols
+    settings = {r["key"] for r in _q(_dsn(url), "SELECT key FROM settings")}
+    assert "approvals.four_eyes" not in settings
+    assert "approvals.ttl_min" in settings  # 0001's rows stay
+    migrate.upgrade(url, timescale=_mode(has_ts))
+    assert "blocks" in _tables(url)
 
 
 def test_0002_downgrades_to_0001_alone(fresh: tuple[str, bool]) -> None:

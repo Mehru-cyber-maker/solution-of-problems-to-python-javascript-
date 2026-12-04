@@ -19,6 +19,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Identity,
     Integer,
     MetaData,
     Numeric,
@@ -156,8 +157,9 @@ class Incident(Base):
 
 
 class Approval(Base):
-    """A request for a state-changing action. Phase 4 only creates ``pending`` rows (the agent's
-    ``block_sender`` tool); Phase 6 adds the admin decision, expiry and the ``mav:control`` write.
+    """A request for a state-changing action (FR-31): ``pending`` -> ``approved`` | ``rejected`` |
+    ``expired``. Created by the agent's ``block_sender`` tool or an analyst; decided by an admin
+    (``app.approvals``), which is the only path that writes ``mav:control``.
     """
 
     __tablename__ = "approvals"
@@ -176,17 +178,39 @@ class Approval(Base):
     decided_at: Mapped[datetime | None]
 
 
+class Block(Base):
+    """An approved block (migration 0003): ``active`` -> ``unblocked`` | ``expired``."""
+
+    __tablename__ = "blocks"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("approvals.id"), unique=True)
+    alert_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("alerts.alert_id"))
+    match: Mapped[dict[str, Any]]  # {"src_ip", "src_port", "sys_id"}
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    renewals: Mapped[int] = mapped_column(Integer, default=0)
+    ended_at: Mapped[datetime | None]
+    ended_by: Mapped[str | None] = mapped_column(String(254))
+    end_reason: Mapped[str | None] = mapped_column(Text)
+
+
 class ControlEntry(Base):
-    """``mav:control`` entries the backend published (written in Phase 6, after an approval)."""
+    """``mav:control`` entries (transactional outbox, migration 0003): written in the decision's
+    transaction; ``stream_id`` is set once the entry is on the stream. Published in ``seq`` order.
+    """
 
     __tablename__ = "controls"
     control_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("approvals.id"))
+    block_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("blocks.id"))
     action: Mapped[str] = mapped_column(String(32))
     match: Mapped[dict[str, Any]]
     ts: Mapped[datetime]
     expires_at: Mapped[datetime]
     stream_id: Mapped[str | None] = mapped_column(String(32))
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
+    published_at: Mapped[datetime | None]
 
 
 class AuditLog(Base):
