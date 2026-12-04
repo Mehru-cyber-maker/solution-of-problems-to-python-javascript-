@@ -2,7 +2,7 @@
   "name": "dronenet-web",
   "version": "0.1.0",
   "private": true,
-  "description": "DroneNet Sentinel 3D dashboard (Next.js). Skeleton until Phase 8a.",
+  "description": "DroneNet Sentinel 3D dashboard (Next.js). Typed API client since Phase 4; UI from Phase 8a.",
   "engines": {
     "node": ">=20 <23"
   },
@@ -13,10 +13,13 @@
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "fmt": "prettier --write . && eslint . --fix"
+    "fmt": "prettier --write . && eslint . --fix",
+    "gen:api": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
     "next": "16.5.0",
+    "openapi-fetch": "0.17.0",
+    "openapi-typescript-helpers": "0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -26,6 +29,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
+    "openapi-typescript": "7.13.0",
     "prettier": "^3",
     "typescript": "~5.9.3",
     "vite": "^7",
