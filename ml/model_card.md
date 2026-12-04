@@ -53,20 +53,21 @@ See `docs/evaluation.md` for every number, the confusion matrices, per-class ROC
 latency per run, calibration and the generalisation experiments. Inference cost: `ml/bench_results/
 inference_latency.json` (NFR-4).
 
-Headline numbers for model `xgb-2026-12-03-7912` (MLflow run `080e22d804c2440ca4a8cd69f679e27a`), synthetic
-data, 48 held-out attack runs (seeds 4–5) and 2.98 drone-hours of held-out normal flight:
+Headline numbers for model `xgb-2026-12-04-9428` (MLflow run `9f38cc9b9ab34f3ea934cfa41c8e5219`; retrained after
+the window-boundary fix, ADR-0009), synthetic data, 48 held-out attack runs (seeds 4–5) and 2.99 drone-hours of
+held-out normal flight:
 
 | Metric | Result | Target |
 |---|---|---|
-| Macro-F1 (9 classes, Sentinel policy) | 0.993 (rule baseline 0.425) | ≥ 0.90 |
-| Recall `command_injection` / `param_tampering` / `mission_tampering` | 0.988 / 1.000 / 1.000 | ≥ 0.95 |
-| Lowest per-class F1 | 0.973 (`command_injection`) | ≥ 0.80 |
+| Macro-F1 (9 classes, Sentinel policy) | 0.989 (rule baseline 0.425) | ≥ 0.90 |
+| Recall `command_injection` / `param_tampering` / `mission_tampering` | 0.982 / 1.000 / 1.000 | ≥ 0.95 |
+| Lowest per-class F1 | 0.968 (`spoofed_sysid`) | ≥ 0.80 |
 | False alarms per hour of normal flight | 0 (95 % upper bound 1.0) | ≤ 1 |
 | Detection latency p95 / p99 (fast path + models, data time) | 101 ms / 101 ms | < 500 ms / < 1 s |
 | Fast-path rule (b) p95 (one sys_id, two endpoints) | 979 ms | < 200 ms — **not met** |
 | Inference cost per window p50 / p95 / p99 (`make -C ml bench`) | 0.52 / 2.44 / 2.59 ms | p95 < 30 ms |
-| Isolation Forest alone: recall / ROC-AUC (attack vs. normal) | 0.059 / 0.980 | — |
-| Thresholds (from calibration split) | XGBoost 0.50 (floor), IsoForest 0.781 | — |
+| Isolation Forest alone: recall / ROC-AUC (attack vs. normal) | 0.103 / 0.981 | — |
+| Thresholds (from calibration split) | XGBoost 0.50 (floor), IsoForest 0.772 | — |
 
 Rule (b) can only fire when the impersonated sender transmits again after the intruder; for the GCS (1 Hz
 heartbeat) that takes up to ~1 s. The window models still detect those runs within 101 ms p95.
