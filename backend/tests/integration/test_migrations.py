@@ -21,6 +21,7 @@ from tests.conftest import _with_db
 pytestmark = pytest.mark.integration
 
 APP_TABLES = {
+    "agent_runs",
     "users",
     "sessions",
     "refresh_tokens",
@@ -79,7 +80,7 @@ def test_upgrade_downgrade_upgrade_round_trip(fresh: tuple[str, bool]) -> None:
     url, has_ts = fresh
     migrate.upgrade(url, timescale=_mode(has_ts))
     assert _tables(url) == APP_TABLES | {"alembic_version"}
-    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0001"
+    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0002"
     assert _q(_dsn(url), "SELECT 1 FROM pg_views WHERE viewname = 'messages_1m'") or has_ts
     settings = {r["key"] for r in _q(_dsn(url), "SELECT key FROM settings")}
     assert {"approvals.ttl_min", "blocks.ttl_min", "agent.max_steps"} <= settings
@@ -112,6 +113,20 @@ def test_schema_guards_exist(fresh: tuple[str, bool]) -> None:
     pending = idx["uq_approvals_pending"]
     for part in ("UNIQUE", "NULLS NOT DISTINCT", "status", "pending"):
         assert part in pending
+    auto = idx["uq_agent_runs_auto_alert"]  # one automatic investigation per alert (0002)
+    for part in ("UNIQUE", "alert_id", "trigger", "auto"):
+        assert part in auto
+
+
+def test_0002_downgrades_to_0001_alone(fresh: tuple[str, bool]) -> None:
+    url, has_ts = fresh
+    migrate.upgrade(url, timescale=_mode(has_ts))
+    migrate.downgrade(url, "0001", timescale=_mode(has_ts))
+    tables = _tables(url)
+    assert "agent_runs" not in tables
+    assert "agent_steps" in tables  # 0001 untouched
+    migrate.upgrade(url, timescale=_mode(has_ts))
+    assert "agent_runs" in _tables(url)
 
 
 def test_required_mode_fails_without_timescale(fresh: tuple[str, bool]) -> None:

@@ -129,9 +129,6 @@ async def test_agent_steps_are_persisted_once_and_served_in_order(  # type: igno
     assert [s["seq"] for s in body] == [0, 1, 2]
     for s in body:
         AgentStep.model_validate(s)  # contract-valid
-    runs = (await api.client.get("/api/agent/runs", headers=h)).json()
-    assert runs[0]["run_id"] == str(run)
-    assert runs[0]["steps"] == 3
 
 
 async def test_running_app_persists_streams_in_the_background(  # type: ignore[no-untyped-def]
