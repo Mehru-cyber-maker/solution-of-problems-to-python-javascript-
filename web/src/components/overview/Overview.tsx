@@ -128,7 +128,13 @@ export function Overview() {
         <h2 id="feed-title" className="font-display text-lg font-semibold">
           Message feed
         </h2>
-        <div className="mt-3 overflow-x-auto">
+        {/* Focusable so keyboard users can scroll the table sideways on narrow screens (WCAG 2.1.1). */}
+        <div
+          className="mt-3 overflow-x-auto"
+          role="region"
+          aria-labelledby="feed-title"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="text-ink-subtle">
               <tr>

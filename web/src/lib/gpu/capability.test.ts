@@ -37,9 +37,16 @@ describe("render mode", () => {
     expect(decideRenderMode({ ...good, deviceMemoryGb: null, cores: null }).mode).toBe("3d");
   });
 
-  it("an override wins in both directions", () => {
+  it("an override wins over the heuristics in both directions", () => {
     expect(decideRenderMode(good, "2d").mode).toBe("2d");
-    expect(decideRenderMode({ ...good, webgl2: false }, "3d").mode).toBe("3d");
+    expect(decideRenderMode({ ...good, renderer: "SwiftShader", cores: 2 }, "3d").mode).toBe("3d");
+  });
+
+  it("no override turns on 3D without WebGL 2", () => {
+    expect(decideRenderMode({ ...good, webgl2: false }, "3d").mode).toBe("2d");
+  });
+
+  it("parses ?render=", () => {
     expect(parseOverride("?render=2d")).toBe("2d");
     expect(parseOverride("?render=vr")).toBeNull();
     expect(parseOverride("")).toBeNull();

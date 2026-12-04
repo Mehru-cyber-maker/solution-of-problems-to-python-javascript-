@@ -1,7 +1,8 @@
 /**
  * Chooses between the 3D scene and the 2D fallback (FR-57). The 3D pages need WebGL 2 on a real GPU; software
  * renderers (SwiftShader, llvmpipe — headless browsers, VMs, blocklisted GPUs) and low-end devices get 2D.
- * `?render=2d` / `?render=3d` overrides the choice (demos, tests); the last override is remembered per tab.
+ * `?render=2d` / `?render=3d` overrides the heuristics (demos, tests); the last override is remembered per tab.
+ * No override can turn on 3D without WebGL 2: the scene would only crash, so that case is always 2D.
  */
 export type RenderMode = "3d" | "2d";
 
@@ -30,8 +31,8 @@ export function decideRenderMode(
   probe: GpuProbe,
   override: RenderMode | null = null,
 ): RenderDecision {
-  if (override) return { mode: override, reason: `forced with ?render=${override}` };
   if (!probe.webgl2) return { mode: "2d", reason: "WebGL 2 is not available" };
+  if (override) return { mode: override, reason: `forced with ?render=${override}` };
   if (probe.renderer && SOFTWARE.test(probe.renderer)) {
     return { mode: "2d", reason: `software renderer (${probe.renderer})` };
   }

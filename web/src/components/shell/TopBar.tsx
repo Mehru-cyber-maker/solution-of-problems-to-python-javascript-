@@ -22,7 +22,12 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
         .length,
   );
   const page = NAV.find((n) => pathname === n.href || pathname.startsWith(`${n.href}/`));
-  const conn = CONNECTION[connection];
+  // In mock mode the feed is scripted, so an open connection must not read as "Live" (FR-52).
+  const mock = auth.backend === "mock";
+  const conn =
+    mock && connection === "open"
+      ? { ...CONNECTION.open, label: "Mock feed", tone: "neutral" as const }
+      : CONNECTION[connection];
 
   return (
     <header className="glass sticky top-3 z-20 mx-3 mt-3 flex h-topbar items-center gap-3 px-3 sm:px-4 lg:ml-0">
@@ -52,13 +57,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           <span className="hidden md:inline-flex">
             <Badge tone="malicious" icon="alerts">
               {openAlerts} open
-            </Badge>
-          </span>
-        ) : null}
-        {auth.backend === "mock" ? (
-          <span className="hidden xl:inline-flex">
-            <Badge tone="neutral" icon="layers">
-              Mock data
             </Badge>
           </span>
         ) : null}
