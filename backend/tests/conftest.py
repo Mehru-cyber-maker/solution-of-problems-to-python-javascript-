@@ -60,6 +60,8 @@ T0 = 1_796_400_000.0  # 2026-12-04T15:20:00Z
 # ── PostgreSQL ──────────────────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class TestDb:
+    __test__ = False  # not a test class (pytest collects Test* names)
+
     url: str  # postgresql+asyncpg://.../<db>
     timescale: bool
 

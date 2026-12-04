@@ -1,5 +1,5 @@
 # DroneNet Sentinel — infrastructure (Phase 1).
-# Application services (backend, web) are added in their phases. The sensor and ml have their own profiles:
+# Application services are added in their phases (web: Phase 8). The sensor and ml have their own profiles:
 #   docker compose --profile sensor up -d   (Linux: host networking, PX4 SITL on the same host)
 # PX4 SITL runs on the host: see CLAUDE.md "Commands".
 # Ports are published on 127.0.0.1 only (requirement NFR-17): nothing is reachable from the LAN.
@@ -204,6 +204,69 @@ services:
         - python
         - -c
         - "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ['ML_METRICS_PORT'], timeout=3)"
+    networks: [sentinel]
+
+  # API, stream consumers, /ws/live and the agent tools (Phase 4). Migrates the database on start;
+  # the first admin comes from BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD.
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "app", "serve", "--migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-sentinel}
+      REDIS_URL: redis://redis:6379/0
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: 8000
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ACCESS_TTL_MIN: ${JWT_ACCESS_TTL_MIN:-15}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      APPROVAL_TTL_MIN: ${APPROVAL_TTL_MIN:-15}
+      BLOCK_TTL_MIN: ${BLOCK_TTL_MIN:-60}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      DB_TIMESCALE: required
+      MESSAGES_RETENTION_DAYS: ${MESSAGES_RETENTION_DAYS:-7}
+      BACKEND_CONSUMERS: ${BACKEND_CONSUMERS:-true}
+      BACKEND_CONSUMER_NAME: ${BACKEND_CONSUMER_NAME:-backend-1}
+      BACKEND_WS: ${BACKEND_WS:-true}
+      WS_BATCH_MS: ${WS_BATCH_MS:-100}
+      WS_MAX_MESSAGES_PER_BATCH: ${WS_MAX_MESSAGES_PER_BATCH:-1000}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-sentinel}}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}}
+      MINIO_BUCKET_PCAPS: ${MINIO_BUCKET_PCAPS:-pcaps}
+      MINIO_PRESIGN_TTL_S: ${MINIO_PRESIGN_TTL_S:-300}
+      ML_MODEL_DIR: /app/models/current
+      # The legitimate system (never a block target), as the sensor and ml see it.
+      SENSOR_DRONES: ${SENSOR_DRONES:-3}
+      SENSOR_DRONE_HOST: ${SENSOR_DRONE_HOST:-127.0.0.1}
+      SENSOR_DRONE_BASE_PORT: ${SENSOR_DRONE_BASE_PORT:-14580}
+      SENSOR_GCS_HOST: ${SENSOR_GCS_HOST:-127.0.0.1}
+      SENSOR_GCS_PORT: ${SENSOR_GCS_PORT:-14550}
+      SENSOR_GCS_SYS_IDS: ${SENSOR_GCS_SYS_IDS:-255}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models:ro
+    healthcheck:
+      <<: *hc
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"
     networks: [sentinel]
 
   # Optional offline LLM fallback for the agent: docker compose --profile ollama up -d

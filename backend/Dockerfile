@@ -10,10 +10,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY contracts/ contracts/
 COPY common/ common/
+COPY ml/ ml/
 COPY backend/ backend/
-RUN pip install ./common ./backend
+# The agent's run_anomaly_model tool imports the ml package as a library (same features, bundle
+# and SHAP as the inference service); the bundle itself is mounted at ML_MODEL_DIR.
+RUN pip install ./common ./ml ./backend
 
 RUN useradd --create-home --uid 10001 sentinel
 USER sentinel
 
-CMD ["python", "-m", "app"]
+EXPOSE 8000
+CMD ["python", "-m", "app", "serve"]
