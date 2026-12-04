@@ -1,7 +1,8 @@
 """FastAPI application factory.
 
 ``create_app(cfg)`` wires the database, Redis, the stream consumers (``mav:messages``,
-``mav:alerts``, ``agent:steps`` → PostgreSQL) and the ``/ws/live`` hub. Tests pass their own Redis
+``mav:alerts``, ``agent:steps`` → PostgreSQL), the Sentinel agent (alert trigger, investigations,
+chat) and the ``/ws/live`` hub. Tests pass their own Redis
 client, clock and stores; ``python -m app`` runs it under uvicorn.
 """
 
@@ -45,7 +46,7 @@ TAGS = [
         "description": "Requests for state-changing actions (decided in Phase 6)",
     },
     {"name": "controls", "description": "mav:control entries published after approval"},
-    {"name": "agent", "description": "Sentinel agent steps (agent:steps)"},
+    {"name": "agent", "description": "Sentinel agent: investigations, chat, runs and steps"},
     {"name": "reports", "description": "Investigation reports"},
     {"name": "settings", "description": "Admin settings (read; editing in Phase 6)"},
     {"name": "pcaps", "description": "Packet captures via short-lived pre-signed URLs"},
@@ -61,6 +62,9 @@ def create_app(
     clock: Callable[[], float] = time.time,
     pcap_store: Any | None = None,
     model_provider: Any | None = None,
+    agent_cfg: Any | None = None,
+    agent_llm: Any = "env",
+    agent_tools: Any | None = None,
 ) -> FastAPI:
     metrics = Metrics()
     engine = make_engine(cfg.database_url)
@@ -75,6 +79,12 @@ def create_app(
         embedder=HashingEmbedder(),
         model_provider=model_provider,
     )
+    from agent.service import AgentService
+
+    agent_kwargs: dict[str, Any] = {"cfg": agent_cfg, "tools": agent_tools}
+    if agent_llm != "env":
+        agent_kwargs["llm"] = agent_llm  # tests: a scripted LLM, or None (deterministic only)
+    state.agent = AgentService(state, **agent_kwargs)
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -88,6 +98,8 @@ def create_app(
         try:
             yield
         finally:
+            if state.agent is not None:
+                await state.agent.aclose()
             for task in state.background:
                 task.cancel()
             await asyncio.gather(*state.background, return_exceptions=True)
@@ -124,6 +136,8 @@ async def _start_background(state: AppState) -> None:
         from app.consumers import start_consumers
 
         state.background += start_consumers(state)
+    if state.agent is not None:
+        state.background += state.agent.start()
     if cfg.ws_enabled:
         from app.live import LiveHub
 
