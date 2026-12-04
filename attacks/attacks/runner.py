@@ -4,6 +4,10 @@ The runner never decides *what* to send (the generators do); it enforces timing,
 switch and start/end labels, and maps each planned packet to a (dest port, source port) through the
 config's port map. The target host is checked by the localhost guard once, before anything is sent.
 ``dry_run`` prints the plan and sends nothing (and writes no labels).
+
+The normal prelude depends on what is running (``PreludeMode``): against real PX4 SITL and a GCS the
+runner only waits, because their traffic is the normal flight and their ports (``14580+i``,
+``14550``) are taken; without them it generates synthetic normal flight from those ports.
 """
 
 from __future__ import annotations
@@ -17,15 +21,21 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from attacks import guard
-from attacks.config import AttackConfig
+from attacks.config import AttackConfig, PreludeMode
 from attacks.generators import EffectivePhase, generate, resolve_phase
 from attacks.labels import LabelWriter
 from attacks.normal import normal_flight
 from attacks.scenarios import Scenario
-from attacks.sender import DryRunSender, Sender
+from attacks.sender import DryRunSender, Sender, ports_in_use
 from dronenet_common import AttackType
 
 log = logging.getLogger("attacks.runner")
+
+WAIT_STEP_S = 0.25  # longest uninterruptible sleep while waiting (Ctrl-C reaction time)
+
+
+class PreludePortsInUseError(RuntimeError):
+    """A synthetic prelude was forced while real endpoints hold the ports it would send from."""
 
 
 @dataclass(frozen=True)
@@ -41,6 +51,7 @@ class Send:
 class RunStats:
     run_id: str = ""
     scenario_id: str = ""
+    prelude_mode: str = ""
     normal_packets: int = 0
     attack_packets: dict[str, int] = field(default_factory=dict)
     bytes_sent: int = 0
@@ -50,6 +61,7 @@ class RunStats:
         return {
             "run_id": self.run_id,
             "scenario_id": self.scenario_id,
+            "prelude_mode": self.prelude_mode,
             "normal_packets": self.normal_packets,
             "attack_packets": self.attack_packets,
             "total_packets": self.normal_packets + sum(self.attack_packets.values()),
@@ -82,6 +94,8 @@ class ScenarioRunner:
         addresses = guard.check_target(self.cfg.host, extra_cidrs=self.cfg.extra_allowed_cidr)
         attacker_ip = next((a for a in addresses if ":" not in a), addresses[0])
         stats = RunStats(scenario_id=scenario.scenario_id)
+        mode = self.resolve_prelude_mode() if scenario.normal_prelude_s > 0 else None
+        stats.prelude_mode = mode.value if mode else ""
         writer: LabelWriter | None = None
         if not self.dry_run:
             if self.redis is None:
@@ -91,7 +105,9 @@ class ScenarioRunner:
             writer = LabelWriter(self.redis, scenario.scenario_id)
             stats.run_id = writer.run_id
 
-        if scenario.normal_prelude_s > 0:
+        if mode is PreludeMode.LIVE:
+            self._wait_live(scenario.normal_prelude_s)
+        elif mode is PreludeMode.SYNTHETIC:
             self._play_normal(scenario, stats)
 
         for index, phase in enumerate(scenario.phases):
@@ -113,6 +129,37 @@ class ScenarioRunner:
             self._count(stats, eff.attack_type, sends)
         stats.stopped_early = self.stop.is_set()
         return stats
+
+    def resolve_prelude_mode(self) -> PreludeMode:
+        """Pick live or synthetic for the prelude; refuse a synthetic one that would collide."""
+        held = ports_in_use(self.cfg.host, self.cfg.legitimate_ports())
+        mode = self.cfg.prelude_mode
+        if mode is PreludeMode.AUTO:
+            mode = PreludeMode.LIVE if held else PreludeMode.SYNTHETIC
+            log.info(
+                "normal prelude: %s (%s)",
+                mode.value,
+                f"ports {held} are held by real endpoints" if held else "no real endpoints found",
+            )
+        elif mode is PreludeMode.SYNTHETIC and held:
+            raise PreludePortsInUseError(
+                f"synthetic normal flight sends from ports {held}, which another process (real "
+                "PX4 SITL or a GCS?) already holds on "
+                f"{self.cfg.host}; use --prelude live (or auto) when real SITL is running"
+            )
+        return mode
+
+    def _wait_live(self, seconds: float) -> None:
+        """Let real SITL traffic be the prelude: send nothing, stay responsive to Ctrl-C."""
+        if self.dry_run:
+            print(f"[dry-run] normal prelude: live, wait {seconds:.0f}s for real SITL traffic")
+            return
+        deadline = self.clock() + seconds
+        while not self.stop.is_set():
+            left = deadline - self.clock()
+            if left <= 0:
+                return
+            self.sleeper(min(left, WAIT_STEP_S))
 
     def _attack_sends(self, eff: EffectivePhase, rng: random.Random) -> list[Send]:
         sends = [
@@ -143,7 +190,7 @@ class ScenarioRunner:
         sends.sort(key=lambda s: s.offset_s)
         if self.dry_run:
             print(
-                f"[dry-run] normal prelude: {len(sends)} packets "
+                f"[dry-run] normal prelude: synthetic, {len(sends)} packets "
                 f"over {scenario.normal_prelude_s:.0f}s"
             )
         else:

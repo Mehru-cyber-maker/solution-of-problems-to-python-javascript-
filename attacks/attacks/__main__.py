@@ -3,6 +3,10 @@
 ``run`` plays one scenario; ``dataset`` plays the full matrix for Phase 3c. ``--dry-run`` prints the
 plan and sends nothing (and writes no labels). Every run is confined by the localhost guard and the
 rate/duration caps, and stops cleanly on Ctrl-C with end labels written.
+
+``--prelude`` (default ``ATTACK_PRELUDE_MODE``, else ``auto``) chooses how the normal prelude is
+made: ``live`` waits while real PX4 SITL + GCS traffic flows, ``synthetic`` generates it from the
+drone/GCS ports, ``auto`` picks ``live`` when those ports are already held.
 """
 
 from __future__ import annotations
@@ -11,13 +15,14 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from attacks.config import AttackConfig
+from attacks.config import AttackConfig, PreludeMode
 from attacks.dataset import build_scenarios, dataset_hash
 from attacks.guard import TargetNotAllowedError
-from attacks.runner import ScenarioRunner, install_kill_switch
+from attacks.runner import PreludePortsInUseError, ScenarioRunner, install_kill_switch
 from attacks.scenarios import Scenario, load_scenario
 from attacks.sender import DryRunSender, UdpSender
 from dronenet_common.logs import setup_logging
@@ -107,13 +112,24 @@ def main(argv: list[str] | None = None) -> int:
         "--dry-run", action="store_true", help="print the matrix and a sample, send nothing"
     )
 
+    for p in (run_p, ds_p):
+        p.add_argument(
+            "--prelude",
+            choices=[m.value for m in PreludeMode],
+            default=None,
+            help="normal prelude: live (real SITL), synthetic, or auto (default; "
+            "env ATTACK_PRELUDE_MODE)",
+        )
+
     args = parser.parse_args(argv)
     cfg = AttackConfig.from_env()
+    if args.prelude:
+        cfg = replace(cfg, prelude_mode=PreludeMode(args.prelude))
     try:
         if args.command == "run":
             return _run(cfg, args)
         return _dataset(cfg, args)
-    except TargetNotAllowedError as exc:
+    except (TargetNotAllowedError, PreludePortsInUseError) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
 
