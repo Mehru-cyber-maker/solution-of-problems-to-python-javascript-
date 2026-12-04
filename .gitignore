@@ -25,6 +25,7 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 playwright-report/
+lighthouse-report/
 test-results/
 
 # ML artefacts and data (models > 50 MB and large captures never go in git)

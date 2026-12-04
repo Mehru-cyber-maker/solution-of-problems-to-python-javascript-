@@ -60,6 +60,7 @@
     "vitest": "^4"
   },
   "overrides": {
-    "vite": "$vite"
+    "vite": "$vite",
+    "playwright-core": "1.63.0"
   }
 }
