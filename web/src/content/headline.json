@@ -1,0 +1,21 @@
+{
+  "source": "e2e/results/e2e-20261204T194438Z-67fc.json",
+  "run_id": "e2e-20261204T194438Z-67fc",
+  "commit": "286f696f2e6f-dirty",
+  "started_utc": "2026-12-04 19:44",
+  "model_version": "xgb-2026-12-04-9428",
+  "runs": 160,
+  "attack_types": 8,
+  "first_alert_p95_ms": 108,
+  "any_alert_runs": 160,
+  "correct_type_runs": 143,
+  "false_alarms": 0,
+  "normal_minutes": 10,
+  "legit_sent": 154797,
+  "legit_lost": 0,
+  "blocks": 8,
+  "block_applied_max_s": 0.08,
+  "reports_checked": 279,
+  "reports_total": 279,
+  "macro_f1_xgb": 0.989
+}

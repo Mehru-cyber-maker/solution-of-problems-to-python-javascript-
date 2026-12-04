@@ -62,3 +62,4 @@ e2e/.work/
 # ...but the harness's small test fixture is committed
 !e2e/tests/data/
 !web/src/lib/data/
+!web/public/models/

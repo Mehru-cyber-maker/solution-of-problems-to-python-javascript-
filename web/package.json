@@ -17,7 +17,9 @@
     "gen:api": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts",
     "gen:contracts": "node scripts/gen-contracts.mjs",
     "gen:mock": "node scripts/build-mock-data.mjs",
-    "check:generated": "node scripts/gen-contracts.mjs --check && node scripts/build-mock-data.mjs --check"
+    "check:generated": "node scripts/gen-contracts.mjs --check && node scripts/build-mock-data.mjs --check && node scripts/build-drone-glb.mjs --check && node scripts/build-headline.mjs --check",
+    "gen:drone": "node scripts/build-drone-glb.mjs",
+    "gen:headline": "node scripts/build-headline.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
