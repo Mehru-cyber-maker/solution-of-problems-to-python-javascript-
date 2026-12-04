@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/agent/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Sentinel (read-only tools, cited answers) */
+        post: operations["chat_api_agent_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/runs": {
         parameters: {
             query?: never;
@@ -11,8 +28,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recent agent runs */
+        /** Agent runs, newest first */
         get: operations["list_runs_api_agent_runs_get"];
+        put?: never;
+        /** Investigate an alert now (runs in the background; follow agent:steps) */
+        post: operations["start_investigation_api_agent_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One agent run */
+        get: operations["get_run_api_agent_runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -546,12 +581,50 @@ export interface components {
         AgentMode: "investigation" | "chat";
         /** AgentRunOut */
         AgentRunOut: {
-            /** Last At */
-            last_at: number;
-            /** Last Kind */
-            last_kind: string;
-            /** Mode */
-            mode: string;
+            /** Alert Id */
+            alert_id: string | null;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Checker */
+            checker: {
+                [key: string]: unknown;
+            };
+            /** Conversation Id */
+            conversation_id: string | null;
+            /**
+             * Cost Usd
+             * @description estimated from list prices; null = price unknown
+             */
+            cost_usd: number | null;
+            /** Decision */
+            decision: ("block_sender" | "monitor" | "dismiss") | null;
+            /** Degraded Reason */
+            degraded_reason: string | null;
+            /** Finished At */
+            finished_at: number | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Llm Calls */
+            llm_calls: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "investigation" | "chat";
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Provider */
+            provider: string | null;
+            /** Report Id */
+            report_id: string | null;
+            /** Requested By */
+            requested_by: string;
             /**
              * Run Id
              * Format: uuid
@@ -559,8 +632,18 @@ export interface components {
             run_id: string;
             /** Started At */
             started_at: number;
-            /** Steps */
-            steps: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "degraded" | "failed";
+            /** Tool Calls */
+            tool_calls: number;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "auto" | "manual" | "chat";
         };
         /** AgentStep */
         AgentStep: {
@@ -725,6 +808,53 @@ export interface components {
             /** Ts */
             ts: number;
         };
+        /** ChatIn */
+        ChatIn: {
+            /**
+             * Alert Id
+             * @description the alert the analyst is looking at
+             */
+            alert_id?: string | null;
+            /**
+             * Conversation Id
+             * @description continue a conversation (the run_id of its first question)
+             */
+            conversation_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** ChatOut */
+        ChatOut: {
+            /** Answer */
+            answer: string;
+            /** Checker */
+            checker: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /** Degraded Reason */
+            degraded_reason: string | null;
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "degraded" | "failed";
+            /** Usage */
+            usage: {
+                [key: string]: unknown;
+            };
+        };
         /** ControlOut */
         ControlOut: {
             /**
@@ -833,6 +963,14 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** InvestigateIn */
+        InvestigateIn: {
+            /**
+             * Alert Id
+             * Format: uuid
+             */
+            alert_id: string;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -881,6 +1019,16 @@ export interface components {
             sys_id: number;
             /** Ts */
             ts: number;
+        };
+        /** Page[AgentRunOut] */
+        Page_AgentRunOut_: {
+            /** Items */
+            items: components["schemas"]["AgentRunOut"][];
+            /**
+             * Next Cursor
+             * @description pass as ?cursor= to get the next page; null on the last page
+             */
+            next_cursor: string | null;
         };
         /** Page[AlertOut] */
         Page_AlertOut_: {
@@ -1181,12 +1329,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    chat_api_agent_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_agent_runs_get: {
         parameters: {
             query?: {
+                mode?: string | null;
+                status?: string | null;
+                alert_id?: string | null;
+                conversation_id?: string | null;
+                /** @description page size */
                 limit?: number;
-                /** @description Unix epoch seconds (UTC) */
-                since?: number | null;
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -1200,7 +1386,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentRunOut"][];
+                    "application/json": components["schemas"]["Page_AgentRunOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_investigation_api_agent_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_agent_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunOut"];
                 };
             };
             /** @description Validation Error */
