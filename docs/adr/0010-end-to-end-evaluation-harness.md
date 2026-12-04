@@ -61,8 +61,8 @@
 
    | Target | Runs per type | Normal flight | Load | ML reproduction | Wall time |
    |---|---|---|---|---|---|
-   | `make e2e` | 20 | 10 min | 30 s | yes | about 70 min |
-   | `make e2e-quick` | 3 | 2 min | 10 s | no | about 12 min |
+   | `make e2e` | 20 | 10 min | 30 s | yes | about 40 min (measured: 37.6) |
+   | `make e2e-quick` | 3 | 2 min | 10 s | no | about 8 min (measured: 7.5) |
 
    CI runs the quick size nightly and on demand (`.github/workflows/e2e.yml`), not on every push.
    It uses a small model trained from `fixtures/synth_mini`, because models are never committed.
@@ -109,5 +109,5 @@
   labelled frame by frame.
 - **Everything runs on one host.** The hops share one clock, which makes cross-service latency
   exact, and one CPU, which makes it pessimistic under load.
-- **A full run takes about 70 minutes.** That is why CI runs the quick size, whose p95/p99 rest on
+- **A full run takes about 40 minutes.** That is why CI runs the quick size, whose p95/p99 rest on
   3 samples per type. The full run is the one cited in the report.

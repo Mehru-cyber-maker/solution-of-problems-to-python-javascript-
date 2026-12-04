@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 6 done (branch `phase-6-guardrails`); hop-drift fix done on branch `fix-hop-drift` (based on `phase-6-guardrails`)
+- **Current phase:** Phase 7 done (branch `phase-7-testing`, based on `fix-hop-drift`): `make e2e` runs, 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -18,7 +18,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 accepted |
 | 5 | Sentinel agent | ✅ Implemented — offline eval 100 % (reference analyst); live LLM eval (M-9) to run with an API key; ADR-0007 |
 | 6 | Settings and guardrails | ✅ Implemented — approve → block enforced in < 1 s on the real sensor (in-process acceptance test); compose Redis ACL container and a real PX4 SITL block to verify on the developer machine; ADR-0008 |
-| 7 | Testing | ☐ |
+| 7 | Testing | ✅ Implemented — `make e2e` / `make e2e-quick` (ADR-0010); full run `e2e-20261204T194438Z-67fc` cited in `docs/evaluation.md`. **Not met:** correct-type detection of `spoofed_sysid` (3/20) and correct-type latency p95 for `spoofed_sysid` and `replay`. Compose driver and real PX4 SITL to run on the developer machine |
 | 8a | 3D website foundation | ☐ |
 | 8b | Live 3D airspace | ☐ |
 | 8c | Graph, alerts, agent panel, replay | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0008.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0010.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -71,6 +71,15 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
   written and validated (`docker compose config`, unit tests with fixtures) here, and run for real on the developer machine.
 - ~~Sliding-window hop drift~~ — fixed on branch `fix-hop-drift` (ADR-0009; see the section below).
 - ~~Sensor `/readyz` stays 503 until the first publish~~ — fixed in Phase 7 (the `mav:control` read also sets `redis_up`).
+- **`spoofed_sysid` is detected but rarely classified as itself on the live stack (Phase 7).** All 20 runs
+  raise an alert on the attacker's endpoint within 108 ms (p95), but only 3/20 get an alert typed
+  `spoofed_sysid`. The others are typed `replay` / `telemetry_tampering`. Offline window-level recall was 0.94.
+  Fix proposals are in the Phase 7 section.
+- **`replay` correct-type latency p95 584 ms (target < 500 ms).** It is mostly the scenario: the first
+  repeated frame comes 0.5–0.8 s after the label start (Phase 7 section).
+- **The reference analyst recommends `monitor` for most flooding alerts**, so flooding's block-enforcement check
+  only ran on the third flooding run. This is by design (a flood is not a sender to explain away), but it
+  means flooding blocks are rarely requested.
 - **Redis ACL residual risk (ADR-0008).** Consumer-group commands need read-write key access, so
   `ml` and `backend` could XACK another service's group. Neither can XADD, XDEL or trim streams
   they do not own.
@@ -572,6 +581,115 @@ Honest caveats:
 - `docs/evaluation.md` lists the commit as `7d0b42d0f01e-dirty`. The code was committed; only the eval case
   files were uncommitted when it ran.
 
+## Phase 7 — Testing (2026-12-04, branch `phase-7-testing`)
+The owner chose four things in the plan: the offline reference analyst, the sensor `/readyz` fix as the first
+commit, the full spec plus a quick target, and a top-level `e2e/` package. ADR-0010 records the decisions.
+
+Built:
+- `fix(sensor)`: `/readyz` is ready once the `mav:control` follower reads Redis (it no longer waits for a
+  first publish).
+- `feat(agent)`: `LLM_PROVIDER=reference`, the offline reference analyst. It drives the real graph, tools,
+  checker and guardrails, with no network and at no cost.
+- `e2e/` (`dronenet-e2e`), the harness:
+  - local process stack (or compose);
+  - legitimate traffic on the real drone and GCS ports;
+  - attack runs through the simulator's own `ScenarioRunner`;
+  - alerts attributed by evidence port;
+  - admin approval plus an enforcement probe;
+  - Redis, backend and ML restarts under traffic;
+  - 1,200 frames/s load with 10 WebSocket clients, one slow;
+  - checks of agent runs, the control trace and persistence;
+  - ML reproduction.
+
+  It writes `e2e/results/<run_id>.json`, a generated section of `docs/evaluation.md` and
+  `docs/img/eval/e2e_latency.png`. `python -m e2e report <results.json>` re-renders the section from a saved
+  run.
+- `ml`: per-class ROC curves (`roc_xgb.png`). The ML report keeps the e2e section when it rewrites
+  `docs/evaluation.md`. `ml/Makefile` takes `REPORT`, `FIGURES` and `CARD`.
+- `make e2e` (this run: 37.6 min, of which 31 min traffic and checks and 7 min the ML pipeline) and
+  `make e2e-quick` (7.5 min).
+- `.github/workflows/e2e.yml`: the quick run, nightly and on demand, with a mini model.
+- `E2E_LLM=live`: a small live-LLM sample (results JSON only).
+- Requirements traceability for FR-62, NFR-1, NFR-7, NFR-10 and NFR-32.
+
+### Cited full run: `e2e-20261204T194438Z-67fc`
+Local stack, synthetic traffic, reference analyst, model `xgb-2026-12-04-9428`, 20 runs per attack type,
+10 min of normal flight.
+
+| Target | Result | Verdict |
+|---|---|---|
+| NFR-1 / M-5: correct-type alert p95 < 500 ms, p99 < 1 s, per type | 6 types ≤ 285 ms. `replay` 584 / 596 ms; `spoofed_sysid` 2,110 / 2,210 ms (3 samples) | ❌ |
+| M-5 fast path: first alert p95 < 200 ms | 108 ms (all 160 runs alerted on the attacker's endpoint) | ✅ |
+| Correct-type detection | 143/160; 7 types 20/20, `spoofed_sysid` 3/20 | ❌ |
+| M-4: false alarms | 0 in 10 min of normal flight; 0 alerts on legitimate traffic over the whole run | ✅ (10 min is too short for a per-hour bound) |
+| M-7: approval → block applied | max 0.08 s over 8 blocks; 0 of 374 probe frames delivered | ✅ |
+| M-8: legitimate packets lost | 0 of 154,797 (every phase, including restarts and load) | ✅ |
+| M-12: controls without an approved, audited approval | 0 of 8 | ✅ |
+| M-10 / FR-35: reports passing the checker | 279/279 | ✅ |
+| NFR-10: Redis, backend and ML restarts | 0 messages missing or duplicated, 0 alerts missing, 0 duplicate investigations; detection recovered after each | ✅ |
+| NFR-7: fan-out under 1,188 frames/s | fast clients p95 interval 103 ms, 0 drops; slow client did not slow them | ✅ |
+| M-16 / NFR-32: reproduction | same dataset hash, Δ macro-F1 0.0000 (XGBoost and policy) | ✅ |
+| Hop budgets | capture → stream p95 0.4 ms; window end → model alert p95 33 ms; alert → WebSocket p95 95 ms; proxy transit p95 0.3 ms (0.8 ms under load) | ✅ |
+
+Honest notes on this run:
+- **The cited commit is `286f696f2e6f-dirty`.** The code under test was exactly `286f696`. While the run was in
+  progress I edited the report renderer (`e2e/e2e/__main__.py`, `report.py`: the `report` subcommand). The
+  running process had already loaded both files, but the harness read the commit at the *end* of the run. It
+  now reads it at the start. The section was then re-rendered from the run's JSON with the final renderer.
+- **The slow client's drop count is not observable from the client.** It reads ~20 KB/s, so the frames that
+  report its drops were still queued when the load phase ended. The harness now also reads the backend's
+  `backend_ws_messages_dropped_total`. A verification run with this counter
+  (`e2e-20261204T202337Z-3120`: 1 run per type, no normal flight, same 30 s load at 1,192 frames/s, dirty
+  tree with this change) measured 31,967 messages dropped for the slow client, 0 for the fast ones, and 0
+  disconnects. The cited run predates the counter, so its section says the count was not observable.
+- **The quick run (`e2e-20261204T193535Z-4a1b`, not committed) showed the same pattern:** `spoofed_sysid` 1/3,
+  `replay` ≈600 ms.
+- **M-4 here is 10 minutes of normal flight**, not the ≥ 3 h that M-4 asks for. The ≥ 3 h figure remains the
+  Phase 3c offline evaluation (0 alarms, 95 % upper bound 1.0/h).
+- **Everything ran on one host with synthetic traffic.** No PX4 SITL and no Docker in this container.
+
+### Failures and proposed fixes (for Phase 9 — not done here, because they change detection behaviour)
+1. **`spoofed_sysid` correct-type detection (3/20).** The fast-path rule `sysid_two_endpoints` fires within
+   ~100 ms, but its first guess (`_impersonation_type`) is wrong:
+   - The spoofer encodes fresh HEARTBEATs as GCS 255 (comp 190), and the HEARTBEAT payload is constant. Once
+     the sequence number wraps, its frames are byte-identical to old legitimate GCS heartbeats, so the rule
+     calls them `replay`.
+   - When posing as a drone, the HEARTBEAT counts as telemetry, so it says `telemetry_tampering`.
+
+   XGBoost then raised a `spoofed_sysid` alert in only 3 runs, although offline window-level recall was 0.94.
+
+   Proposals:
+   - (a) In `_impersonation_type`, never treat a byte-identical HEARTBEAT (constant payload) as evidence of
+     replay, and type a pure-HEARTBEAT impersonation as `spoofed_sysid`.
+   - (b) Replay the recorded streams of this run through `iter_windows` and the model offline, to find why
+     live scores stay under the threshold. Candidates: a long continuous session vs. the dataset's
+     5-second preludes, or features dominated by `endpoints_per_sysid_max`, which `telemetry_tampering`
+     shares. The Redis AOF is kept in `e2e/.work/e2e-20261204T194438Z-67fc/redis/`.
+   - (c) Add continuous-session scenarios to the dataset.
+2. **`replay` latency.** The scenario needs 0.5 s (parameter set 0) or 0.8 s (set 2) before it sends its first
+   repeated frame. Measured from the first repeat, it would meet the target, but the requirement measures from
+   the label start. Proposals:
+   - write a second label point, "first repeated frame", and report both;
+   - or make the fast-path rule recognise a duplicate unsigned COMMAND_LONG from an unknown endpoint as
+     `replay` at the first repeat.
+3. **Flooding block requests.** The reference analyst recommends `monitor` for floods, so the block flow is
+   rarely exercised for them. Proposal: decide (ADR) whether a sustained flood from an unknown endpoint should
+   be a `block_sender` case in the eval set.
+
+### Lint and tests (after the e2e runs)
+`make lint` is clean for common, sensor, attacks, ml, backend and e2e (web untouched).
+
+| Suite | Result | Coverage |
+|---|---|---|
+| common | 147 passed | 99 % (feature extraction lives here) |
+| sensor | 66 passed (2 bench deselected) | 95 % |
+| attacks | 93 passed | — |
+| ml | 94 passed (1 bench deselected), +3 for ROC and the preserved e2e block | — |
+| backend | 291 passed, 1 skipped (load test separate) | 95 % total; auth API 98 %, `security.py` 94 %, `deps.py` 99 %; agent guardrails: checker, decide, fallback and untrusted 100 %, ledger 99 % |
+| e2e | 28 passed (pure analysis, report, config, run plan, live-LLM switch) | 41 % (the stack-driving code is exercised by the e2e runs, not unit tests) |
+
+CI: the new nightly `e2e` workflow has not run yet (nothing pushed).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -591,4 +709,8 @@ Honest caveats:
    Then run `docs/demo.md` option B against real PX4 SITL.
 9. ~~`fix-hop-drift`~~ — done (ADR-0009). To decide: the sensor `/readyz` fix (a successful read of
    `mav:control` should count as "Redis up"; see *Known issues*). It will be proposed separately.
-10. Phase 7 — Testing: the full-stack e2e, latency p50/p95/p99 per hop, coverage report.
+10. ~~Phase 7 — Testing~~ — done (see above). On your machine: `E2E_TARGET=compose make e2e` with the compose
+    stack, and with an API key `make e2e E2E_LLM=live` (record the sample here).
+11. Phase 9 (Improve): the three Phase 7 failures above. Each changes detection behaviour, so each needs a plan
+    and, for the model, a retrain plus `make e2e` again.
+12. Phase 8a — 3D website foundation.
