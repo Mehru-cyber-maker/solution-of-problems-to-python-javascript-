@@ -21,7 +21,7 @@ DEFAULT_PRICES: dict[str, tuple[float, float, float, float]] = {
     "claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.5),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
 }
-FREE_PROVIDERS = {"ollama", "scripted"}
+FREE_PROVIDERS = {"ollama", "scripted", "reference"}
 
 
 def load_prices(prices_json: str = "") -> dict[str, tuple[float, float, float, float]]:
