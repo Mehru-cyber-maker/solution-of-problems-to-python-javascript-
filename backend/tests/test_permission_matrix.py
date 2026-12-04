@@ -1,0 +1,167 @@
+"""NFR-13: role-based access control, deny by default, covering 100 % of routes.
+
+1. Every HTTP route is in ``POLICY`` (a new route fails this test until it is classified).
+2. Every non-public route carries a role dependency from ``app.deps`` with exactly that policy.
+3. Each route is called anonymously (→ 401 unless public), as an analyst (→ 403 on admin routes) and
+   as an admin (never 401/403). Validation errors (422) or 404s are fine: access was granted.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from fastapi.routing import APIRoute, APIWebSocketRoute
+
+from tests.conftest import Api, Users
+
+PUBLIC, ANY, ADMIN = "public", "any", "admin"
+
+POLICY: dict[tuple[str, str], str] = {
+    ("GET", "/healthz"): PUBLIC,
+    ("GET", "/readyz"): PUBLIC,
+    ("GET", "/metrics"): PUBLIC,
+    ("POST", "/api/auth/login"): PUBLIC,
+    ("POST", "/api/auth/refresh"): PUBLIC,
+    ("POST", "/api/auth/logout"): ANY,
+    ("GET", "/api/auth/me"): ANY,
+    ("GET", "/api/users"): ADMIN,
+    ("POST", "/api/users"): ADMIN,
+    ("PATCH", "/api/users/{user_id}"): ADMIN,
+    ("GET", "/api/drones"): ANY,
+    ("GET", "/api/drones/{drone_id}"): ANY,
+    ("GET", "/api/messages"): ANY,
+    ("GET", "/api/messages/{msg_id}"): ANY,
+    ("GET", "/api/stats/traffic"): ANY,
+    ("GET", "/api/alerts"): ANY,
+    ("GET", "/api/alerts/{alert_id}"): ANY,
+    ("PATCH", "/api/alerts/{alert_id}"): ANY,
+    ("GET", "/api/alerts/{alert_id}/evidence"): ANY,
+    ("GET", "/api/incidents"): ANY,
+    ("POST", "/api/incidents"): ANY,
+    ("GET", "/api/incidents/search"): ANY,
+    ("GET", "/api/incidents/{incident_id}"): ANY,
+    ("PATCH", "/api/incidents/{incident_id}"): ANY,
+    ("GET", "/api/approvals"): ANY,
+    ("GET", "/api/approvals/{approval_id}"): ANY,
+    ("GET", "/api/controls"): ANY,
+    ("GET", "/api/agent/runs"): ANY,
+    ("GET", "/api/agent/runs/{run_id}/steps"): ANY,
+    ("GET", "/api/reports"): ANY,
+    ("GET", "/api/reports/{report_id}"): ANY,
+    ("GET", "/api/settings"): ANY,
+    ("GET", "/api/pcaps"): ANY,
+    ("GET", "/api/pcaps/url"): ANY,
+    ("GET", "/api/audit"): ADMIN,
+}
+# WebSocket routes authenticate inside the handler (subprotocol token; tests/test_ws_live.py).
+WS_POLICY = {"/ws/live": ANY}
+
+PARAMS = {
+    "user_id": str(uuid.uuid4()),
+    "drone_id": "1",
+    "msg_id": "1-0",
+    "alert_id": str(uuid.uuid4()),
+    "incident_id": str(uuid.uuid4()),
+    "approval_id": str(uuid.uuid4()),
+    "run_id": str(uuid.uuid4()),
+    "report_id": str(uuid.uuid4()),
+}
+QUERY = {
+    "/api/incidents/search": {"q": "flooding"},
+    "/api/pcaps/url": {"object_name": "2026/12/04/x.pcap"},
+}
+
+
+def _routes(app: Any) -> list[tuple[str, str, APIRoute]]:
+    out = []
+    for route in app.routes:
+        if isinstance(route, APIRoute):
+            for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+                out.append((method, route.path, route))
+    return out
+
+
+def _roles(route: APIRoute) -> set[frozenset[str]]:
+    found: set[frozenset[str]] = set()
+    stack = list(route.dependant.dependencies)
+    while stack:
+        dep = stack.pop()
+        roles = getattr(dep.call, "roles", None)
+        if roles is not None:
+            found.add(frozenset(r.value for r in roles))
+        stack.extend(dep.dependencies)
+    return found
+
+
+async def test_every_route_has_a_declared_policy(api: Api) -> None:
+    routes = {(m, p) for m, p, _ in _routes(api.app)}
+    assert routes == set(
+        POLICY
+    ), f"unclassified: {sorted(routes - set(POLICY))}; stale: {sorted(set(POLICY) - routes)}"
+    ws = {r.path for r in api.app.routes if isinstance(r, APIWebSocketRoute)}
+    assert ws <= set(WS_POLICY)
+
+
+async def test_role_dependencies_match_the_policy(api: Api) -> None:
+    expected = {
+        ANY: {frozenset({"admin", "analyst"})},
+        ADMIN: {frozenset({"admin"})},
+    }
+    for method, path, route in _routes(api.app):
+        policy = POLICY[(method, path)]
+        roles = _roles(route)
+        if policy == PUBLIC:
+            assert not roles, f"{method} {path} is public but has a role check"
+        else:
+            # Route-level dependencies may repeat the router's; the strictest must be the policy.
+            assert expected[policy] <= roles or (
+                policy == ANY and roles == expected[ANY]
+            ), f"{method} {path}: {roles} != {policy}"
+            if policy == ANY:
+                assert frozenset({"admin"}) not in roles, f"{method} {path} is admin-only"
+
+
+async def _call(api: Api, method: str, path: str, headers: dict[str, str]) -> int:
+    url = path.format(**PARAMS)
+    body: dict[str, Any] | None = {} if method in ("POST", "PATCH") else None
+    r = await api.client.request(method, url, headers=headers, params=QUERY.get(path), json=body)
+    return r.status_code
+
+
+async def test_anonymous_callers_get_401_except_on_public_routes(api: Api, users: Users) -> None:
+    for (method, path), policy in POLICY.items():
+        code = await _call(api, method, path, {})
+        if policy == PUBLIC:
+            assert code not in (401, 403), f"{method} {path} -> {code}"
+        else:
+            assert code == 401, f"{method} {path} -> {code} (expected 401)"
+
+
+async def test_analysts_are_refused_admin_routes_and_admins_are_not(api: Api, users: Users) -> None:
+    analyst = await api.headers(users.analyst_email)
+    admin = await api.headers(users.admin_email)
+    logout = ("POST", "/api/auth/logout")
+    for (method, path), policy in POLICY.items():
+        if (method, path) == logout or policy == PUBLIC:
+            continue
+        a = await _call(api, method, path, analyst)
+        if policy == ADMIN:
+            assert a == 403, f"analyst {method} {path} -> {a}"
+        else:
+            assert a not in (401, 403), f"analyst {method} {path} -> {a}"
+        b = await _call(api, method, path, admin)
+        assert b not in (401, 403), f"admin {method} {path} -> {b}"
+    # logout last: it ends the session its token belongs to
+    assert await _call(api, *logout, analyst) == 204
+    assert await _call(api, *logout, admin) == 204
+
+
+async def test_garbage_and_wrong_scheme_tokens_are_rejected(api: Api, users: Users) -> None:
+    for headers in (
+        {"Authorization": "Bearer not-a-jwt"},
+        {"Authorization": "Basic YWRtaW46YWRtaW4="},
+        {"Authorization": "Bearer "},
+    ):
+        r = await api.client.get("/api/alerts", headers=headers)
+        assert r.status_code == 401

@@ -1,0 +1,47 @@
+{
+  "test": "ws_live_load",
+  "when": "2026-12-04T11:30:46Z",
+  "host": {
+    "python": "3.11.18",
+    "machine": "x86_64"
+  },
+  "config": {
+    "rate_msgs_per_s": 1000,
+    "duration_s": 12.0,
+    "clients": 10,
+    "slow_clients": 1,
+    "batch_ms": 100,
+    "max_messages_per_batch": 1000
+  },
+  "published": {
+    "messages": 12000,
+    "alerts": 12,
+    "achieved_rate_msgs_per_s": 995.4
+  },
+  "fast_clients": {
+    "frames": 1314,
+    "interval_ms": {
+      "mean": 100.01,
+      "p5": 97.52,
+      "p50": 100.01,
+      "p95": 102.29,
+      "p99": 107.06,
+      "max": 151.71
+    },
+    "dropped": 0,
+    "messages_delivered_min": 12000,
+    "alert_latency_ms": {
+      "p50": 54.48,
+      "p95": 58.36,
+      "max": 59.85
+    },
+    "max_frame_bytes": 54758
+  },
+  "slow_client": {
+    "frames": 80,
+    "messages_delivered": 6400,
+    "dropped_reported": 5600,
+    "alerts_delivered": 12
+  },
+  "errors": []
+}
