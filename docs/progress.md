@@ -4,7 +4,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 
 ## Current status
 - **Current phase:** Phase 3b — Attack simulator (done on branch `phase-3b-attacks`, based on `phase-3a-sensor`)
-- **Last updated:** 2026-12-03
+- **Last updated:** 2026-12-04
 
 ## Phase checklist
 | Phase | Name | Status |
@@ -195,6 +195,18 @@ Measured here, not on PX4: tests use `fakeredis`, a fake SITL UDP listener and a
 or network. Still to do on the developer machine: run a scenario against real PX4 SITL with the sensor proxy up
 and confirm the injected traffic appears on `mav:messages` and the labels on `mav:labels`; run the 72-scenario
 `dataset` to record raw traffic for Phase 3c; `docker build -f attacks/Dockerfile .`.
+
+**Follow-up fix (2026-12-04): normal prelude vs. real SITL.** A live run with `normal_prelude_s > 0` generated
+synthetic normal flight from the real endpoints' ports (`14580+i`, `14550`), which real PX4 and
+QGroundControl already hold: the run failed on bind, or — started first — would have taken the GCS's port and
+impersonated the real endpoints. The prelude is now a run option (`--prelude` / `ATTACK_PRELUDE_MODE`):
+`live` only waits (real traffic is the normal flight; Ctrl-C within 0.25 s), `synthetic` keeps the generator
+and refuses with exit code 2 before sending if those ports are held, `auto` (default) picks `live` when any of
+them is bound. The run stats and `dataset` manifest record `prelude_mode`. Scenario files are unchanged.
+Tests: `test_runner.py` (held wildcard port → live, nothing bound or sent from real ports; forced synthetic
+refused; forced live; Ctrl-C during the wait), `test_config.py` (`ports_in_use` sees a wildcard bind),
+`test_cli.py`. **93 passed**, 94 % coverage, lint clean. Still to confirm on the developer machine with real
+PX4 + QGC: `python -m attacks run scenarios/command_injection.yaml` logs `normal prelude: live`.
 
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
