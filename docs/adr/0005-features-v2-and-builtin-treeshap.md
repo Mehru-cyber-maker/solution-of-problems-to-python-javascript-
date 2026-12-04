@@ -1,6 +1,6 @@
 # ADR-0005: Window features v2 (write counts) and XGBoost's built-in TreeSHAP
 
-- Status: Proposed (2026-12-03, Phase 3c) — implemented; awaiting the project owner's confirmation
+- Status: Accepted (2026-12-04; proposed 2026-12-03, Phase 3c) — confirmed by the project owner
 - Context: error analysis of the first full evaluation (features v1, 19 features) showed that the classifier
   confused `command_injection` and `param_tampering` in both directions (88 and 74 of ~640 held-out windows),
   missing requirement M-2 (recall ≥ 0.95) for both. Both attacks are "an unknown sender writes unsigned
@@ -37,4 +37,5 @@
   endpoint with the real sys_id is not counted either: that case is the documented evasion limitation (T14),
   and MAVLink 2 signing is the real fix.
 - One fewer dependency; the SHAP plots are drawn with matplotlib instead of `shap.summary_plot`.
-- CLAUDE.md's tech stack lists `shap`; this ADR records the swap and asks for confirmation.
+- CLAUDE.md's tech stack listed `shap`; the owner confirmed the swap and the tech stack now names XGBoost's
+  built-in TreeSHAP.

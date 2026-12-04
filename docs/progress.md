@@ -212,7 +212,7 @@ PX4 + QGC: `python -m attacks run scenarios/command_injection.yaml` logs `normal
 Owner decisions (approved with the plan): **synthetic dataset from the 3b generators** (no PX4 here);
 **rule baseline + Isolation Forest + XGBoost** (no autoencoder). Further decisions recorded as ADRs:
 ADR-0004 (synthetic data, endpoint-aware labelling, run-level split, decision policy, alert upsert semantics) and
-ADR-0005 (**Proposed — needs your confirmation**: features v2 with unknown-sender parameter/mission write counts,
+ADR-0005 (**Accepted 2026-12-04**: features v2 with unknown-sender parameter/mission write counts,
 and XGBoost's built-in TreeSHAP instead of the `shap` package, which cannot read XGBoost 3.1 models).
 
 Built:
@@ -267,6 +267,5 @@ Honest caveats:
    `normal prelude: live` in the log), build the dataset with
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
-4. Confirm or reject ADR-0005 (features v2; built-in TreeSHAP instead of `shap`).
-5. Push the phase branches to GitHub, check CI, open one PR per phase.
-6. Phase 4 — Backend and tools (consumes `mav:alerts`; upsert alerts by `alert_id`, ADR-0004).
+4. Push the phase branches to GitHub, check CI, open one PR per phase.
+5. Phase 4 — Backend and tools (consumes `mav:alerts`; upsert alerts by `alert_id`, ADR-0004).
