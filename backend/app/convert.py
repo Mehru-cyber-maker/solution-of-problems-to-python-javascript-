@@ -7,7 +7,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from app.api.schemas import AlertOut, ApprovalOut, IncidentOut, SenderTarget, epoch
+from app.api.schemas import (
+    AlertOut,
+    ApprovalOut,
+    IncidentOut,
+    ReportOut,
+    SenderTarget,
+    epoch,
+)
 from app.db import models as m
 from dronenet_common import SCHEMA_VERSION, AgentStep, Alert, MavMessage, WsMessage
 
@@ -146,4 +153,18 @@ def incident_out(row: m.Incident) -> IncidentOut:
         created_by=row.created_by,
         created_at=row.created_at.timestamp(),
         updated_at=row.updated_at.timestamp(),
+    )
+
+
+def report_out(row: m.Report) -> ReportOut:
+    return ReportOut(
+        id=row.id,
+        alert_id=row.alert_id,
+        run_id=row.run_id,
+        title=row.title,
+        format=row.format,
+        body=row.body,
+        data=row.data,
+        created_by=row.created_by,
+        created_at=row.created_at.timestamp(),
     )

@@ -25,7 +25,7 @@ from app.api.schemas import (
     SettingOut,
 )
 from app.api.traffic import Epoch
-from app.convert import agent_step_contract, approval_out, dt
+from app.convert import agent_step_contract, approval_out, dt, report_out
 from app.db.models import AgentStepRow, Approval, AuditLog, ControlEntry, Report, Setting
 from app.deps import Db, admin_router, analyst_router
 from dronenet_common import AgentStep
@@ -186,17 +186,7 @@ async def get_report(report_id: uuid.UUID, db: Db) -> ReportOut:
     r = await db.get(Report, report_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="report not found")
-    return ReportOut(
-        id=r.id,
-        alert_id=r.alert_id,
-        run_id=r.run_id,
-        title=r.title,
-        format=r.format,
-        body=r.body,
-        data=r.data,
-        created_by=r.created_by,
-        created_at=r.created_at.timestamp(),
-    )
+    return report_out(r)
 
 
 @settings.get("", response_model=list[SettingOut], summary="Admin settings (read-only here)")
