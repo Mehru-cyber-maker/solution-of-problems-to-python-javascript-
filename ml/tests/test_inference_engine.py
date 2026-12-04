@@ -9,10 +9,10 @@ import pytest
 from tests.conftest import MINI_CFG, msg
 
 from dronenet_common import Alert, AttackType
-from dronenet_common.features import FEATURE_NAMES
+from dronenet_common.features import FEATURE_NAMES, hop_end, hop_index, iter_windows
 from dronenet_common.schemas import validate
-from ml.bundle import ModelBundle
-from ml.dataset import Dataset, pair_labels
+from ml.bundle import NORMAL_INDEX, ModelBundle
+from ml.dataset import CLASSES, Dataset, pair_labels
 from ml.engine import AlertBook, InferenceEngine, WindowScore
 from ml.io import Msg
 
@@ -36,16 +36,16 @@ def test_train_serve_parity(mini_run, mini_dataset: Dataset) -> None:  # type: i
     """Every window the engine scores has exactly the features the dataset builder computed."""
     _, scored = mini_run
     f = mini_dataset.frame
+    # Exact window ends, not rounded ones: both sides use hop_end(k) (ADR-0009).
     ref = {
-        (int(d), round(float(t), 1)): i
-        for i, (d, t) in enumerate(zip(f.drone_id, f.window_end, strict=True))
+        (int(d), float(t)): i for i, (d, t) in enumerate(zip(f.drone_id, f.window_end, strict=True))
     }
     feats = f[list(FEATURE_NAMES)].to_numpy()
     matched = 0
     for s in scored:
         # The builder restarts windowing after a >2 s silence; the live engine keeps closing
         # windows for 1 s after the last message. Those trailing windows have no dataset row.
-        i = ref.get((s.window.drone_id, round(s.window.window_end, 1)))
+        i = ref.get((s.window.drone_id, s.window.window_end))
         if i is None:
             continue
         matched += 1
@@ -82,7 +82,10 @@ def test_every_attack_run_is_alerted_and_normal_sessions_are_quiet(mini_run, min
     }
     assert alerted_runs == {iv.run_id for iv in intervals}
     false = [a for a in first.values() if not during(a)]
-    assert len(false) <= 2  # mini model; the full-data false-alarm rate is in docs/evaluation.md
+    # Mini model (150 trees, 24 runs). Since ADR-0009 one of these is a legitimate GCS mission
+    # upload that scores just above the Isolation Forest threshold. The full-data false-alarm
+    # rate is in docs/evaluation.md.
+    assert len(false) <= 3
 
 
 def test_alert_ids_are_reproducible(mini_bundle: ModelBundle, mini_messages: list[Msg]) -> None:
@@ -161,3 +164,35 @@ def test_a_long_silence_is_skipped_not_stepped_through(
     assert eng.stats["windows_scored"] == 11  # windows ending 100.0 .. 101.0 hold a message
     assert eng.next_end is not None
     assert eng.next_end > 100.0 + 365 * 86400
+
+
+def test_window_ends_match_the_dataset_path_exactly_over_a_long_flight(
+    mini_bundle: ModelBundle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0009: live inference closes the same windows as ``iter_windows``, to the bit, after
+    30 min of continuous traffic at epoch magnitude, a 5 min silence (skipped, not stepped
+    through) and 10 more minutes. Float accumulation was ~1.7 ms off after the first stretch.
+    The model is stubbed out: this test is about window boundaries and features only."""
+
+    def quiet(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        proba = np.zeros((len(x), len(CLASSES)))
+        proba[:, NORMAL_INDEX] = 1.0
+        return proba, np.zeros(len(x))
+
+    monkeypatch.setattr(mini_bundle, "predict", quiet)
+    t0 = 1_764_806_400.0
+    times = [t0 + 0.5 * i for i in range(2 * 30 * 60)]
+    times += [times[-1] + 300.0 + 0.5 * i for i in range(2 * 10 * 60)]
+    msgs = [msg(t + 0.013, msg_type="ATTITUDE") for t in times]  # off the boundaries
+
+    scored: list[WindowScore] = []
+    eng = InferenceEngine(mini_bundle, MINI_CFG, on_window=scored.append)
+    for m in msgs:
+        eng.process(m)
+    last_end = hop_end(hop_index(msgs[-1].ts))
+    eng.advance(last_end)  # inclusive: closes the last message's window too
+
+    ref = [w for w in iter_windows(msgs, MINI_CFG.feature_context()) if w.n_messages]
+    assert [s.window.window_end for s in scored] == [w.window_end for w in ref]
+    assert all(s.window.features == w.features for s, w in zip(scored, ref, strict=True))
+    assert eng.next_end == hop_end(hop_index(last_end) + 1)
