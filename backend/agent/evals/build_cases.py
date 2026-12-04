@@ -39,8 +39,11 @@ def _alerts(bundle: object, cfg: object, msgs: list) -> list:  # type: ignore[ty
     eng = InferenceEngine(bundle, cfg)  # type: ignore[arg-type]
     alerts = [a for m in msgs for a in eng.process(m)]
     alerts += eng.advance(msgs[-1].ts + 30.0)
-    final = {a.alert_id: a for a in alerts}  # the last update of each alert
-    return sorted(final.values(), key=lambda a: (a.ts, str(a.alert_id)))
+    # The last update of each alert, in order of first publication. Updates keep ``ts``, and the
+    # stable sort keeps publication order on ties: a rule alert on a message exactly at a window
+    # end is published before that window's model alert (the window closes on a later message).
+    final = {a.alert_id: a for a in alerts}
+    return sorted(final.values(), key=lambda a: a.ts)
 
 
 def build() -> list[EvalCase]:

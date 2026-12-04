@@ -1,6 +1,6 @@
 # Sentinel agent eval set (FR-49)
 
-20 recorded alerts with the decision Sentinel should reach. The score is reported every time the
+22 recorded alerts with the decision Sentinel should reach. The score is reported every time the
 prompts change (`PROMPT_VERSION` in `agent/prompts.py`; CLAUDE.md "Agent rules").
 
 ## The cases (`cases.jsonl`)
@@ -12,15 +12,18 @@ decision comes from the attack labels, never from the agent:
 | Expected | Rule (from labels and evidence) | Cases |
 |---|---|---|
 | `block_sender` | the alert is in a labelled attack run on that drone and the labelled attacker is in the evidence | 10 (all 8 attack types; replay and spoofed sys_id twice) |
-| `monitor` | an evidence packet comes from an unconfigured endpoint, but there is no attack by it: a read-only monitoring tool, or a bystander during an attack | 5 |
-| `dismiss` | every evidence packet comes from a configured drone or GCS endpoint (a false positive) | 5 |
+| `monitor` | an evidence packet comes from an unconfigured endpoint, but there is no attack by it: a read-only monitoring tool, or a bystander during an attack | 6 |
+| `dismiss` | every evidence packet comes from a configured drone or GCS endpoint (a false positive) | 6 |
 
-Three `monitor` cases and every `block_sender` case are alerts the model raises at its own
-thresholds. The other `monitor` cases and the `dismiss` cases are false positives recorded at a
-lowered threshold (xgb 0.3). At its own threshold the mini model raises no false positive on
-configured endpoints only, but analysts still see such alerts (for example after an admin lowers
-the threshold). `must_cite` lists the messages of which the analysis has to cite at least one.
-Rebuild the cases (and commit them) when the recording or the feature set changes.
+Every `block_sender` case, four `monitor` cases and one `dismiss` case are alerts the model raises
+at its own thresholds. That `dismiss` case is a legitimate GCS mission upload that the Isolation
+Forest scores just above its threshold. The other cases are false positives recorded at lowered
+thresholds (xgb 0.3, Isolation Forest 0.5), the kind analysts see after an admin lowers a
+threshold. `must_cite` lists the messages of which the analysis has to cite at least one.
+
+"First alert of a run" follows publication order, as the agent would see it. Rebuild the cases
+(and commit them) when the recording, the feature set or the windowing changes. The last rebuild
+followed the window-boundary fix (ADR-0009).
 
 ## Scoring
 
