@@ -104,7 +104,7 @@ def _cmd_evaluate(args: argparse.Namespace, cfg: MlConfig) -> int:
     from ml.dataset import load_dataset
     from ml.evaluate import evaluate, summary_metrics
     from ml.io import load_labels, load_messages
-    from ml.report import render
+    from ml.report import write_report
 
     ds = load_dataset(args.dataset)
     bundle = ModelBundle.load(args.model)
@@ -132,7 +132,7 @@ def _cmd_evaluate(args: argparse.Namespace, cfg: MlConfig) -> int:
     if args.report:
         report = Path(args.report)
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text(render(res, report), encoding="utf-8")
+        write_report(res, report)
     if bundle.mlflow_run_id and not args.no_mlflow:
         import mlflow
 
@@ -152,11 +152,11 @@ def _cmd_evaluate(args: argparse.Namespace, cfg: MlConfig) -> int:
 
 
 def _cmd_report(args: argparse.Namespace, cfg: MlConfig) -> int:
-    from ml.report import render
+    from ml.report import write_report
 
     res = json.loads(Path(args.json).read_text(encoding="utf-8"))
     report = Path(args.report)
-    report.write_text(render(res, report), encoding="utf-8")
+    write_report(res, report)
     return 0
 
 
