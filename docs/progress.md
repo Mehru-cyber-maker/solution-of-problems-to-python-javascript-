@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 7 done (branch `phase-7-testing`, based on `fix-hop-drift`): `make e2e` runs, 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 8a done (branch `phase-8a-web`, based on `phase-7-testing`): web foundation and landing page on mock data. Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -19,7 +19,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 5 | Sentinel agent | ✅ Implemented — offline eval 100 % (reference analyst); live LLM eval (M-9) to run with an API key; ADR-0007 |
 | 6 | Settings and guardrails | ✅ Implemented — approve → block enforced in < 1 s on the real sensor (in-process acceptance test); compose Redis ACL container and a real PX4 SITL block to verify on the developer machine; ADR-0008 |
 | 7 | Testing | ✅ Implemented — `make e2e` / `make e2e-quick` (ADR-0010); full run `e2e-20261204T194438Z-67fc` cited in `docs/evaluation.md`. **Not met:** correct-type detection of `spoofed_sysid` (3/20) and correct-type latency p95 for `spoofed_sysid` and `replay`. Compose driver and real PX4 SITL to run on the developer machine |
-| 8a | 3D website foundation | ☐ |
+| 8a | 3D website foundation | ✅ Implemented — Playwright 19/19 and Lighthouse ≥ 97 perf / 100 a11y on mock data (ADR-0011). 60 fps on a real GPU and Lighthouse on a real phone to check on the developer machine |
 | 8b | Live 3D airspace | ☐ |
 | 8c | Graph, alerts, agent panel, replay | ☐ |
 | 8d | Drone Anatomy & Attack Surface | ☐ (spec in `docs/drone-anatomy.md`, mock preview exists) |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0010.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0011.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -690,6 +690,73 @@ Honest notes on this run:
 
 CI: the new nightly `e2e` workflow has not run yet (nothing pushed).
 
+## Phase 8a — 3D website foundation (2026-12-04, branch `phase-8a-web`)
+
+Decisions approved before the work (ADR-0011): a procedural drone GLB, live tokens in memory only (httpOnly
+refresh cookie deferred to Phase 8c with its own ADR), contract types generated from `contracts/`, and landing
+figures copied from the cited e2e run.
+
+### What was built
+- **Design system:** dark glassmorphism tokens in `globals.css` `@theme`, mirrored in `src/design/tokens.ts`. A test
+  checks that the two match and that every text/surface pair passes WCAG AA.
+- **Data layer (FR-52):** one `DataSource` interface.
+  - Mock: replays the fixture flight plus four scripted attacks (command injection, flooding, GPS tampering,
+    replay) every 60 s, with alerts and agent steps. Every frame validates against `contracts/`.
+  - Live: `/ws/live` with the ADR-0006 subprotocol auth, reconnect with backoff, 4401 → refresh.
+  - Both feed one Zustand store (2,000-message buffer, msg/s, alert upsert, step dedupe, dropped counts).
+- **Shell (FR-51):**
+  - sidebar and top bar, a drawer below `lg`, skip link;
+  - every page from FR-51 exists; pages for 8b–8d say what they will hold;
+  - deny-by-default role guard, safe `?next=`;
+  - mock sign-in with two demo accounts;
+  - overview with live counters, alerts, agent steps and the message feed.
+- **Render mode (FR-57):** 2D when WebGL 2 is missing, the renderer is software, or the device is low-end;
+  `?render=` overrides, but never into 3D without WebGL 2. Dev-only FPS/draw-call overlay.
+- **Landing:**
+  - a 41 KB meshopt GLB, one node per service, explodes on scroll (GSAP ScrollTrigger + R3F) while the list
+    highlights each layer;
+  - the canvas is lazy (`next/dynamic`, idle callback) and paused off-screen;
+  - an SVG poster is the 2D and reduced-motion view;
+  - each service has its own marker shape, so colour is never the only signal;
+  - results come from run `e2e-20261204T194438Z-67fc`, including the targets not met.
+- **Tests and checks:**
+  - Playwright (`make -C web e2e`, 19 tests): navigation for both roles, open-redirect guard, 404, mock mode
+    (no request leaves the origin, the scripted alert and agent steps appear), 2D fallback (software renderer,
+    no WebGL), forced 3D, landing scroll, GLB budget;
+  - axe WCAG 2.2 AA on every page, keyboard path, 380 px without horizontal scroll, reduced motion;
+  - Lighthouse (`make -C web lighthouse`);
+  - CI job `web-e2e`, plus `check:generated` in the `web` job.
+
+### Bugs the new tests found (fixed)
+- The top bar said "Live" in mock mode. It now says "Mock feed" at every width.
+- `?render=3d` turned on 3D without WebGL 2 (the scene would crash). The override now only beats the heuristics.
+- The overview message table scrolled sideways at 380 px but could not be reached by keyboard. It is now a
+  focusable, labelled region.
+- The web Dockerfile did not copy `public/`, so the container would have returned 404 for the drone model and the
+  mock flight. Fixed. `scripts/serve-standalone.mjs` serves the same layout for the tests.
+- Missing favicon (console 404): added `src/app/icon.svg`.
+
+### Results (cloud container, headless Chromium, mock build)
+| Check | Result |
+|---|---|
+| `make -C web lint` / `test` | clean / 78 passed |
+| `make -C web check-generated` | all 4 generated files current |
+| `make -C web e2e` | 19 passed |
+| Lighthouse `/` (mobile emulation) | performance 97–99, accessibility 100, best practices 100, LCP ≈ 0.76 s, CLS 0 |
+| Lighthouse `/login` | performance 99, accessibility 100, best practices 100 |
+| `drone.glb` | 41,136 bytes (budget 1 MB) |
+| Root `make lint` | clean (all services) |
+| Root `make test` (project `.venv`, local Postgres 16 on :54329 for the backend) | common 147, sensor 66, attacks 93, ml 94, backend 291 (+1 skipped, 95 % coverage), e2e 28, web 78 — all passed. Without a test database the backend's DB tests skip and its 80 % coverage gate fails, as designed |
+
+### Not verified here
+- **60 fps:** the container has no GPU. Headless Chromium uses SwiftShader and so gets the 2D view; forced 3D
+  works but its frame rate means nothing there. Check on the demo laptop with `npm run dev` and the FPS overlay
+  (`?render=3d`, scroll the landing page).
+- **Lighthouse on a real phone** and Safari/Firefox: only Chromium was run.
+- **Live mode** against the running backend: unit-tested (`live.test.ts`, `auth.test.ts`) but not run
+  end-to-end, because Docker is not available here.
+- The new `web-e2e` CI job has not run yet (nothing pushed from this session).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -713,4 +780,6 @@ CI: the new nightly `e2e` workflow has not run yet (nothing pushed).
     stack, and with an API key `make e2e E2E_LLM=live` (record the sample here).
 11. Phase 9 (Improve): the three Phase 7 failures above. Each changes detection behaviour, so each needs a plan
     and, for the model, a retrain plus `make e2e` again.
-12. Phase 8a — 3D website foundation.
+12. ~~Phase 8a — 3D website foundation~~ — done (see above). On your machine: `npm run dev` in `web/`, open
+    `/?render=3d` and check the FPS overlay stays near 60 while scrolling; record it here.
+13. Phase 8b — Live 3D airspace.
