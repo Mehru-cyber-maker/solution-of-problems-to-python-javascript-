@@ -229,8 +229,7 @@ async def sensor_stack(acl: AclRedis, monkeypatch: pytest.MonkeyPatch) -> AsyncI
     try:
 
         async def ready() -> bool:
-            # /readyz turns true after the first successful XADD (as user sensor): send telemetry.
-            drone.send(heartbeat(1), listen)
+            # Ready once Redis answers the sensor (as user sensor), with no traffic needed.
             return await asyncio.to_thread(_sensor_ready, metrics_port)
 
         assert await eventually(ready, timeout=10), "the sensor did not become ready"

@@ -142,6 +142,13 @@ async def test_end_to_end_publish_block_and_fail_open(sensor: tuple[object, ...]
     assert isinstance(redis_server, RedisServer)
     link = cfg.links[0]  # type: ignore[attr-defined]
 
+    # 0. ready as soon as Redis answers, before any traffic (the control follower's read counts)
+    async def ready_without_traffic() -> bool:
+        return (await http_get(metrics_port, "/readyz"))[0] == 200  # type: ignore[arg-type]
+
+    assert await eventually(ready_without_traffic, timeout=3)
+    assert await client.xlen(streams.MESSAGES) == 0
+
     # 1. normal traffic is forwarded and published, contract-valid
     for seq in range(20):
         drone.send(heartbeat(seq=seq), link.listen_port)

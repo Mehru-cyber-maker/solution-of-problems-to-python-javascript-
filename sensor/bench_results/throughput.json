@@ -1,10 +1,10 @@
 {
-  "measured_at": "2026-12-03T19:00:06Z",
+  "measured_at": "2026-12-04T16:15:23Z",
   "target_msg_s": 2250,
-  "duration_s": 600.0,
-  "sent": 1350000,
-  "forwarded_to_gcs": 1350000,
-  "published_to_redis": 1350000,
+  "duration_s": 20.0,
+  "sent": 45000,
+  "forwarded_to_gcs": 45000,
+  "published_to_redis": 45000,
   "publish_dropped": 0.0,
   "achieved_msg_s": 2250.0
 }

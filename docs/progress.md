@@ -70,14 +70,7 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
 - Cloud sessions have no Docker daemon, no PX4, no Anthropic API key, no Ollama: compose/SITL/live-LLM steps are
   written and validated (`docker compose config`, unit tests with fixtures) here, and run for real on the developer machine.
 - ~~Sliding-window hop drift~~ — fixed on branch `fix-hop-drift` (ADR-0009; see the section below).
-- **Sensor `/readyz` stays 503 until the first message is published (Phase 3a behaviour, found in
-  Phase 6, not changed).**
-  - **Cause:** `redis_up` is set only by a successful publish, so with no traffic yet the sensor
-    reports "not ready" even when Redis is reachable.
-  - **Effect:** the compose healthcheck shows the sensor unhealthy until PX4 sends traffic.
-  - **Workaround:** the acceptance harness sends a heartbeat while it waits.
-  - **Proposed fix:** a successful `XREAD` of `mav:control` should also mark Redis as up. This is
-    a sensor change and will be proposed separately.
+- ~~Sensor `/readyz` stays 503 until the first publish~~ — fixed in Phase 7 (the `mav:control` read also sets `redis_up`).
 - **Redis ACL residual risk (ADR-0008).** Consumer-group commands need read-write key access, so
   `ml` and `backend` could XACK another service's group. Neither can XADD, XDEL or trim streams
   they do not own.

@@ -73,7 +73,8 @@ All settings are environment variables; every one is listed with its default in 
 | `SENSOR_PCAP_ENABLED` | true | rolling PCAPs |
 
 ## Health and metrics
-`http://127.0.0.1:9101/healthz` (process up), `/readyz` (proxy bound and Redis reachable; 503 otherwise),
+`http://127.0.0.1:9101/healthz` (process up), `/readyz` (proxy bound and Redis reachable; 503 otherwise). "Reachable" is the outcome of the latest
+Redis operation: the `mav:control` read (about once a second, so no traffic is needed) or a publish.
 `/metrics` (Prometheus text): `sensor_forwarded_total`, `sensor_blocked_total`, `sensor_published_total`,
 `sensor_publish_dropped_total`, `sensor_decode_bad_total`, `sensor_pcap_*`, `sensor_control_*`,
 `sensor_redis_up`, and latency summaries `sensor_forward_latency_ms` / `sensor_publish_latency_ms`.
