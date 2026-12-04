@@ -11,6 +11,24 @@ from typing import Protocol
 log = logging.getLogger("attacks.sender")
 
 
+def ports_in_use(host: str, ports: list[int]) -> list[int]:
+    """The UDP ports in ``ports`` that another process already holds on ``host``.
+
+    Probes by binding (without ``SO_REUSEADDR``) and closing at once, so it never keeps a port; a
+    wildcard bind by PX4 or a GCS (``0.0.0.0:14550``) also makes the loopback bind fail. The answer
+    can be stale by the time it is used: it chooses a mode, it does not reserve anything.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    held = []
+    for port in ports:
+        with socket.socket(family, socket.SOCK_DGRAM) as probe:
+            try:
+                probe.bind((host, port))
+            except OSError:
+                held.append(port)
+    return held
+
+
 class Sender(Protocol):
     def send(self, dest_port: int, src_port: int, data: bytes) -> None: ...
     def close(self) -> None: ...

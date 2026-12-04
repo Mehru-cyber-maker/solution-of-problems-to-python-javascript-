@@ -4,7 +4,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 
 ## Current status
 - **Current phase:** Phase 3c — Dataset and ML (done on branch `phase-3c-dataset-ml`, based on `phase-3b-attacks`)
-- **Last updated:** 2026-12-03
+- **Last updated:** 2026-12-04
 
 ## Phase checklist
 | Phase | Name | Status |
@@ -196,6 +196,18 @@ or network. Still to do on the developer machine: run a scenario against real PX
 and confirm the injected traffic appears on `mav:messages` and the labels on `mav:labels`; run the 72-scenario
 `dataset` to record raw traffic for Phase 3c; `docker build -f attacks/Dockerfile .`.
 
+**Follow-up fix (2026-12-04): normal prelude vs. real SITL.** A live run with `normal_prelude_s > 0` generated
+synthetic normal flight from the real endpoints' ports (`14580+i`, `14550`), which real PX4 and
+QGroundControl already hold: the run failed on bind, or — started first — would have taken the GCS's port and
+impersonated the real endpoints. The prelude is now a run option (`--prelude` / `ATTACK_PRELUDE_MODE`):
+`live` only waits (real traffic is the normal flight; Ctrl-C within 0.25 s), `synthetic` keeps the generator
+and refuses with exit code 2 before sending if those ports are held, `auto` (default) picks `live` when any of
+them is bound. The run stats and `dataset` manifest record `prelude_mode`. Scenario files are unchanged.
+Tests: `test_runner.py` (held wildcard port → live, nothing bound or sent from real ports; forced synthetic
+refused; forced live; Ctrl-C during the wait), `test_config.py` (`ports_in_use` sees a wildcard bind),
+`test_cli.py`. **93 passed**, 94 % coverage, lint clean. Still to confirm on the developer machine with real
+PX4 + QGC: `python -m attacks run scenarios/command_injection.yaml` logs `normal prelude: live`.
+
 ## Phase 3c — Dataset and ML (2026-12-03, branch `phase-3c-dataset-ml`)
 Owner decisions (approved with the plan): **synthetic dataset from the 3b generators** (no PX4 here);
 **rule baseline + Isolation Forest + XGBoost** (no autoencoder). Further decisions recorded as ADRs:
@@ -231,7 +243,7 @@ Built:
 | Train/serve parity (one feature implementation) | ✅ `test_train_serve_parity` compares every engine window with the dataset builder |
 | MLflow: params, dataset hash, features, metrics, artifacts, registry | ✅ `test_mlflow_logging.py`; full run `080e22d804c2440ca4a8cd69f679e27a`, model `xgb-2026-12-03-7912` |
 | `model_card.md` kept | ✅ `ml/model_card.md` |
-| `make lint` + `make test` | ✅ see the final run below |
+| `make lint` + `make test` | ✅ lint clean (ml, common, scripts); ml 80 passed + bench, common 120 passed (99 % coverage) |
 
 Honest caveats:
 - **Synthetic data.** Attacks and detector were written by the same author; numbers show the method works, not
@@ -243,15 +255,16 @@ Honest caveats:
 - The ADR-0005 v2 feature change was made after looking at test results (recorded in the ADR).
 - Not run here: the service against a live Redis with the real sensor, `docker build -f ml/Dockerfile .`,
   `docker compose --profile ml up`, MLflow server in compose (tests use a local SQLite store).
-- Known issue from Phase 3b: a live `attacks run` with `normal_prelude_s > 0` binds the normal-flight ports
-  (`14580+i`, `14550`), which real PX4 and QGroundControl already hold — set `normal_prelude_s: 0` when running
-  against real SITL until this is fixed (Phase 9).
+- The Phase 3b prelude/port issue noted here earlier is fixed (2026-12-04, see the Phase 3b follow-up): live
+  runs against real SITL now use `--prelude live`/`auto`. The synthetic harness is unaffected (it does not use
+  the runner).
 
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
    `attacks/README.md`).
-3. Record real traffic (`python -m attacks dataset` with the sensor up), build the dataset with
+3. Record real traffic (`python -m attacks dataset` with the sensor up; the prelude is real SITL traffic,
+   `normal prelude: live` in the log), build the dataset with
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
 4. Confirm or reject ADR-0005 (features v2; built-in TreeSHAP instead of `shap`).

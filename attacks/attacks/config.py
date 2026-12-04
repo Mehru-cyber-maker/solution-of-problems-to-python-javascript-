@@ -18,6 +18,22 @@ from enum import StrEnum
 from os import environ
 
 
+class PreludeMode(StrEnum):
+    """How the normal-flight prelude is produced (``ATTACK_PRELUDE_MODE`` / ``--prelude``).
+
+    - ``live``: real PX4 SITL and a GCS are running; their traffic *is* the normal flight, so the
+      runner only waits ``normal_prelude_s`` and sends nothing (it must not bind their ports).
+    - ``synthetic``: no real endpoints (tests, fake SITL); the runner generates normal flight from
+      the legitimate drone and GCS ports.
+    - ``auto``: ``live`` if any legitimate port is already bound on the target host, else
+      ``synthetic``.
+    """
+
+    AUTO = "auto"
+    LIVE = "live"
+    SYNTHETIC = "synthetic"
+
+
 class Role(StrEnum):
     """Which endpoint the attacker impersonates, which fixes the destination proxy port."""
 
@@ -37,6 +53,7 @@ class AttackConfig:
     max_rate_hz: float = 200.0
     max_duration_s: float = 120.0
     extra_allowed_cidr: tuple[str, ...] = field(default_factory=tuple)
+    prelude_mode: PreludeMode = PreludeMode.AUTO
 
     def dest_port(self, role: Role, target_sys_id: int) -> int:
         """The proxy port a frame for ``target_sys_id`` must be sent to for the given role."""
@@ -54,6 +71,10 @@ class AttackConfig:
         if role is Role.AS_GCS:
             return self.gcs_port
         return self.drone_base_port + (target_sys_id - 1)
+
+    def legitimate_ports(self) -> list[int]:
+        """Every port a real endpoint owns: each drone's own port, then the GCS port."""
+        return [self.drone_base_port + i for i in range(self.drones)] + [self.gcs_port]
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> AttackConfig:
@@ -74,4 +95,5 @@ class AttackConfig:
             max_rate_hz=float(get("ATTACK_MAX_RATE_HZ", "200")),
             max_duration_s=float(get("ATTACK_MAX_DURATION_S", "120")),
             extra_allowed_cidr=extra,
+            prelude_mode=PreludeMode(get("ATTACK_PRELUDE_MODE", "auto").strip().lower()),
         )

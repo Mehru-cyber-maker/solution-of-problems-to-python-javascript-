@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from attacks.config import AttackConfig, Role
+from attacks.config import AttackConfig, PreludeMode, Role
+from attacks.sender import ports_in_use
 
 
 def test_dest_and_source_ports_follow_the_sensor_map() -> None:
@@ -39,3 +40,28 @@ def test_from_env_reads_caps_and_ports() -> None:
     assert cfg.max_duration_s == 30.0
     assert cfg.drones == 2
     assert cfg.extra_allowed_cidr == ("10.0.0.0/8", "192.168.0.0/16")
+
+
+def test_prelude_mode_from_env_defaults_to_auto_and_rejects_unknown_values() -> None:
+    assert AttackConfig.from_env({}).prelude_mode is PreludeMode.AUTO
+    assert AttackConfig.from_env({"ATTACK_PRELUDE_MODE": " Live "}).prelude_mode is PreludeMode.LIVE
+    with pytest.raises(ValueError, match="sometimes"):
+        AttackConfig.from_env({"ATTACK_PRELUDE_MODE": "sometimes"})
+
+
+def test_legitimate_ports_are_every_drone_port_then_the_gcs_port() -> None:
+    assert AttackConfig(drones=3).legitimate_ports() == [14580, 14581, 14582, 14550]
+
+
+def test_ports_in_use_sees_a_wildcard_bind_and_keeps_nothing_bound() -> None:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as qgc:
+        qgc.bind(("0.0.0.0", 0))  # noqa: S104 - how QGroundControl / PX4 hold their port
+        held_port = qgc.getsockname()[1]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as tmp:
+            tmp.bind(("127.0.0.1", 0))
+            free_port = tmp.getsockname()[1]
+        assert ports_in_use("127.0.0.1", [held_port, free_port]) == [held_port]
+    # the probe released free_port again
+    assert ports_in_use("127.0.0.1", [free_port]) == []

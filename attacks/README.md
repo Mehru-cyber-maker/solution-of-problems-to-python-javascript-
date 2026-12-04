@@ -43,11 +43,28 @@ docker build -f attacks/Dockerfile -t dronenet/attacks .
 ```
 A non-local target exits with code 2 and a message naming the offending address.
 
+### Normal prelude: real SITL vs. synthetic (`--prelude`)
+A scenario's `normal_prelude_s` is the benign flight before the first attack phase. How it is produced depends
+on what is running, so it is a run option, not part of the scenario file:
+
+| Mode | When | What the runner does |
+|---|---|---|
+| `live` | real PX4 SITL + a GCS are running | sends nothing and waits `normal_prelude_s`; the real traffic through the proxy is the normal flight |
+| `synthetic` | no real endpoints (fake SITL, tests) | generates PX4-like telemetry and GCS traffic **from the real endpoints' ports** (`14580+i`, `14550`) |
+| `auto` (default) | — | `live` if any of those ports is already bound on the target host, else `synthetic` (logged) |
+
+Real PX4 and QGroundControl hold `14580+i` and `14550`, so a synthetic prelude cannot run beside them (and
+must not: it would impersonate them). `--prelude synthetic` with those ports held exits with code 2 before
+anything is sent; `auto` switches to `live` instead. The chosen mode is reported as `prelude_mode` in the run
+stats and the `dataset` manifest. Ctrl-C during a live prelude stops within 0.25 s; no label is written
+because no attack phase started.
+
 ## Configuration (environment)
 | Variable | Default | Meaning |
 |---|---|---|
 | `ATTACK_TARGET_HOST` | `127.0.0.1` | target host (must resolve inside the allowed networks) |
 | `ATTACK_MAX_RATE_HZ` | `200` | hard per-phase packet-rate cap |
+| `ATTACK_PRELUDE_MODE` | `auto` | normal prelude: `auto`, `live` or `synthetic` (overridden by `--prelude`) |
 | `ATTACK_MAX_DURATION_S` | `120` | hard per-phase duration cap |
 | `ATTACK_ALLOWED_CIDR` | — | comma-separated extra private/loopback ranges to allow |
 | `SENSOR_DRONES` | `3` | number of simulated drones |

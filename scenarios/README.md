@@ -18,7 +18,8 @@ core `attack_type` with specific `params`, so the label's `attack_type` stays co
 scenario_id: command_injection      # ^[a-z0-9][a-z0-9_-]*$ (matches the filename stem)
 description: "unsigned COMMAND_LONG from a non-GCS endpoint"
 seed: 1                              # fixes the RNG so a run is reproducible
-normal_prelude_s: 5                  # seconds of benign traffic before phase 1 (optional)
+normal_prelude_s: 5                  # seconds of benign traffic before phase 1 (optional; real SITL
+                                     # traffic or synthetic, see --prelude in attacks/README.md)
 phases:
   - attack_type: command_injection   # any type except 'normal'
     duration_s: 10
