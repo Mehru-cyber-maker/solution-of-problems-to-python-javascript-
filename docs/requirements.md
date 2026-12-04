@@ -444,7 +444,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-39 | S | 8d | `backend/tests/test_demo_endpoint.py` (DEMO_MODE off → 404, catalogue-only, audit) | US-A6, T13 |
 | FR-40 | M | 4 | `backend/tests/test_health_metrics.py` + compose healthchecks | NFR-12, NFR-31 |
 | FR-41 | M | 5 | `backend/tests/agent/test_graph.py` (every node emits steps) | US-N2 |
-| FR-42 | M | 5 | `backend/tests/agent/test_tools.py` (read-only tools; block_sender creates pending approval) | NFR-15 |
+| FR-42 | M | 4, 5 | `backend/tests/agent/test_tools.py` (read-only tools; block_sender creates pending approval) | NFR-15 |
 | FR-43 | M | 5 | `backend/tests/agent/test_step_sink.py` (contract-valid `agent:steps`) | US-N2 |
 | FR-44 | M | 5 | `backend/tests/agent/test_citations.py` (invented number → revision → flagged) | M-10 |
 | FR-45 | M | 5 | `backend/tests/agent/test_prompt_injection.py` (STATUSTEXT/payload/notes) | T5 |
@@ -481,7 +481,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-7 | M | 4 | `backend/tests/load/test_ws_load.py` (1,000 msg/s, 10 clients, one slow) | — |
 | NFR-8 | S | 5, 7 | `backend/tests/agent/test_budget_and_outage.py::test_fallback_time` + e2e timing | — |
 | NFR-9 | M | 3a | `sensor/tests/test_integration_redis.py` (0 loss while Redis is down, publishing resumes ≤ 5 s) | M-8 |
-| NFR-10 | M | 4, 7 | `backend/tests/integration/test_idempotent_consumers.py` (redelivery, restart) | — |
+| NFR-10 | M | 4, 7 | `backend/tests/test_consumers.py` (redelivery, duplicates, poison entries, restart) | — |
 | NFR-11 | M | 5 | `backend/tests/agent/test_budget_and_outage.py` | M-12 |
 | NFR-12 | M | 1, 4 | compose healthchecks + `backend/tests/test_health_metrics.py` | — |
 | NFR-13 | M | 6 | `backend/tests/test_permission_matrix.py` (every route × role) | — |

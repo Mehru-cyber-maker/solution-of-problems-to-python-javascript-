@@ -1,32 +1,88 @@
-# Backend — FastAPI API and the Sentinel agent
+# Backend: FastAPI API, stream consumers, `/ws/live` and agent tools
 
-**Status:** skeleton (Phase 1). Implemented in Phase 4 (API) and 5 (agent) — see `PROMPTS.md`.
+**Status:** Phase 4 done (API, persistence, live feed, agent tools). The LangGraph agent follows in Phase 5;
+approval decisions, `mav:control`, settings editing and rate limits in Phase 6 (ADR-0006).
 
-## Purpose
-`app/` — FastAPI REST + WebSocket `/ws/live`, JWT auth (roles `admin`, `analyst`), PostgreSQL +
-TimescaleDB + pgvector, MinIO pre-signed URLs, approvals (the only writer of `mav:control`), audit log.
+## What is here
+| Path | What it does |
+|---|---|
+| `app/main.py` | `create_app(cfg)`: routers, CORS (web origin only), request IDs, lifespan (Redis, consumers, live hub) |
+| `app/config.py` | `BackendConfig.from_env()`; refuses placeholder/short `JWT_SECRET`, access TTL > 15 min, … |
+| `app/db/` + `app/migrations/` | SQLAlchemy 2 models; Alembic `0001`: Timescale hypertable `messages` (1 h chunks, retention), continuous aggregate `messages_1m`, pgvector HNSW on `incidents`, append-only `audit_log` triggers |
+| `app/security.py`, `app/deps.py`, `app/api/auth.py` | argon2id, 15-min HS256 access JWT, rotating refresh tokens with reuse detection, deny-by-default role routers |
+| `app/api/*` | REST resources (tagged, cursor-paginated, filtered); `/healthz`, `/readyz`, `/metrics` |
+| `app/consumers.py` | Consumer group `backend` on `mav:messages`, `mav:alerts`, `agent:steps`: ack after commit, idempotent writes, poison entries skipped and counted |
+| `app/live.py` | `/ws/live`: one batch frame per 100 ms per client; slow clients lose `messages` (reported in `dropped`), never alerts or agent steps |
+| `app/pcaps.py` | PCAP list + pre-signed MinIO GET URLs (≤ 1 h, default 5 min), signed for the browser-reachable endpoint |
+| `app/embeddings.py` | Deterministic 384-dim hashing embeddings for incident similarity search |
+| `agent/tools/` | The six agent tools behind `ToolBackend` (see below) |
 
-`agent/` — the LangGraph agent "Sentinel": alert-triggered investigation loop and chat copilot. Every
-state-changing action needs admin approval; answers cite evidence; `agent/evals/` holds the eval set.
+### API overview
+All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: `http://127.0.0.1:8000/docs`.
+
+| Area | Routes |
+|---|---|
+| auth | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| users (admin) | `GET/POST /api/users`, `PATCH /api/users/{id}` (changes revoke the user's sessions) |
+| traffic | `GET /api/drones[/{id}]`, `GET /api/messages[/{stream_id}]` (filters, cursor), `GET /api/stats/traffic` |
+| alerts | `GET /api/alerts[/{id}]`, `GET /api/alerts/{id}/evidence`, `PATCH /api/alerts/{id}` (status + reason, audited) |
+| incidents | `GET/POST /api/incidents`, `GET /api/incidents/search?q=`, `GET/PATCH /api/incidents/{id}` |
+| workflow | `GET /api/approvals[/{id}]`, `GET /api/controls`, `GET /api/agent/runs[/{run_id}/steps]`, `GET /api/reports[/{id}]`, `GET /api/settings` |
+| audit (admin) | `GET /api/audit` |
+| pcaps | `GET /api/pcaps`, `GET /api/pcaps/url?object_name=` (audited) |
+| live | `WS /ws/live`, subprotocols `["dronenet.v1", "bearer.<access token>"]` (ADR-0006); 4401 = token expired |
+
+### Agent tools (`agent/tools/`, FR-42)
+`get_recent_packets`, `get_traffic_stats`, `run_anomaly_model`, `search_similar_incidents`, `block_sender`,
+`generate_report`. Arguments and results are strict Pydantic models that embed the data contracts.
+`call_tool(backend, name, args, ctx)` validates, runs and counts each call. Rules the code enforces:
+- **Only `block_sender` changes state**, and only by creating a *pending* approval (alert →
+  `awaiting_approval`, audited). It never writes `mav:control`; that is the Phase 6 approval endpoint.
+- **The block target comes from the alert's evidence packets**: the most frequent sender whose endpoint is
+  not a configured drone/GCS endpoint (`SENSOR_*` variables). The model cannot pass a target (the
+  arguments are `alert_id` and `reason` only, extra fields rejected). Known endpoints are never targets.
+- **Who acts comes from `ToolContext`** (`agent:<run_id>`), set by code, never by the model.
+- `run_anomaly_model` imports the `ml` package as a library and scores the window with the same features,
+  bundle and SHAP as the inference service. Thresholds come from the admin settings
+  (`detection.*_threshold`), otherwise from the bundle.
+- `generate_report` renders deterministic Markdown that cites `msg:<id>`. The agent's text is quoted in its
+  own section. The web UI must render reports without raw HTML.
 
 ## Run
 ```bash
 # from the repo root, once:
-make setup                      # .venv with every Python service + dronenet_common (editable)
-.venv/bin/python -m app
-
-# container (build context is the repo root):
-docker build -f backend/Dockerfile -t dronenet/backend .
+make setup                                  # .venv with every Python service (editable)
+cp .env.example .env                        # set the CHANGE_ME values (JWT_SECRET: 32+ random chars)
+docker compose up -d                        # postgres, redis, minio, mlflow, backend
+# or natively, against the compose infrastructure:
+.venv/bin/python -m app serve --migrate     # migrate, create BOOTSTRAP_ADMIN_* if no admin, serve :8000
+.venv/bin/python -m app create-user --email analyst@example.com --role analyst   # password from stdin
+.venv/bin/python -m app openapi --out openapi.json
 ```
+`run_anomaly_model` needs a trained bundle at `ML_MODEL_DIR` (`make -C ml data dataset train`); without one,
+the tool reports "anomaly model unavailable" and the rest of the API works.
 
 ## Test and lint
 ```bash
-make -C backend test PYTHON=$PWD/.venv/bin/python
 make -C backend lint PYTHON=$PWD/.venv/bin/python
+make -C backend test PYTHON=$PWD/.venv/bin/python     # + coverage gate (80 %)
+make -C backend load PYTHON=$PWD/.venv/bin/python     # /ws/live at 1,000 msg/s -> bench_results/ws_load.json
 ```
-Tests never need PX4, Docker or the network: they use `fixtures/` and mocks. Live tests are opt-in (`-m live`).
+- **Database:** `TEST_DATABASE_URL=postgresql+asyncpg://user@host:port/postgres` (any server with pgvector;
+  a fresh database is created and dropped per run), else testcontainers with
+  `timescale/timescaledb-ha:pg16` when Docker is available, else the database tests skip and the
+  coverage gate fails. Without TimescaleDB the migration runs with `DB_TIMESCALE=optional`, and the
+  `timescale`-marked tests skip (CI runs them).
+- **Redis:** a private `redis-server` is started on a free port (`apt install redis-server`).
+- No PX4, network or LLM is needed. `tests/agent/` trains a small bundle from `fixtures/synth_mini` (~3 s).
+- `tests/test_permission_matrix.py` fails when a route is added without an entry in its policy table.
+
+## Typed web client
+`make api-client` (repo root) exports the OpenAPI document to `web/src/lib/api/openapi.json` and generates
+`web/src/lib/api/schema.d.ts` (openapi-typescript); `web/src/lib/api/client.ts` wraps openapi-fetch. CI fails
+if either file is stale.
 
 ## Dependencies
-`dronenet_common` (from `../common`) is installed next to this package, not declared as a pip
-dependency, so pip can never resolve it from PyPI (dependency-confusion guard, ADR-0001).
-Runtime dependencies arrive in Phase 4 (API) and 5 (agent): fastapi, uvicorn, sqlalchemy, alembic, asyncpg, redis, langgraph, anthropic, argon2-cffi.
+`dronenet_common` (from `../common`) and `dronenet-ml` (from `../ml`, for `run_anomaly_model`) are installed
+next to this package, not declared as pip dependencies, so pip can never resolve them from PyPI
+(dependency-confusion guard, ADR-0001). The Docker image installs `common`, `ml` and `backend`.
