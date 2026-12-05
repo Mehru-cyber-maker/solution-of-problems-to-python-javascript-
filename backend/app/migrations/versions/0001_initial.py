@@ -384,12 +384,21 @@ def upgrade() -> None:
         op.execute("CREATE VIEW messages_1m AS " + select.format(bucket="date_trunc('minute', ts)"))
 
 
+def _relkind(bind: sa.Connection, name: str) -> str | None:
+    """pg_class.relkind of a relation as str ('r', 'v', 'm', ...), or None if it does not exist.
+
+    The cast matters: relkind is PostgreSQL's one-byte "char" type, which asyncpg returns as bytes
+    (b'v'), so comparing the raw value with "v" is always false.
+    """
+    kind = bind.execute(
+        sa.text("SELECT relkind::text FROM pg_class WHERE relname = :name"), {"name": name}
+    ).scalar()
+    return None if kind is None else str(kind)
+
+
 def downgrade() -> None:
     bind = op.get_bind()
-    kind = bind.execute(
-        sa.text("SELECT relkind FROM pg_class WHERE relname = 'messages_1m'")
-    ).scalar()
-    is_cagg = kind == "v" and (
+    is_cagg = _relkind(bind, "messages_1m") == "v" and (
         bind.execute(sa.text("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")).first()
         is not None
         and bind.execute(
