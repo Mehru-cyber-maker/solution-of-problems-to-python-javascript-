@@ -45,7 +45,7 @@ really drops the attacker's packets, and the proxy fails **open** if Redis is do
 | Folder | What | Phase |
 |---|---|---|
 | [`contracts/`](contracts/) | JSON Schemas — source of truth for every data shape | 1 ✅ |
-| [`common/`](common/) | `dronenet_common`: Pydantic models, schema validation, stream helpers, features | 1 ✅ (features 3a/3c) |
+| [`common/`](common/) | `dronenet_common`: Pydantic models, schema validation, stream helpers, features, the component catalogue (`components.yaml`) and physics checks | 1 ✅ (features 3a/3c) |
 | [`sensor/`](sensor/) | inline MAVLink UDP proxy, PCAPs, block enforcement | 3a |
 | [`attacks/`](attacks/) | local-only attack simulator + labels | 3b |
 | [`ml/`](ml/) | dataset, training, evaluation, inference | 3c |
