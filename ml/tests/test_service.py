@@ -107,3 +107,62 @@ def test_health_endpoints(svc: Service) -> None:
         assert "ml_model_info" in text
     finally:
         server.shutdown()
+
+
+class _FailingXadd:
+    """Wraps a fake Redis; ``xadd`` to mav:alerts fails while ``down`` is set."""
+
+    def __init__(self, r: fakeredis.FakeRedis) -> None:
+        self._r = r
+        self.down = False
+
+    def __getattr__(self, name: str):  # type: ignore[no-untyped-def]
+        return getattr(self._r, name)
+
+    def xadd(self, stream: str, *a, **kw):  # type: ignore[no-untyped-def]
+        if self.down and stream == streams.ALERTS:
+            raise ConnectionError("redis went away")
+        return self._r.xadd(stream, *a, **kw)
+
+
+def test_alerts_survive_a_redis_failure_and_messages_are_not_counted_twice(
+    mini_bundle: ModelBundle, mini_messages: list[Msg]
+) -> None:
+    """Same messages, same alerts, whether or not publishing failed half-way through."""
+    cfg = dataclasses.replace(MINI_CFG, read_count=500, block_ms=1, metrics_port=0)
+    msgs = mini_messages[:9000]
+
+    def run(fail_at: int | None) -> tuple[list[str], int]:
+        raw = fakeredis.FakeRedis()
+        r = _FailingXadd(raw)
+        s = Service(cfg, r, mini_bundle)
+        raw.xgroup_create(streams.MESSAGES, cfg.consumer_group, id="0", mkstream=True)
+        s.metrics.redis_up = True
+        for m in msgs:
+            raw.xadd(streams.MESSAGES, _entry(m))
+        batches, pending = 0, False
+        while True:  # the shape of Service.run: after a failure, re-read our pending entries first
+            r.down = batches == fail_at
+            batches += 1
+            try:
+                n = s.run_once("0" if pending else ">")
+            except ConnectionError:
+                assert s.unsent  # kept, not lost
+                assert raw.xpending(streams.MESSAGES, "ml")["pending"] > 0  # nothing acked
+                pending = True
+                continue
+            if pending:
+                pending = n > 0
+            elif n == 0 and not s.unsent:
+                break
+        types = [
+            streams.decode_entry(Alert, f).attack_type.value for _, f in raw.xrange(streams.ALERTS)
+        ]
+        return types, s.engine.stats["messages"]
+
+    clean_types, clean_count = run(None)
+    assert clean_types
+    for fail_at in (1, 5):
+        types, count = run(fail_at)
+        assert count == clean_count == len(msgs)
+        assert sorted(types) == sorted(clean_types)
