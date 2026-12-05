@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { COMPONENT_IDS, DOCS_EVALUATION, liveRisk } from "@/lib/anatomy/model";
 import { ApiError } from "@/lib/api/sentinel";
 import type { SessionUser } from "@/lib/auth/types";
 import { openapiErrors } from "@/test/openapi";
@@ -10,7 +11,7 @@ import { openapiErrors } from "@/test/openapi";
 import type { FlightFile } from "../types";
 import { MockControl, type MockInjection } from "./overlay";
 import { CYCLE_MS } from "./script";
-import { APPROVAL_TTL_MS, HISTORY_MS, MockServer, compareStreamIds } from "./server";
+import { APPROVAL_TTL_MS, HISTORY_MS, MOCK_DEMO_MS, MockServer, compareStreamIds } from "./server";
 import { MockTimeline } from "./timeline";
 
 const flight = JSON.parse(
@@ -297,5 +298,68 @@ describe("mock server: chat", () => {
     const env = setup();
     env.server.detach();
     await rejects(env.server.listAlerts(), 401);
+  });
+});
+
+function omitTop(r: Record<string, unknown> | undefined): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(r ?? {}).filter(([k]) => k !== "top_alert_id"));
+}
+
+describe("mock server: drone anatomy", () => {
+  it("lists every component with the live risk of the mock alerts", async () => {
+    const env = setup(analyst);
+    env.at(AFTER_FIRST_INVESTIGATION);
+    const out = await env.server.listComponents();
+    expect(out.map((c) => c.component.id)).toEqual(COMPONENT_IDS);
+    for (const c of out) expect(openapiErrors("ComponentOut", c)).toEqual([]);
+    const alerts = (await env.server.listAlerts({ limit: 500 })).items;
+    const expected = liveRisk(alerts);
+    for (const c of out) {
+      // Equal scores may name a different top alert (the backend's order is unspecified too).
+      const top = c.risk.top_alert_id;
+      expect(omitTop(c.risk)).toEqual(omitTop(expected[c.component.id]));
+      const a = alerts.find((x) => x.alert_id === top);
+      if (top !== null) expect(a?.affected_components).toContain(c.component.id);
+    }
+    expect(out.some((c) => c.risk.level !== "none")).toBe(true);
+  });
+
+  it("returns one component with docs/evaluation.md metrics and its recent alerts", async () => {
+    const env = setup(analyst);
+    env.at(AFTER_FIRST_INVESTIGATION);
+    const d = await env.server.getComponent("cmp_gnss");
+    expect(openapiErrors("ComponentDetail", d)).toEqual([]);
+    expect(d.metrics.model_version).toBe(DOCS_EVALUATION.model_version);
+    expect(d.recent_alerts.length).toBeGreaterThan(0);
+    expect(d.recent_alerts.length).toBeLessThanOrEqual(10);
+    expect(d.recent_alerts.every((a) => a.affected_components.includes("cmp_gnss"))).toBe(true);
+    const ts = d.recent_alerts.map((a) => a.ts);
+    expect([...ts].sort((x, y) => y - x)).toEqual(ts);
+    const shap = await env.server.componentShap("cmp_gnss");
+    expect(openapiErrors("ComponentShap", shap)).toEqual([]);
+    await rejects(env.server.getComponent("cmp_nope"), 404);
+    await rejects(env.server.componentShap("cmp_nope"), 404);
+  });
+
+  it("runs a catalogued demo for admins only, one at a time, with a reason", async () => {
+    const env = setup(analyst);
+    const scenarios = await env.server.listDemoScenarios();
+    for (const s of scenarios) expect(openapiErrors("DemoScenarioOut", s)).toEqual([]);
+    expect(await env.server.currentDemoRun()).toBeNull();
+    await rejects(env.server.runDemo("gps_tampering", "Show the examiner"), 403);
+
+    env.as(admin);
+    await rejects(env.server.runDemo("rm -rf", "Show the examiner"), 404);
+    await rejects(env.server.runDemo("gps_tampering", " "), 422);
+    const run = await env.server.runDemo("gps_tampering", "Show the examiner");
+    expect(openapiErrors("DemoRunOut", run)).toEqual([]);
+    expect(run.status).toBe("running");
+    expect(run.scenario).toBe("scenarios/gps_tampering.yaml");
+    await rejects(env.server.runDemo("flooding", "Show the examiner"), 409);
+    env.at(START + MOCK_DEMO_MS);
+    const done = await env.server.currentDemoRun();
+    expect(done?.status).toBe("completed");
+    expect(done?.exit_code).toBe(0);
+    expect((await env.server.runDemo("flooding", "Show the examiner")).status).toBe("running");
   });
 });

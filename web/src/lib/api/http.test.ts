@@ -83,6 +83,26 @@ describe("HTTP SentinelApi", () => {
     expect(detailText("", 500)).toBe("HTTP 500");
   });
 
+  it("reads components and runs a demo with only a reason in the body", async () => {
+    const { client, calls } = api((req) => {
+      const path = new URL(req.url).pathname;
+      if (path === "/api/demo/runs/current") return json(200, null);
+      if (path === "/api/demo/scenarios/gps_tampering/run") return json(202, { run_id: "r" });
+      return json(200, []);
+    });
+    expect(await client.currentDemoRun()).toBeNull();
+    expect(await client.runDemo("gps_tampering", "Show the examiner")).toEqual({ run_id: "r" });
+    expect(await calls[1]?.json()).toEqual({ reason: "Show the examiner" });
+    await client.listComponents();
+    await client.getComponent("cmp_gnss");
+    await client.componentShap("cmp_gnss");
+    expect(calls.slice(2).map((c) => new URL(c.url).pathname)).toEqual([
+      "/api/components",
+      "/api/components/cmp_gnss",
+      "/api/components/cmp_gnss/shap",
+    ]);
+  });
+
   it("sends reject with the alert status (open by default)", async () => {
     const { client, calls } = api(() => json(200, { approval: {}, block: null }));
     await client.reject("ap", "not an attack", "dismissed");
