@@ -95,4 +95,5 @@ async def test_offline_eval_no_llm_baseline_never_blocks(
     assert {r.decision for r in report.results} == {"monitor"}  # never on unreviewed output
     assert all(r.status == "degraded" for r in report.results)
     assert s["checker_pass_rate"] == 1.0  # the deterministic report is grounded too
-    assert s["decision_accuracy"] == Counter(c.expected for c in cases)["monitor"] / len(cases)
+    monitor_share = Counter(c.expected for c in cases)["monitor"] / len(cases)
+    assert s["decision_accuracy"] == pytest.approx(monitor_share, abs=5e-5)  # rounded to 4 places

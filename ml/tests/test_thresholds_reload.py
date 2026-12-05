@@ -100,7 +100,10 @@ def test_rule_switches_apply_from_the_next_message(mini_bundle: ModelBundle) -> 
     assert eng.process(_attack(100.0, EVIL)) == []
     eng.apply_settings(settings())
     out = eng.process(_attack(100.05, EVIL + 1))
-    assert [a.model_version for a in out] == ["rule-unknown_sysid_command"]
+    # Only the rule alerts matter here: the window ending at 100.0 (closed by this message) may
+    # also be scored by the model, independently of the rule switches.
+    rules = [a.model_version for a in out if a.model_version.startswith("rule-")]
+    assert rules == ["rule-unknown_sysid_command"]
 
 
 def test_switched_off_rule_keeps_its_history() -> None:

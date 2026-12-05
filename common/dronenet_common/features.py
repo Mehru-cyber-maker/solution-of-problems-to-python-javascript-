@@ -4,6 +4,12 @@ Windows are per drone (``drone_id`` = the proxied link) and slide: length ``WIND
 evaluated every ``HOP_S`` = 100 ms. A window ending at ``t`` holds the messages with
 ``t - WINDOW_S < ts <= t``.
 
+Window ends are computed from an integer hop index, ``end = k / HOPS_PER_S`` (:func:`hop_end`),
+never by adding ``HOP_S`` repeatedly: at epoch magnitude (~1.8e9 s) a double has a resolution of
+2.4e-7 s, so ``end += 0.1`` loses ~1e-7 s per hop and drifts by milliseconds over a long flight
+(ADR-0009). ``k / HOPS_PER_S`` is the double nearest the exact decimal boundary, so offline
+dataset building, live inference and the agent's ``run_anomaly_model`` agree on every boundary.
+
 Training and inference both use :class:`SlidingWindows` (and through it :func:`window_features`),
 so the features are computed by the same code in both places (no train/serve skew).
 
@@ -53,7 +59,8 @@ from typing import Any, Protocol
 # PARAM_SET from a COMMAND_LONG, nor who sent it).
 FEATURES_VERSION = 2
 WINDOW_S = 1.0
-HOP_S = 0.1
+HOPS_PER_S = 10  # window ends are k / HOPS_PER_S for integer k (ADR-0009)
+HOP_S = 1 / HOPS_PER_S
 EARTH_RADIUS_M = 6_371_008.8
 
 COMMAND_TYPES: frozenset[str] = frozenset(
@@ -314,27 +321,51 @@ class SlidingWindows:
         )
 
 
+def hop_end(k: int, hops_per_s: int = HOPS_PER_S) -> float:
+    """The end of hop ``k``: ``k / hops_per_s``, correctly rounded (no accumulated error)."""
+    return k / hops_per_s
+
+
+def hop_index(ts: float, hops_per_s: int = HOPS_PER_S) -> int:
+    """The first hop whose window contains ``ts``: the smallest ``k`` with ``hop_end(k) >= ts``.
+
+    ``ceil(ts * n)`` can be off by one when ``ts * n`` rounds, so the result is checked against
+    :func:`hop_end` itself, the same comparison the windows use.
+    """
+    if hops_per_s < 1:
+        raise ValueError(f"hops_per_s must be a positive integer, not {hops_per_s}")
+    k = math.ceil(ts * hops_per_s)
+    while hop_end(k - 1, hops_per_s) >= ts:
+        k -= 1
+    while hop_end(k, hops_per_s) < ts:
+        k += 1
+    return k
+
+
 def iter_windows(
     messages: Iterable[MessageLike],
     ctx: FeatureContext,
-    hop_s: float = HOP_S,
+    hops_per_s: int = HOPS_PER_S,
     window_s: float = WINDOW_S,
 ) -> Iterator[WindowResult]:
     """Offline windowing for dataset building: same code path as live inference.
 
-    ``messages`` must be sorted by ``ts``. Window ends are aligned to multiples of ``hop_s`` and
-    emitted for every drone seen so far, from the first message's hop until the last message's hop.
+    ``messages`` must be sorted by ``ts``. Window ends are ``hop_end(k)`` for consecutive integers
+    ``k`` and are emitted for every drone seen so far, from the first message's hop until the last
+    message's hop.
     """
     windows = SlidingWindows(ctx, window_s)
-    next_end: float | None = None
+    k: int | None = None
     for msg in messages:
-        if next_end is None:
-            next_end = math.ceil(msg.ts / hop_s) * hop_s
-        while msg.ts > next_end:
+        if k is None:
+            k = hop_index(msg.ts, hops_per_s)
+        while msg.ts > hop_end(k, hops_per_s):
+            end = hop_end(k, hops_per_s)
             for drone in windows.drones():
-                yield windows.compute(drone, next_end)
-            next_end = round(next_end + hop_s, 9)
+                yield windows.compute(drone, end)
+            k += 1
         windows.add(msg)
-    if next_end is not None:
+    if k is not None:
+        end = hop_end(k, hops_per_s)
         for drone in windows.drones():
-            yield windows.compute(drone, next_end)
+            yield windows.compute(drone, end)

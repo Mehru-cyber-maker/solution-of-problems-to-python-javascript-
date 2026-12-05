@@ -179,7 +179,7 @@ async def test_anomaly_model_scores_the_alert_window_exactly_like_the_ml_pipelin
     window = next(
         w
         for w in iter_windows([m for _, m in attack_run], MINI_CTX)
-        if w.drone_id == 1 and abs(w.window_end - end) < 1e-3  # see progress.md: hop drift
+        if w.drone_id == 1 and w.window_end == end  # exact: integer hop indices (ADR-0009)
     )
     assert r.n_messages == window.n_messages
     assert r.features == pytest.approx(window.features)

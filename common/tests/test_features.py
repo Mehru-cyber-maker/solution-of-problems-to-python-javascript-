@@ -10,9 +10,13 @@ import pytest
 
 from dronenet_common.features import (
     FEATURE_NAMES,
+    HOP_S,
+    HOPS_PER_S,
     WINDOW_S,
     FeatureContext,
     SlidingWindows,
+    hop_end,
+    hop_index,
     iter_windows,
     to_vector,
     window_features,
@@ -265,6 +269,85 @@ def test_iter_windows_hops_every_100ms_per_drone() -> None:
     # end 0.1: drone 1 has 0.05; end 0.2: drone 1 has 0.05, 0.15 and drone 2 has 0.17;
     # end 0.3: drone 1 has all three, drone 2 still 0.17
     assert out == [(1, 0.1, 1), (1, 0.2, 2), (2, 0.2, 1), (1, 0.3, 3), (2, 0.3, 1)]
+
+
+# ── window boundaries (ADR-0009) ─────────────────────────────────────────────────────────────
+EPOCH = 1_764_806_400.0  # 2025-12-04 00:00 UTC: a double here resolves 2**-22 s (~2.4e-7 s)
+
+
+def test_hop_end_is_the_exact_decimal_boundary() -> None:
+    assert HOP_S == 0.1
+    assert HOPS_PER_S == 10
+    assert [hop_end(1), hop_end(11), hop_end(-3)] == [0.1, 1.1, -0.3]
+    assert hop_end(17_648_064_001) == 1_764_806_400.1  # same double the literal parses to
+
+
+@pytest.mark.parametrize(
+    ("ts", "k"),
+    [
+        (0.0, 0),  # a window end itself belongs to that window
+        (0.05, 1),
+        (0.1, 1),
+        (math.nextafter(0.1, 1.0), 2),  # one ulp past the boundary: the next window
+        (0.3, 3),
+        # One ulp past 1.7: times 10 rounds back to exactly 17.0, so ceil(ts * 10) alone says 17.
+        (math.nextafter(1.7, math.inf), 18),
+        (-0.05, 0),
+        (-0.1, -1),
+        (EPOCH, 17_648_064_000),
+        (EPOCH + 0.05, 17_648_064_001),
+    ],
+)
+def test_hop_index_is_the_first_window_that_contains_ts(ts: float, k: int) -> None:
+    assert hop_index(ts) == k
+    assert hop_end(k) >= ts > hop_end(k - 1)
+
+
+def test_hop_index_at_epoch_magnitude_inverts_hop_end() -> None:
+    k0 = hop_index(EPOCH)
+    for k in range(k0, k0 + 50_000, 7):  # ~1.4 h of boundaries
+        end = hop_end(k)
+        assert hop_index(end) == k
+        assert hop_index(math.nextafter(end, math.inf)) == k + 1
+        assert hop_index(math.nextafter(end, -math.inf)) == k
+
+
+def test_hop_index_rejects_a_non_positive_rate() -> None:
+    with pytest.raises(ValueError, match="positive"):
+        hop_index(1.0, 0)
+
+
+def test_window_ends_do_not_drift_over_hours() -> None:
+    """Two hours at epoch magnitude: every window end is exactly k / 10, for consecutive k.
+
+    One message per second, each exactly on a window boundary, so every window holds exactly one
+    message (the boundary message is in the window it ends, never in the next one's start).
+    Adding 0.1 repeatedly (the old code) was already ~7 ms off by the end of this run.
+    """
+    k0 = hop_index(EPOCH)
+    seconds = 2 * 3600
+    msgs = [msg(hop_end(k0 + HOPS_PER_S * j), seq=j % 256) for j in range(seconds + 1)]
+    windows = list(iter_windows(msgs, CTX))
+    assert len(windows) == seconds * HOPS_PER_S + 1
+    for i, w in enumerate(windows):
+        assert w.window_end == hop_end(k0 + i)
+        assert w.n_messages == 1
+    assert windows[-1].window_end == EPOCH + seconds
+
+    # The bug this guards against: float accumulation drifts linearly with the number of hops.
+    acc = EPOCH
+    for _ in range(seconds * HOPS_PER_S):
+        acc = round(acc + HOP_S, 9)
+    assert abs(acc - (EPOCH + seconds)) > 1e-3
+
+
+def test_window_contents_are_exact_at_boundaries_far_from_the_start() -> None:
+    """A message exactly on a boundary hours in is in the 10 windows ending at or after it."""
+    k0 = hop_index(EPOCH)
+    k_msg = k0 + 3 * 3600 * HOPS_PER_S + 7
+    msgs = [msg(hop_end(k0)), msg(hop_end(k_msg), seq=1), msg(hop_end(k_msg) + 2.0, seq=2)]
+    holding = [w for w in iter_windows(msgs, CTX) if any(m.seq == 1 for m in w.messages)]
+    assert [w.window_end for w in holding] == [hop_end(k_msg + i) for i in range(10)]
 
 
 def test_to_vector_follows_feature_names_order() -> None:

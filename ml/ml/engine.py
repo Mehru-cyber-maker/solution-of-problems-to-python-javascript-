@@ -27,7 +27,6 @@ target the agent later proposes is derived from these evidence packets (CLAUDE.m
 
 from __future__ import annotations
 
-import math
 import time
 import uuid
 from collections import Counter
@@ -39,10 +38,11 @@ import numpy as np
 
 from dronenet_common import SCHEMA_VERSION, Alert, AlertStatus, AttackType, DetectionSettings
 from dronenet_common.features import (
-    HOP_S,
     WINDOW_S,
     SlidingWindows,
     WindowResult,
+    hop_end,
+    hop_index,
     to_vector,
 )
 from ml.bundle import ModelBundle, decide
@@ -217,7 +217,7 @@ class InferenceEngine:
         self.book = AlertBook(cfg.dedup_window_s, cfg.update_interval_s, cfg.max_evidence)
         self.explainer = Explainer(bundle)
         self.on_window = on_window
-        self.next_end: float | None = None
+        self.next_k: int | None = None  # the next window to close ends at hop_end(next_k)
         self.latest_ts = 0.0
         self.stats: Counter[str] = Counter()
         self.window_latency_ms: list[float] = []  # per scored batch, drained by the service
@@ -264,21 +264,34 @@ class InferenceEngine:
             out += self._from_rule(hit)
         return out
 
+    @property
+    def next_end(self) -> float | None:
+        """When the next window closes (None before the first message)."""
+        return None if self.next_k is None else hop_end(self.next_k)
+
     def advance(self, now: float, *, inclusive: bool = True) -> list[Alert]:
-        """Score every window that ends before ``now`` (or at it, if inclusive)."""
-        if self.next_end is None:
-            self.next_end = math.ceil(now / HOP_S) * HOP_S
+        """Score every window that ends before ``now`` (or at it, if inclusive).
+
+        Window ends come from integer hop indices, exactly as in ``iter_windows`` (ADR-0009).
+        """
+        if self.next_k is None:
+            self.next_k = hop_index(now)
             return []
         out: list[Alert] = []
-        while now > self.next_end or (inclusive and now >= self.next_end):
-            if self.next_end - WINDOW_S >= self.latest_ts:
+        while True:
+            end = hop_end(self.next_k)
+            if not (now > end or (inclusive and now >= end)):
+                break
+            if end - WINDOW_S >= self.latest_ts:
                 # Every window from here on is empty (and empty windows are not scored): jump to
                 # the hop that ``now`` belongs to instead of stepping through a long silence.
-                hop = math.floor(now / HOP_S) + 1 if inclusive else math.ceil(now / HOP_S)
-                self.next_end = max(self.next_end, round(hop * HOP_S, 9))
+                k = hop_index(now)
+                if inclusive and hop_end(k) == now:
+                    k += 1
+                self.next_k = max(self.next_k, k)
                 break
-            out += self._close(self.next_end)
-            self.next_end = round(self.next_end + HOP_S, 9)
+            out += self._close(end)
+            self.next_k += 1
         out += self.book.flush(now)
         return out
 
