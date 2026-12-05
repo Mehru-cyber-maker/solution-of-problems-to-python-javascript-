@@ -33,13 +33,13 @@ def test_from_env_reads_caps_and_ports() -> None:
             "ATTACK_MAX_RATE_HZ": "75",
             "ATTACK_MAX_DURATION_S": "30",
             "SENSOR_DRONES": "2",
-            "ATTACK_ALLOWED_CIDR": "10.0.0.0/8, 192.168.0.0/16",
+            "ATTACK_ALLOWED_CIDR": "172.30.0.0/16, 192.168.48.0/20",
         }
     )
     assert cfg.max_rate_hz == 75.0
     assert cfg.max_duration_s == 30.0
     assert cfg.drones == 2
-    assert cfg.extra_allowed_cidr == ("10.0.0.0/8", "192.168.0.0/16")
+    assert cfg.extra_allowed_cidr == ("172.30.0.0/16", "192.168.48.0/20")
 
 
 def test_prelude_mode_from_env_defaults_to_auto_and_rejects_unknown_values() -> None:

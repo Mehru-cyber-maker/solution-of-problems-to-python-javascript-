@@ -65,6 +65,7 @@ SECRET = "test-secret-" + "x" * 40
 T0 = 1_796_400_000.0  # 2026-12-04T15:20:00Z
 NO_RATE_LIMITS: dict[str, int] = {
     "rate_limit_login_per_min": 0,
+    "rate_limit_login_account_per_min": 0,
     "rate_limit_refresh_per_min": 0,
     "rate_limit_chat_per_min": 0,
     "rate_limit_approvals_per_min": 0,

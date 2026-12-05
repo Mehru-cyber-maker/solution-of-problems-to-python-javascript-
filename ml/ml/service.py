@@ -133,6 +133,11 @@ def load_bundle(cfg: MlConfig) -> ModelBundle:
     return ModelBundle.load(cfg.model_dir)
 
 
+def _id_key(sid: str) -> tuple[int, int]:
+    ms, _, n = sid.partition("-")
+    return int(ms), int(n or 0)
+
+
 class Service:
     def __init__(self, cfg: MlConfig, redis_client: Any, bundle: ModelBundle) -> None:
         self.cfg = cfg
@@ -144,6 +149,11 @@ class Service:
         self.stop = threading.Event()
         self.settings_seen: str | None = None  # newest mav:settings entry ID looked at
         self.next_settings_poll = 0.0
+        # Alerts the engine produced but Redis has not taken yet (kept across a Redis outage), and
+        # the newest entry the engine has seen: a pending re-read after an outage must not feed the
+        # same messages to the engine twice (its windows would count them twice).
+        self.unsent: list[Alert] = []
+        self.processed_upto: tuple[int, int] = (-1, -1)
 
     def ensure_group(self) -> None:
         try:
@@ -153,13 +163,28 @@ class Service:
                 raise
 
     def publish(self, alerts: list[Alert]) -> None:
+        """Queue ``alerts`` behind any still unsent and send them in order.
+
+        Raises on a Redis error with the unsent alerts kept: they go out first once Redis is back,
+        so an outage delays alerts but never loses them (while this process lives). An alert that
+        grows while it waits (ADR-0004: same ``alert_id``) replaces its queued copy in place, so the
+        queue is bounded by the open incidents, not by the outage's length.
+        """
         for a in alerts:
+            at = next((i for i, q in enumerate(self.unsent) if q.alert_id == a.alert_id), None)
+            if at is None:
+                self.unsent.append(a)
+            else:
+                self.unsent[at] = a
+        while self.unsent:
+            a = self.unsent[0]
             self.r.xadd(
                 streams.ALERTS,
                 streams.encode_entry(a),
                 maxlen=self.cfg.alerts_maxlen,
                 approximate=True,
             )
+            self.unsent.pop(0)
             self.metrics.counters[f"alerts_published_{a.attack_type.value}"] += 1
             log.info(
                 "alert",
@@ -179,6 +204,10 @@ class Service:
         for raw_id, fields in entries:
             sid = raw_id.decode() if isinstance(raw_id, bytes) else str(raw_id)
             ids.append(sid)
+            key = _id_key(sid)
+            if key <= self.processed_upto:  # re-read after a failed publish/ack: already counted
+                continue
+            self.processed_upto = key
             try:
                 m = streams.decode_entry(MavMessage, fields)
             except (ValidationError, ValueError) as e:
@@ -246,7 +275,9 @@ class Service:
     def run_once(self, start_id: str = ">") -> int:
         self.poll_settings()
         n = self.handle(self.read(start_id))
-        if n == 0 and self.engine.latest_ts:  # idle: close windows on the wall clock
+        # Idle (no *new* entries): close windows on the wall clock. An empty re-read of our pending
+        # entries says nothing about traffic, and closing windows then would cut them short.
+        if n == 0 and start_id == ">" and self.engine.latest_ts:
             self.publish(self.engine.advance(time.time() - IDLE_GRACE_S))
         return n
 

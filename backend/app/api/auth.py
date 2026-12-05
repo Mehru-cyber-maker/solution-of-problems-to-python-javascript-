@@ -31,7 +31,7 @@ from app.deps import (
     client_ip,
     public_router,
 )
-from app.ratelimit import limit
+from app.ratelimit import check_login_account, count_failed_login, limit
 from app.security import (
     Role,
     hash_password,
@@ -130,9 +130,11 @@ async def login(
 ) -> TokenOut:
     now = _now(state)
     ip = client_ip(request)
+    check_login_account(state, body.email)  # before any password work, from any address
     user = (await db.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
     ok = verify_password(user.password_hash if user else None, body.password)
     if not ok or user is None or not user.is_active:
+        count_failed_login(state, body.email)
         await audit.record(
             db,
             actor=body.email,
@@ -260,6 +262,8 @@ async def logout(principal: CurrentUser, request: Request, db: Db, state: State)
         ip=client_ip(request),
     )
     await db.commit()
+    if state.hub is not None:  # this session's live sockets stop now, not when the token expires
+        state.hub.close_sessions({str(principal.session_id)}, "logged out")
     out = Response(status_code=status.HTTP_204_NO_CONTENT)
     _clear_refresh_cookie(out, state)
     return out

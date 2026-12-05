@@ -103,6 +103,50 @@ async def test_login_is_limited_per_client_ip(
 
 
 @pytest.mark.integration
+async def test_failed_logins_are_limited_per_account_from_any_address(
+    cfg: BackendConfig, clock: FakeClock, users: Users
+) -> None:
+    """Guesses spread over many addresses (each under the per-IP limit) still stop per account."""
+    async for api in _api(cfg, clock, login=5, login_account=3):
+        wrong = {"email": users.admin_email.upper(), "password": "not the password at all"}
+        right = {"email": users.admin_email, "password": PASSWORD}
+
+        async def from_ip(ip: str, body: dict[str, str], app: object = api.app) -> httpx.Response:
+            t = httpx.ASGITransport(app=app, client=(ip, 40000))  # type: ignore[arg-type]
+            async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+                return await c.post("/api/auth/login", json=body)
+
+        for i in range(3):
+            assert (await from_ip(f"192.0.2.{i + 1}", wrong)).status_code == 401
+        r = await from_ip("192.0.2.50", right)
+        assert r.status_code == 429  # a fresh address, the right password: the account waits
+        assert "login_account" in r.json()["detail"]
+        # Other accounts are unaffected, and an unknown e-mail is limited the same way (no oracle).
+        other = {"email": users.analyst_email, "password": PASSWORD}
+        assert (await from_ip("192.0.2.51", other)).status_code == 200
+        ghost = {"email": "nobody@sentinel.test", "password": "not the password at all"}
+        assert [(await from_ip("192.0.2.60", ghost)).status_code for _ in range(4)] == [
+            401,
+            401,
+            401,
+            429,
+        ]
+        clock.advance(60)
+        assert (await from_ip("192.0.2.50", right)).status_code == 200
+        assert _metric((await api.client.get("/metrics")).text, "login_account") == 2.0
+
+
+@pytest.mark.integration
+async def test_successful_logins_do_not_count_against_the_account(
+    cfg: BackendConfig, clock: FakeClock, users: Users
+) -> None:
+    async for api in _api(cfg, clock, login_account=2):
+        right = {"email": users.admin_email, "password": PASSWORD}
+        for _ in range(5):
+            assert (await api.client.post("/api/auth/login", json=right)).status_code == 200
+
+
+@pytest.mark.integration
 async def test_refresh_is_limited_per_client_ip(cfg: BackendConfig, clock: FakeClock) -> None:
     async for api in _api(cfg, clock, refresh=2):
         body = {"refresh_token": "x" * 32}

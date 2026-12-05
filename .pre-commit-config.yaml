@@ -11,6 +11,16 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=5000]
       - id: detect-private-key
+  # Secrets scan (Phase 9, docs/review.md S-8). .secrets.baseline lists the reviewed placeholders and
+  # test values (all marked is_secret: false). When the hook says "The baseline file was updated", a
+  # known placeholder only moved: `git add .secrets.baseline`. A new finding fails until it is removed
+  # or reviewed (`detect-secrets audit .secrets.baseline`).
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: (^|/)(package-lock\.json|.*\.glb|.*\.pcap|.*\.tlog|\.secrets\.baseline)$|^fixtures/|^web/src/lib/api/openapi\.json$
   # ruff and black pinned to the versions the services' dev installs resolve to (CI's python jobs use
   # the same), so a file that passes `make lint` also passes pre-commit. Bump them together.
   - repo: https://github.com/astral-sh/ruff-pre-commit

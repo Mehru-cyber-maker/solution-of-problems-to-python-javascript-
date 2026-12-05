@@ -203,3 +203,34 @@ async def test_trigger_starts_one_investigation_per_alert_even_when_redelivered(
     ]
     pending = await redis.xpending(streams.ALERTS, "agent")
     assert pending["pending"] == 0
+
+
+async def test_trigger_isolating_a_poison_alert_still_investigates_the_others(  # type: ignore[no-untyped-def]
+    api: Api, mini_model_dir: Path, mini_entries: list[tuple[str, MavMessage]], redis
+) -> None:
+    """Entry-by-entry mode (docs/review.md B-2): runs start only for committed alerts."""
+    api.state.redis = redis
+    _, alert = await seed_attack(api, mini_entries)
+    poison = make_alert(["1-0"])
+    service = _service(api, mini_model_dir, analyst())
+    trigger = AlertTrigger(service)
+    handle = trigger.handler
+
+    async def picky(db, entries):  # type: ignore[no-untyped-def]
+        if any(a.alert_id == poison.alert_id for _sid, a in entries):
+            raise ValueError("the database refuses this one")
+        await handle(db, entries)
+
+    trigger.handler = picky
+    await trigger.ensure_group()
+    await xadd(redis, streams.ALERTS, poison)
+    await xadd(redis, streams.ALERTS, alert)
+    await redis.xreadgroup("agent", trigger.consumer, {streams.ALERTS: ">"})  # delivered, unacked
+    assert await trigger.run_once(pending=True, isolate=True) == 2
+    await asyncio.gather(*service.tasks)
+    async with api.state.sessions() as db:
+        runs = (await db.execute(select(AgentRun))).scalars().all()
+    assert [(r.alert_id, r.status) for r in runs] == [(alert.alert_id, "completed")]
+    assert (await redis.xpending(streams.ALERTS, "agent"))["pending"] == 0
+    metrics = api.state.metrics.render().decode()
+    assert 'backend_stream_entries_dead_lettered_total{stream="mav:alerts"} 1.0' in metrics

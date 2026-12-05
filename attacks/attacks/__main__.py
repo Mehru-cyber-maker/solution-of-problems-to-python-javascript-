@@ -34,7 +34,7 @@ def _make_runner(cfg: AttackConfig, dry_run: bool) -> tuple[ScenarioRunner, Any]
     from redis import Redis
 
     redis = Redis.from_url(cfg.redis_url)
-    runner = ScenarioRunner(cfg, redis, UdpSender(cfg.host))
+    runner = ScenarioRunner(cfg, redis, UdpSender(cfg.host, extra_cidrs=cfg.extra_allowed_cidr))
     install_kill_switch(runner)
     return runner, redis
 

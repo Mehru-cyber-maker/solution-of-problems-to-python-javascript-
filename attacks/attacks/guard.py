@@ -4,7 +4,12 @@ Every target host is resolved to IP addresses and each one must fall inside an a
 (loopback, ``::1`` or the compose subnet). If any resolved address is out of scope, the target is
 refused before a single socket is opened. This is the hard line that keeps a research simulator from
 ever touching a real aircraft or a third party: it is not configurable away, only widened by the
-explicit ``ATTACK_ALLOWED_CIDR`` extra (which itself must be a private/loopback range).
+explicit ``ATTACK_ALLOWED_CIDR`` extra, which must be loopback or a Docker bridge network (a /16 or
+smaller inside 172.16.0.0/12, or a /20 or smaller inside 192.168.0.0/16). A LAN range such as
+10.0.0.0/8 or all of 192.168.0.0/16 is refused: a real drone or ground station can live there.
+
+Callers send to the *checked address* (:func:`pinned_address`), never to the host name again, so a
+DNS answer that changes after the check (rebinding) cannot redirect a single packet.
 """
 
 from __future__ import annotations
@@ -24,6 +29,13 @@ DEFAULT_ALLOWED: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (
 )
 
 
+# Docker's default bridge address pools, and the widest network an extra range may cover in each.
+DOCKER_POOLS: tuple[tuple[ipaddress.IPv4Network, int], ...] = (
+    (ipaddress.ip_network("172.16.0.0/12"), 16),
+    (ipaddress.ip_network("192.168.0.0/16"), 20),
+)
+
+
 class TargetNotAllowedError(Exception):
     """Raised when a target does not resolve entirely inside the allowed networks."""
 
@@ -36,12 +48,27 @@ def _networks(
         cidr = cidr.strip()
         if not cidr:
             continue
-        net = ipaddress.ip_network(cidr, strict=False)
-        # An "extra allowed" range may only ever be private or loopback — never a public range.
+        try:
+            net = ipaddress.ip_network(cidr, strict=False)
+        except ValueError as exc:
+            raise TargetNotAllowedError(f"invalid network {cidr!r}: {exc}") from exc
+        # An "extra allowed" range may only ever be loopback or a Docker bridge network.
         if not (net.is_private or net.is_loopback):
             raise TargetNotAllowedError(f"refusing to allow non-private network {cidr}")
+        if not (net.is_loopback or _is_docker_bridge(net)):
+            raise TargetNotAllowedError(
+                f"refusing to allow {cidr}: an extra range must be loopback or a Docker bridge "
+                "network (/16 or smaller in 172.16.0.0/12, /20 or smaller in 192.168.0.0/16)"
+            )
         nets.append(net)
     return tuple(nets)
+
+
+def _is_docker_bridge(net: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    return any(
+        net.version == pool.version and net.subnet_of(pool) and net.prefixlen >= widest  # type: ignore[arg-type]
+        for pool, widest in DOCKER_POOLS
+    )
 
 
 def resolve_addresses(host: str) -> list[str]:
@@ -76,3 +103,12 @@ def check_target(host: str, *, extra_cidrs: Iterable[str] = ()) -> list[str]:
                 f"({', '.join(str(n) for n in nets)}); the simulator only targets local SITL"
             )
     return addresses
+
+
+def pinned_address(host: str, *, extra_cidrs: Iterable[str] = ()) -> str:
+    """Check ``host`` and return the one literal address to send to (IPv4 preferred).
+
+    Senders use this address for every packet, so the name is resolved exactly once, here.
+    """
+    addresses = check_target(host, extra_cidrs=extra_cidrs)
+    return next((a for a in addresses if ":" not in a), addresses[0])
