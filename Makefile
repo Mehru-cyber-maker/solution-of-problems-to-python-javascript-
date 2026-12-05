@@ -2,7 +2,7 @@
 #   make setup   create .venv (Python 3.11) with every Python service installed in editable mode, + web deps
 #   make lint    lint everything          make test   test everything          make fmt   format everything
 #   make up / down / logs / ps            infrastructure via docker compose
-#   make check-docs                       requirements traceability check (Phase 2 acceptance)
+#   make check-docs                       requirements traceability + architecture diagrams check
 #   make api-client                       regenerate the web API types from the backend OpenAPI
 #   make e2e     full-stack evaluation (Phase 7, ~40 min)   make e2e-quick   smoke version (~8 min)
 #   make demo    scripted demo (Phase 10; ARGS="--auto", "--pace 8", "--stack compose")
@@ -60,6 +60,7 @@ e2e-quick:
 
 check-docs:
 	python3 scripts/check_requirements.py
+	python3 scripts/check_architecture.py
 
 # OpenAPI document (no database needed) -> web/src/lib/api/{openapi.json,schema.d.ts}. CI fails when
 # either is stale.

@@ -239,6 +239,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Requirements traceability (every FR/NFR has a phase and a test)
         run: python3 scripts/check_requirements.py
+      - name: Architecture doc (five Mermaid views; streams, paths, ADRs and ports exist)
+        run: python3 scripts/check_architecture.py
 
   pre-commit:
     runs-on: ubuntu-latest
