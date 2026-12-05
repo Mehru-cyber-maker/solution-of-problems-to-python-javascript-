@@ -94,6 +94,8 @@ INVALID: list[tuple[str, str, Callable[[dict[str, Any]], None]]] = [
     ("mav_message", "unknown field", setv("foo", 1)),
     ("mav_message", "direction not in enum", setv("direction", "sideways")),
     ("mav_message", "sys_id > 255", setv("sys_id", 256)),
+    ("mav_message", "drone_id missing", delete("drone_id")),
+    ("mav_message", "drone_id 0", setv("drone_id", 0)),
     ("mav_message", "negative port", setv("src_port", -1)),
     ("mav_message", "msg_type lowercase", setv("msg_type", "heartbeat")),
     ("mav_message", "raw_hex uppercase", setv("raw_hex", "FD09")),

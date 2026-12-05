@@ -101,11 +101,11 @@ Rules for every contract:
 
 Redis `mav:messages` entry:
 ```json
-{"schema_version": 1, "ts": 1732874400.123, "src_ip": "127.0.0.1", "src_port": 14580, "dst_port": 14550,
+{"schema_version": 1, "ts": 1732874400.123, "drone_id": 1, "src_ip": "127.0.0.1", "src_port": 14580, "dst_port": 14550,
  "sys_id": 1, "comp_id": 1, "seq": 42, "msg_id": 0, "msg_type": "HEARTBEAT",
  "length": 9, "signed": false, "payload": {...}, "direction": "drone_to_gcs"}
 ```
-`direction` enum: `drone_to_gcs, gcs_to_drone, unknown`.
+`direction` enum: `drone_to_gcs, gcs_to_drone, unknown`. `drone_id` = sys_id of the drone whose proxied link carried the frame (ADR-0003).
 
 Redis `mav:alerts` entry:
 ```json

@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 2 — Requirements (done on branch `phase-2-requirements`, based on `phase-1-scaffold`)
+- **Current phase:** Phase 3a — Sensor (done on branch `phase-3a-sensor`, based on `phase-2-requirements`)
 - **Last updated:** 2026-12-03
 
 ## Phase checklist
@@ -12,7 +12,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 0 | Environment check | ⚠️ Partial — cloud container checked; PX4 SITL + Docker must be verified on the developer machine |
 | 1 | Workspace setup | ✅ Implemented — `docker compose up` health + first CI run still to verify |
 | 2 | Requirements | ✅ `docs/requirements.md` — 65 FR, 34 NFR, 17 metrics, all traced |
-| 3a | Sensor (MAVLink proxy) | ☐ |
+| 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
 | 3b | Attack simulator | ☐ |
 | 3c | Dataset and ML | ☐ |
 | 4 | Backend and tools | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/adr/0002-extend-attack-types.md`.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0003.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -111,8 +111,50 @@ matrix (every FR/NFR → owner phase → planned test → story/metric), glossar
 Also changed: `docker-compose.yml` now publishes every port on 127.0.0.1 only (NFR-17 — Phase 1 exposed them on all
 interfaces). Open item: design load assumes ≤ 250 msg/s per drone (A5) — measure in Phase 3a and update §7.
 
+## Phase 3a — Sensor (2026-12-03, branch `phase-3a-sensor`)
+Decisions (approved with the plan, ADR-0003): `mav:messages` gains a required `drone_id` (the proxied link,
+never taken from frame contents; added to `schema_version: 1`); one proxy socket pair per drone (drone side
+`14540+i` ← PX4 `14580+i`, GCS side `14560+i` → GCS `14550`); PX4's direct GCS link is stopped
+(`mavlink stop -u 18570+i`).
+
+Built:
+- `sensor/`: header parser (MAVLink 1/2, signed), decoder (pymavlink → contract-valid `MavMessage`, `BAD_DATA` for
+  corrupt/non-MAVLink data), proxy (hot path: block check → `sendto` → hand-off; 4 MiB `SO_RCVBUF`), publisher
+  (bounded queue, batched pipelined `XADD`, fail open, reconnect backoff ≤ 2 s), blocklist + `mav:control`
+  consumer (rebuilds from history, expiry, protected endpoints, every drop logged), rolling PCAP writer
+  (struct-built IP/UDP headers, 60 s / 50 MB, MinIO upload with metadata, capped spool), `/healthz` `/readyz`
+  `/metrics`, JSON logs, compose service (profile `sensor`, host networking), Dockerfile, README.
+- `common/`: the single feature implementation (`features.py`, 19 features, sliding 1 s window / 100 ms hop,
+  per drone), `AnchoredClock`, `jsonsafe`, JSON logging.
+- `scripts/`: `record_fixture.py` (Redis → contract-valid JSONL), `gcs_fly.py` (scripted GCS: arm, take off,
+  hover, land), `make_synthetic_fixture.py`; `fixtures/synthetic_normal_3drones.jsonl` (synthetic, 1,683 lines).
+- Traceability matrix updated to the real test files; CI installs `redis-server` for the sensor job.
+
+| Acceptance criterion | Result |
+|---|---|
+| A GCS still flies the drone through the proxy | ⚠️ `gcs_fly.py` arms, takes off and lands 3 fake PX4 endpoints **through the real proxy** in tests; real PX4 SITL + QGroundControl flight **to verify on your machine** |
+| Proxy adds < 5 ms median latency (measured) | ✅ added p50 **0.10 ms**, p95 0.14 ms, p99 0.25 ms at design load (750 msg/s), 0 probes lost (`sensor/bench_results/latency.json`) |
+| Feature tests use hand-computed values | ✅ `common/tests/test_features.py` (values derived by hand in comments, e.g. 1e-4° = 11.1195 m) |
+| NFR-6: 2,250 msg/s for 10 min, 0 forwarding loss, bounded queues | ✅ 1,350,000 sent → 1,350,000 forwarded, 1,350,000 published, 0 dropped, PCAP on (`sensor/bench_results/throughput.json`) |
+| NFR-9: fail open; publishing resumes ≤ 5 s | ✅ `test_integration_redis.py` (real redis-server killed and restarted) |
+| NFR-5: approved block enforced < 1 s | ✅ same test |
+| `make lint` + `make test` (common, sensor) | ✅ lint clean; common 119 passed (99 % coverage), sensor 64 passed (integration tests against a real redis-server) |
+
+Found and fixed while benchmarking: building a Scapy packet object per datagram for the PCAP (~300 µs of GIL time
+each) stalled the event loop at 3× load and lost 1.6–16 % of datagrams in the kernel receive buffer; headers are now packed with
+`struct` (~1 µs) and checked against Scapy's checksums in tests. The first 10-minute run also showed that
+`XLEN mav:messages` cannot count publishes past the stream cap (`MAXLEN ~ 1,000,000`, reached after ~7 min at
+2,250 msg/s): the benchmark now counts `XINFO STREAM … entries-added` and the sensor's `publish_dropped_total`.
+
+Measured here, not on PX4: all numbers come from the cloud container with synthetic load. Still to do on the
+developer machine: real SITL flight through the proxy (QGC and `gcs_fly.py`), `mavlink stop -u 18570+i` check,
+record `fixtures/sitl_normal_3drones.jsonl`, measure the real per-drone message rate (assumption A5, ≤ 250 msg/s),
+MinIO upload against the compose MinIO, `docker build -f sensor/Dockerfile .`.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
-2. Finish Phase 0: PX4 SITL heartbeat check (commands above).
-3. Push `phase-1-scaffold` to GitHub, check CI is green, open the Phase 1 PR.
-4. Review `docs/requirements.md` (especially the targets in §9 and the Won't list in §3.2), then Phase 3a — Sensor.
+2. Finish Phase 0 (PX4 heartbeat), then the Phase 3a checks above: 3 PX4 instances → `mavlink stop -u 18570+i` →
+   `python -m sensor` → `scripts/gcs_fly.py` / QGroundControl → `scripts/record_fixture.py`. Instructions in
+   `sensor/README.md`.
+3. Push the phase branches to GitHub, check CI, open one PR per phase.
+4. Phase 3b — Attack simulator.
