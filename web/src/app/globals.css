@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/*
+ * Design system: dark glassmorphism. Values mirror src/design/tokens.ts (tokens.test.ts checks both and the
+ * WCAG AA contrast of every text/surface pair). Use the utilities (bg-glass, text-ink-muted, backdrop-blur-glass,
+ * shadow-elev-2, rounded-card, ...) rather than raw colours.
+ */
+@theme {
+  --color-bg: #060a12;
+  --color-raised: #0b1220;
+  --color-sunken: #04070d;
+  --color-glass: rgba(148, 175, 230, 0.07);
+  --color-glass-strong: rgba(148, 175, 230, 0.12);
+  --color-line: rgba(160, 190, 240, 0.18);
+  --color-ink: #e6edf8;
+  --color-ink-muted: #a9b6cb;
+  --color-ink-subtle: #8c9ab2;
+  --color-on-accent: #03141b;
+  --color-normal: #22d3ee;
+  --color-malicious: #ff5c70;
+  --color-warning: #f6b73c;
+  --color-good: #3ddc97;
+  --color-focus: #93c5fd;
+  --color-svc-sensor: #22d3ee;
+  --color-svc-attacks: #ff5c70;
+  --color-svc-ml: #a78bfa;
+  --color-svc-backend: #f6b73c;
+  --color-svc-web: #3ddc97;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --blur-glass: 16px;
+  --blur-strong: 28px;
+
+  --radius-control: 10px;
+  --radius-card: 18px;
+
+  --shadow-elev-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-elev-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-elev-3: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 64px rgba(0, 0, 0, 0.55);
+
+  --spacing-gutter: max(5vw, 16px);
+  --spacing-sidebar: 248px;
+  --spacing-topbar: 60px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-bg);
+  }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(34, 211, 238, 0.08), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(167, 139, 250, 0.07), transparent 60%),
+      var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: rgba(34, 211, 238, 0.35);
+  }
+}
+
+/* A translucent panel. Content stays legible when backdrop-filter is unsupported: the base colour is opaque enough. */
+@utility glass {
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-elev-1);
+  backdrop-filter: blur(var(--blur-glass)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(140%);
+}
+
+@utility glass-strong {
+  background: var(--color-glass-strong);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-elev-2);
+  backdrop-filter: blur(var(--blur-strong)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--blur-strong)) saturate(150%);
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* CLAUDE.md: honour prefers-reduced-motion everywhere, including third-party transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

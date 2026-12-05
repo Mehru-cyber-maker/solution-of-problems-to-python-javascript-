@@ -459,7 +459,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-54 | M | 8c | `web/e2e/alert_flow.spec.ts` (alert → agent steps → approve) | US-N2, US-A1 |
 | FR-55 | M | 8c | `web/e2e/replay.spec.ts` | US-N5 |
 | FR-56 | M | 8d | `web/e2e/anatomy.spec.ts` (§9 criteria) | US-N7 |
-| FR-57 | M | 8a | `web/e2e/fallback_2d.spec.ts` (WebGL disabled) | NFR-26 |
+| FR-57 | M | 8a | `web/e2e/fallback_2d.spec.ts` (WebGL disabled, software renderer) + `web/src/lib/gpu/capability.test.ts` | NFR-26 |
 | FR-58 | M | 8c | `web/e2e/roles.spec.ts` + backend permission matrix | NFR-13 |
 | FR-59 | S | 10 | deployment checklist in `docs/demo.md` + `web/e2e/mock_mode.spec.ts` against the public URL | US-E1 |
 | FR-60 | M | 1, 7 | `make config` in CI + `docker compose up` health check on the developer machine | NFR-12 |
@@ -496,9 +496,9 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-22 | S | 8c, 9 | `web/e2e/alert_flow.spec.ts` (click count) | M-15 |
 | NFR-23 | S | 9 | SUS questionnaire results in `docs/evaluation.md` | M-15 |
 | NFR-24 | M | 8a–8d | `web/e2e/a11y.spec.ts` (axe on every page, keyboard path) | M-14 |
-| NFR-25 | M | 8a | `web/e2e/a11y.spec.ts::reduced_motion` + 380 px viewport snapshots | M-14 |
+| NFR-25 | M | 8a | `web/e2e/a11y.spec.ts` ("prefers-reduced-motion", "phone width (380 px)") + `web/src/components/landing/Marker.tsx` shapes | M-14 |
 | NFR-26 | M | 8b, 9 | `web/e2e/perf.spec.ts` (fps trace with 5,000 particles) | M-13 |
-| NFR-27 | S | 8a | Lighthouse CI on mock build | — |
+| NFR-27 | S | 8a | `web/scripts/lighthouse.mjs` (`make -C web lighthouse`, CI `web-e2e`) + `web/src/components/landing/landing.test.ts` (GLB < 1 MB) | — |
 | NFR-28 | M | all | `--cov-fail-under=80` on the listed modules in CI | M-17 |
 | NFR-29 | M | 1+ | `common/tests/test_contracts.py` + each service's contract test | — |
 | NFR-30 | M | 1+ | `.github/workflows/ci.yml` required checks | M-17 |

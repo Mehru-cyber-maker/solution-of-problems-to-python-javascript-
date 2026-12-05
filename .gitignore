@@ -25,6 +25,7 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 playwright-report/
+lighthouse-report/
 test-results/
 
 # ML artefacts and data (models > 50 MB and large captures never go in git)
@@ -61,3 +62,5 @@ backend/eval_results/
 e2e/.work/
 # ...but the harness's small test fixture is committed
 !e2e/tests/data/
+!web/src/lib/data/
+!web/public/models/

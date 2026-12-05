@@ -94,6 +94,42 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Generated files are current (contract types, mock flight, drone.glb, headline figures)
+        run: npm run check:generated
+
+  web-e2e:
+    needs: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build (mock data)
+        run: NEXT_PUBLIC_DATA_SOURCE=mock npm run build
+      - name: Playwright on mock data (navigation, mock mode, 2D fallback, landing, axe)
+        run: npx playwright test --trace off
+      - name: Lighthouse (performance and accessibility >= 90)
+        run: |
+          CHROME_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")" \
+            node scripts/lighthouse.mjs --serve 3100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-e2e-reports
+          path: |
+            web/playwright-report/
+            web/lighthouse-report/
+          if-no-files-found: ignore
 
   compose:
     runs-on: ubuntu-latest

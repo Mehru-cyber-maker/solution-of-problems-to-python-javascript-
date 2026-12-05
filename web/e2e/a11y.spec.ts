@@ -1,0 +1,95 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+import { ADMIN, PAGES, signIn } from "./helpers";
+
+/** NFR-24: WCAG 2.2 AA on every page, keyboard reachable, reduced motion honoured, usable at 380 px. */
+async function axe(page: Page) {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .exclude("[data-testid=perf-overlay]")
+    .analyze();
+  return result.violations.map(
+    (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+  );
+}
+
+test("public pages have no WCAG AA violations", async ({ page }) => {
+  for (const path of ["/", "/login"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(await axe(page), path).toEqual([]);
+  }
+});
+
+test("every signed-in page has no WCAG AA violations", async ({ page }) => {
+  await signIn(page, ADMIN);
+  for (const p of PAGES) {
+    await page.goto(p.href);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(p.label);
+    expect(await axe(page), p.href).toEqual([]);
+  }
+});
+
+test("keyboard only: skip link, sign-in and navigation", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("E-mail").focus();
+  await page.keyboard.type(ADMIN.email);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(ADMIN.password);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/overview");
+
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#content$/);
+
+  const alerts = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Alerts" });
+  await alerts.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/alerts");
+});
+
+test.describe("phone width (380 px)", () => {
+  test.use({ viewport: { width: 380, height: 800 } });
+
+  test("no horizontal scroll and the drawer opens and closes with the keyboard", async ({
+    page,
+  }) => {
+    for (const path of ["/", "/login"]) {
+      await page.goto(path);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        path,
+      ).toBeLessThanOrEqual(380);
+    }
+    await signIn(page, ADMIN);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      380,
+    );
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    expect(await axe(page)).toEqual([]);
+  });
+});
+
+test.describe("prefers-reduced-motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the landing page does not pin the scroll animation", async ({ page }) => {
+    await page.goto("/?render=3d");
+    const stage = page.getByTestId("drone-stage");
+    await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    // No pinned scroll section: the page is not stretched to 320vh for the scroll animation.
+    const pinned = await page.evaluate(() => !!document.querySelector(".h-\\[320vh\\]"));
+    expect(pinned).toBe(false);
+    expect(await axe(page)).toEqual([]);
+  });
+});
