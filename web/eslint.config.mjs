@@ -11,7 +11,7 @@ const config = [
       "@typescript-eslint/consistent-type-imports": "error",
     },
   },
-  { ignores: [".next/**", "out/**", "node_modules/**", "next-env.d.ts"] },
+  { ignores: [".next/**", ".next-live/**", "out/**", "node_modules/**", "next-env.d.ts"] },
 ];
 
 export default config;

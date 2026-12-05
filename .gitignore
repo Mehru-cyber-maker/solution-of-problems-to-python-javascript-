@@ -21,6 +21,7 @@ dist/
 # Node / web
 node_modules/
 .next/
+.next-live/
 out/
 *.tsbuildinfo
 next-env.d.ts
@@ -60,6 +61,8 @@ backend/eval_results/
 
 # End-to-end runs: per-run logs, Redis data, the reproduction pipeline (results/ is committed)
 e2e/.work/
+# The web e2e stack driver (python -m e2e.webstack): Redis data and service logs
+e2e/e2e_results/
 # ...but the harness's small test fixture is committed
 !e2e/tests/data/
 !web/src/lib/data/

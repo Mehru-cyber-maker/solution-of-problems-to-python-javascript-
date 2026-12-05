@@ -132,6 +132,56 @@ jobs:
             web/test-results/airspace-perf.json
           if-no-files-found: ignore
 
+  # Phase 8c-2: the live-mode web UI against the real backend and Redis as local processes
+  # (python -m e2e.webstack): cookie sign-in and reload, approve -> block -> mav:control, offline banner.
+  web-e2e-live:
+    needs: web
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb-ha:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - name: Install the backend and the stack driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e common -e sensor -e ml -e backend -e e2e
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Playwright against the real stack
+        run: make -C web e2e-live PYTHON=python
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-e2e-live-reports
+          path: |
+            web/playwright-report/
+            web/test-results/
+            e2e/e2e_results/webstack/*.log
+          if-no-files-found: ignore
+
   compose:
     runs-on: ubuntu-latest
     steps:
