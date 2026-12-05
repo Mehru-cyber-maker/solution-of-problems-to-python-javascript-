@@ -1,0 +1,5390 @@
+{
+ "detection": {
+  "overall": {
+   "runs": 160,
+   "detected": 160,
+   "detection_rate": 1.0,
+   "any_alert_rate": 1.0,
+   "ml_detection_rate": 0.4375,
+   "first_any_ms": {
+    "n": 160,
+    "p50": 6.515741348266602,
+    "p95": 128.1596779823305,
+    "p99": 174.62648153305048,
+    "max": 195.6653594970703
+   },
+   "first_correct_ms": {
+    "n": 160,
+    "p50": 9.60850715637207,
+    "p95": 1990.1002883911135,
+    "p99": 2516.9512724876404,
+    "max": 2625.0650882720947
+   },
+   "first_correct_signal_ms": {
+    "n": 160,
+    "p50": 3.359198570251465,
+    "p95": 1990.1002883911135,
+    "p99": 2516.9512724876404,
+    "max": 2625.0650882720947
+   },
+   "first_ml_ms": {
+    "n": 70,
+    "p50": 110.77535152435303,
+    "p95": 2505.867576599121,
+    "p99": 2550.720756053925,
+    "max": 2625.0650882720947
+   },
+   "ws_ms": {
+    "n": 160,
+    "p50": 82.07356929779053,
+    "p95": 1998.4843254089365,
+    "p99": 2588.8526105880737,
+    "max": 2685.8251094818115
+   },
+   "missed": [],
+   "wrong_first_type": [
+    "replay",
+    "spoofed_sysid"
+   ]
+  },
+  "per_type": {
+   "command_injection": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 1.7557144165039062,
+     "p95": 6.304514408111572,
+     "p99": 6.543877124786377,
+     "max": 6.603717803955078
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 1.7557144165039062,
+     "p95": 6.304514408111572,
+     "p99": 6.543877124786377,
+     "max": 6.603717803955078
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 1.7557144165039062,
+     "p95": 6.304514408111572,
+     "p99": 6.543877124786377,
+     "max": 6.603717803955078
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 44.298410415649414,
+     "p95": 84.62388515472412,
+     "p99": 90.49941539764403,
+     "max": 91.96829795837402
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "replay": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.75,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 54.97086048126221,
+     "p95": 111.171555519104,
+     "p99": 111.65825366973877,
+     "max": 111.77992820739746
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 54.97086048126221,
+     "p95": 114.27155733108525,
+     "p99": 161.87828302383414,
+     "max": 173.77996444702148
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": -404.5826196670532,
+     "p95": 9.753966331481935,
+     "p99": 10.827021598815916,
+     "max": 11.095285415649414
+    },
+    "first_ml_ms": {
+     "n": 15,
+     "p50": 81.31647109985352,
+     "p95": 129.93166446685797,
+     "p99": 165.01030445098874,
+     "max": 173.77996444702148
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 112.68115043640137,
+     "p95": 189.11511898040777,
+     "p99": 239.73933696746818,
+     "max": 252.3953914642334
+    },
+    "missed": [],
+    "wrong_first_type": [
+     "spoofed_sysid"
+    ]
+   },
+   "flooding": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 1.0,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 118.25752258300781,
+     "p95": 186.41655445098877,
+     "p99": 193.815598487854,
+     "max": 195.6653594970703
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 134.39452648162842,
+     "p95": 186.41655445098877,
+     "p99": 193.815598487854,
+     "max": 195.6653594970703
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 134.39452648162842,
+     "p95": 186.41655445098877,
+     "p99": 193.815598487854,
+     "max": 195.6653594970703
+    },
+    "first_ml_ms": {
+     "n": 20,
+     "p50": 134.39452648162842,
+     "p95": 186.41655445098877,
+     "p99": 193.815598487854,
+     "max": 195.6653594970703
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 175.44317245483398,
+     "p95": 241.50372743606567,
+     "p99": 253.0462288856506,
+     "max": 255.93185424804688
+    },
+    "missed": [],
+    "wrong_first_type": [
+     "spoofed_sysid"
+    ]
+   },
+   "spoofed_sysid": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.9,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 59.317708015441895,
+     "p95": 113.13962936401367,
+     "p99": 120.39480209350585,
+     "max": 122.2085952758789
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 59.317708015441895,
+     "p95": 113.13962936401367,
+     "p99": 120.39480209350585,
+     "max": 122.2085952758789
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 59.317708015441895,
+     "p95": 113.13962936401367,
+     "p99": 120.39480209350585,
+     "max": 122.2085952758789
+    },
+    "first_ml_ms": {
+     "n": 18,
+     "p50": 65.52839279174805,
+     "p95": 114.09425735473631,
+     "p99": 120.58572769165038,
+     "max": 122.2085952758789
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 122.92826175689697,
+     "p95": 178.25881242752075,
+     "p99": 181.91774606704712,
+     "max": 182.8324794769287
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "gps_tampering": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.85,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 13.163447380065918,
+     "p95": 55.834412574768095,
+     "p99": 84.96925830841059,
+     "max": 92.25296974182129
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 1906.3889980316162,
+     "p95": 2522.706949710846,
+     "p99": 2604.593460559845,
+     "max": 2625.0650882720947
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 1906.3889980316162,
+     "p95": 2522.706949710846,
+     "p99": 2604.593460559845,
+     "max": 2625.0650882720947
+    },
+    "first_ml_ms": {
+     "n": 17,
+     "p50": 1988.811731338501,
+     "p95": 2538.868761062622,
+     "p99": 2607.8258228302,
+     "max": 2625.0650882720947
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 1966.0433530807495,
+     "p95": 2603.8902640342712,
+     "p99": 2669.4381403923035,
+     "max": 2685.8251094818115
+    },
+    "missed": [],
+    "wrong_first_type": [
+     "replay"
+    ]
+   },
+   "param_tampering": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 1.8013715744018555,
+     "p95": 6.470668315887452,
+     "p99": 7.122800350189208,
+     "max": 7.285833358764648
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 1.8013715744018555,
+     "p95": 6.470668315887452,
+     "p99": 7.122800350189208,
+     "max": 7.285833358764648
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 1.8013715744018555,
+     "p95": 6.470668315887452,
+     "p99": 7.122800350189208,
+     "max": 7.285833358764648
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 52.67226696014404,
+     "p95": 90.71253538131715,
+     "p99": 99.18880224227904,
+     "max": 101.30786895751953
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "mission_tampering": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 1.628279685974121,
+     "p95": 6.009411811828613,
+     "p99": 6.289544105529785,
+     "max": 6.359577178955078
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 1.628279685974121,
+     "p95": 6.009411811828613,
+     "p99": 6.289544105529785,
+     "max": 6.359577178955078
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 1.628279685974121,
+     "p95": 6.009411811828613,
+     "p99": 6.289544105529785,
+     "max": 6.359577178955078
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 60.3557825088501,
+     "p95": 103.04652452468872,
+     "p99": 103.58450174331665,
+     "max": 103.71899604797363
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "telemetry_tampering": {
+    "runs": 20,
+    "detected": 20,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 20,
+     "p50": 1.2971162796020508,
+     "p95": 6.728243827819825,
+     "p99": 7.711424827575682,
+     "max": 7.957220077514648
+    },
+    "first_correct_ms": {
+     "n": 20,
+     "p50": 1.2971162796020508,
+     "p95": 6.728243827819825,
+     "p99": 7.711424827575682,
+     "max": 7.957220077514648
+    },
+    "first_correct_signal_ms": {
+     "n": 20,
+     "p50": 1.2971162796020508,
+     "p95": 6.728243827819825,
+     "p99": 7.711424827575682,
+     "max": 7.957220077514648
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 20,
+     "p50": 63.29643726348877,
+     "p95": 88.6779308319092,
+     "p99": 97.2819423675537,
+     "max": 99.43294525146484
+    },
+    "missed": [],
+    "wrong_first_type": []
+   }
+  }
+ },
+ "runs": [
+  {
+   "index": 0,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.7251243591308594,
+   "first_correct_ms": 2.7251243591308594,
+   "first_correct_signal_ms": 2.7251243591308594,
+   "first_ml_ms": null,
+   "ws_ms": 70.02806663513184,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "3595c0dc-1f93-5588-ab51-1e83083ce900"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 1,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 109.20143127441406,
+   "first_correct_ms": 109.20143127441406,
+   "first_correct_signal_ms": -390.79856872558594,
+   "first_ml_ms": 109.20143127441406,
+   "ws_ms": 120.47076225280762,
+   "first_type": "replay",
+   "alert_ids": [
+    "d868876b-dbc1-581e-ac75-518e9a192fef",
+    "b13fcc87-c2f8-549c-96d5-dfd536dabc65"
+   ],
+   "types_seen": [
+    "command_injection",
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 2,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 195.6653594970703,
+   "first_correct_ms": 195.6653594970703,
+   "first_correct_signal_ms": 195.6653594970703,
+   "first_ml_ms": 195.6653594970703,
+   "ws_ms": 215.85440635681152,
+   "first_type": "flooding",
+   "alert_ids": [
+    "15320408-f96f-5efc-9582-c9678b0c8a40"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 3,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 105.67235946655273,
+   "first_correct_ms": 105.67235946655273,
+   "first_correct_signal_ms": 105.67235946655273,
+   "first_ml_ms": 105.67235946655273,
+   "ws_ms": 132.15184211730957,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "57b3419b-f89a-5f96-bba1-9ee3386c76c4"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 4,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 17.190217971801758,
+   "first_correct_ms": 17.190217971801758,
+   "first_correct_signal_ms": 17.190217971801758,
+   "first_ml_ms": null,
+   "ws_ms": 64.48197364807129,
+   "first_type": "gps_tampering",
+   "alert_ids": [
+    "701d6970-9bd2-5c73-a839-0c42d9b85feb",
+    "fca00ade-566b-50b6-ad72-a722a51623b1"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 5,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.0573863983154297,
+   "first_correct_ms": 1.0573863983154297,
+   "first_correct_signal_ms": 1.0573863983154297,
+   "first_ml_ms": null,
+   "ws_ms": 89.95723724365234,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "b52f5b7a-eb6b-5230-a36b-90b1efb0b7a1"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 6,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.4525394439697266,
+   "first_correct_ms": 3.4525394439697266,
+   "first_correct_signal_ms": 3.4525394439697266,
+   "first_ml_ms": null,
+   "ws_ms": 76.41983032226562,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "0414b7e4-f924-5d02-aedf-88cb17bc0358",
+    "a9f9a957-c2f1-5f55-99c7-c58a2032ebee"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 7,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.0204315185546875,
+   "first_correct_ms": 1.0204315185546875,
+   "first_correct_signal_ms": 1.0204315185546875,
+   "first_ml_ms": null,
+   "ws_ms": 5.549192428588867,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "c6f614e7-95bb-568f-9a4a-b2ad6d4709d8",
+    "cff3cf4f-221d-5379-9437-8a8f3ec59b71"
+   ],
+   "types_seen": [
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 8,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.7418861389160156,
+   "first_correct_ms": 1.7418861389160156,
+   "first_correct_signal_ms": 1.7418861389160156,
+   "first_ml_ms": null,
+   "ws_ms": 61.27047538757324,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "ba09d83d-df8d-5edd-9ca0-75d324e19d33"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 9,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 49.36051368713379,
+   "first_correct_ms": 49.36051368713379,
+   "first_correct_signal_ms": 1.2135505676269531,
+   "first_ml_ms": null,
+   "ws_ms": 104.89153861999512,
+   "first_type": "replay",
+   "alert_ids": [
+    "2b088165-3d31-5092-88aa-7f3557b8a284"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 10,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 75.94132423400879,
+   "first_correct_ms": 75.94132423400879,
+   "first_correct_signal_ms": 75.94132423400879,
+   "first_ml_ms": 75.94132423400879,
+   "ws_ms": 102.09369659423828,
+   "first_type": "flooding",
+   "alert_ids": [
+    "16851d1f-0748-5c75-8909-10315682f555",
+    "19bd7865-e8b6-59ff-b8b1-1942bbb8d4c9"
+   ],
+   "types_seen": [
+    "flooding",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-flooding-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 11,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 86.42435073852539,
+   "first_correct_ms": 86.42435073852539,
+   "first_correct_signal_ms": 86.42435073852539,
+   "first_ml_ms": 86.42435073852539,
+   "ws_ms": 102.02550888061523,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "589b6699-3e8f-5d4b-9711-cf1e1bc9ce55"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 12,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 11.992216110229492,
+   "first_correct_ms": 11.992216110229492,
+   "first_correct_signal_ms": 11.992216110229492,
+   "first_ml_ms": null,
+   "ws_ms": 108.13641548156738,
+   "first_type": "gps_tampering",
+   "alert_ids": [
+    "dcf6d471-864b-57d4-a680-a57b32bb50ea",
+    "83d9a41e-955d-537a-9f58-25e00af62cfb"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 13,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.6565322875976562,
+   "first_correct_ms": 1.6565322875976562,
+   "first_correct_signal_ms": 1.6565322875976562,
+   "first_ml_ms": null,
+   "ws_ms": 86.26151084899902,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "47d21fa7-8b5e-5f0d-9359-18c6668710ba"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 14,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.6206035614013672,
+   "first_correct_ms": 0.6206035614013672,
+   "first_correct_signal_ms": 0.6206035614013672,
+   "first_ml_ms": null,
+   "ws_ms": 22.608518600463867,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "0e60a818-c274-51a6-acfa-f55ea748e64a",
+    "dd963f03-4604-58ef-ad26-b8f0867c622d"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 15,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.0139942169189453,
+   "first_correct_ms": 1.0139942169189453,
+   "first_correct_signal_ms": 1.0139942169189453,
+   "first_ml_ms": null,
+   "ws_ms": 69.50616836547852,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "ed6b0ab2-ad9a-5360-beef-0f24384a317d",
+    "d47b3b70-056d-58bb-b11c-8d7e818d06ff"
+   ],
+   "types_seen": [
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-001",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 16,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.889799118041992,
+   "first_correct_ms": 3.889799118041992,
+   "first_correct_signal_ms": 3.889799118041992,
+   "first_ml_ms": null,
+   "ws_ms": 33.48517417907715,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "df5f6622-ef9e-5267-b6ca-8cb6f1f95fb8"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 17,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 18.89944076538086,
+   "first_correct_ms": 18.89944076538086,
+   "first_correct_signal_ms": -781.1005115509033,
+   "first_ml_ms": 18.89944076538086,
+   "ws_ms": 42.2053337097168,
+   "first_type": "replay",
+   "alert_ids": [
+    "a9bab9a9-743b-57ef-ab9a-f4b5152a7b3b",
+    "0f490248-d440-5306-a04b-4c16e5d7e727"
+   ],
+   "types_seen": [
+    "command_injection",
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 18,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 111.47713661193848,
+   "first_correct_ms": 111.47713661193848,
+   "first_correct_signal_ms": 111.47713661193848,
+   "first_ml_ms": 111.47713661193848,
+   "ws_ms": 179.76951599121094,
+   "first_type": "flooding",
+   "alert_ids": [
+    "90df8cd6-e50a-5c23-ae2d-24907a95b020"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 19,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 23.33354949951172,
+   "first_correct_ms": 23.33354949951172,
+   "first_correct_signal_ms": 23.33354949951172,
+   "first_ml_ms": 23.33354949951172,
+   "ws_ms": 82.9768180847168,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "7a0e2776-a3a0-5ea0-a562-b832f8340d68"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 20,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 22.7813720703125,
+   "first_correct_ms": 22.7813720703125,
+   "first_correct_signal_ms": 22.7813720703125,
+   "first_ml_ms": null,
+   "ws_ms": 55.643320083618164,
+   "first_type": "gps_tampering",
+   "alert_ids": [
+    "2201a41a-2281-54f6-a594-7e873b572401",
+    "26bb56c8-755c-5a12-8355-355629f332fc"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 21,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.9810199737548828,
+   "first_correct_ms": 1.9810199737548828,
+   "first_correct_signal_ms": 1.9810199737548828,
+   "first_ml_ms": null,
+   "ws_ms": 33.82682800292969,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "316157d4-4a26-5d15-9bc8-24f301ec7fca"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 22,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.8490085601806641,
+   "first_correct_ms": 0.8490085601806641,
+   "first_correct_signal_ms": 0.8490085601806641,
+   "first_ml_ms": null,
+   "ws_ms": 98.0978012084961,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "1e23a9f1-a5a8-5829-a854-7ba3632b01f4",
+    "e8df3eff-d831-590b-8098-240d22b96ded"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 23,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1754035949707031,
+   "first_correct_ms": 1.1754035949707031,
+   "first_correct_signal_ms": 1.1754035949707031,
+   "first_ml_ms": null,
+   "ws_ms": 88.11187744140625,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "f2ff8479-bfae-5751-a5e3-53ab7e66e040",
+    "93fda974-1635-5ad0-9bcd-f714cefd53d1"
+   ],
+   "types_seen": [
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-002",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 24,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.288766860961914,
+   "first_correct_ms": 6.288766860961914,
+   "first_correct_signal_ms": 6.288766860961914,
+   "first_ml_ms": null,
+   "ws_ms": 91.96829795837402,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "007a145b-7d73-5417-9dd3-112d5c65ded6"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 25,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 111.13953590393066,
+   "first_correct_ms": 111.13953590393066,
+   "first_correct_signal_ms": -388.86046409606934,
+   "first_ml_ms": 111.13953590393066,
+   "ws_ms": 175.8882999420166,
+   "first_type": "replay",
+   "alert_ids": [
+    "ec4e21f5-9304-57b5-86e2-da9567eaeb99"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 26,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 110.41116714477539,
+   "first_correct_ms": 110.41116714477539,
+   "first_correct_signal_ms": 110.41116714477539,
+   "first_ml_ms": 110.41116714477539,
+   "ws_ms": 170.83477973937988,
+   "first_type": "flooding",
+   "alert_ids": [
+    "c3ddd2d5-fc62-5f5b-ba65-e0ccc4e91fa6"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 27,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 112.66231536865234,
+   "first_correct_ms": 112.66231536865234,
+   "first_correct_signal_ms": 112.66231536865234,
+   "first_ml_ms": 112.66231536865234,
+   "ws_ms": 178.01809310913086,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "33c88fbe-cc56-5caa-84a5-8f78621e7cdb"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 28,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 25.065183639526367,
+   "first_correct_ms": 2625.0650882720947,
+   "first_correct_signal_ms": 2625.0650882720947,
+   "first_ml_ms": 2625.0650882720947,
+   "ws_ms": 2685.8251094818115,
+   "first_type": "replay",
+   "alert_ids": [
+    "212fc20c-f31a-5be9-95ff-edd88a4e8105",
+    "6909589a-2242-5660-b66f-52ceef4fb268"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 29,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.9977817535400391,
+   "first_correct_ms": 0.9977817535400391,
+   "first_correct_signal_ms": 0.9977817535400391,
+   "first_ml_ms": null,
+   "ws_ms": 33.629655838012695,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "750c6b3f-886c-5b2b-bae0-f1dce99070ec"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 30,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.3948421478271484,
+   "first_correct_ms": 3.3948421478271484,
+   "first_correct_signal_ms": 3.3948421478271484,
+   "first_ml_ms": null,
+   "ws_ms": 103.71899604797363,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "068984fe-dab2-5d56-a9a7-a453f6dfc734",
+    "c19f58c9-b2f3-50c2-bfb3-0b6765e6c07b"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 31,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.3704299926757812,
+   "first_correct_ms": 1.3704299926757812,
+   "first_correct_signal_ms": 1.3704299926757812,
+   "first_ml_ms": null,
+   "ws_ms": 84.70702171325684,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "12d52214-dee6-5eda-9760-1250a9e088a3",
+    "3226c292-c869-53df-8078-47e83f310b2a"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-003",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 32,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.9429454803466797,
+   "first_correct_ms": 0.9429454803466797,
+   "first_correct_signal_ms": 0.9429454803466797,
+   "first_ml_ms": null,
+   "ws_ms": 16.857385635375977,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "6f41ecdf-34d6-5b03-a85e-cef71381f1d9"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 33,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 51.86724662780762,
+   "first_correct_ms": 51.86724662780762,
+   "first_correct_signal_ms": 1.1413097381591797,
+   "first_ml_ms": null,
+   "ws_ms": 132.8904628753662,
+   "first_type": "replay",
+   "alert_ids": [
+    "633f1612-e532-5180-b055-5ac257c87a70"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 34,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 166.77165031433105,
+   "first_correct_ms": 166.77165031433105,
+   "first_correct_signal_ms": 166.77165031433105,
+   "first_ml_ms": 166.77165031433105,
+   "ws_ms": 235.4414463043213,
+   "first_type": "flooding",
+   "alert_ids": [
+    "6c607756-c07e-5c19-9e19-e8bb8bafef62"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 35,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 71.3655948638916,
+   "first_correct_ms": 71.3655948638916,
+   "first_correct_signal_ms": 71.3655948638916,
+   "first_ml_ms": 71.3655948638916,
+   "ws_ms": 142.23790168762207,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "5091b4e1-f806-5bad-9182-ffa47151dea9"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 36,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 1.2326240539550781,
+   "first_correct_ms": 1925.2326488494873,
+   "first_correct_signal_ms": 1925.2326488494873,
+   "first_ml_ms": 1925.2326488494873,
+   "ws_ms": 1954.486608505249,
+   "first_type": "replay",
+   "alert_ids": [
+    "756170b7-e5c7-5461-bf1f-501cc34e1cb4",
+    "12a6ab8e-a357-5ec6-9002-69abb064f2d0"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 37,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.427764892578125,
+   "first_correct_ms": 6.427764892578125,
+   "first_correct_signal_ms": 6.427764892578125,
+   "first_ml_ms": null,
+   "ws_ms": 77.2707462310791,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "fbfbbc01-e68b-569a-b49f-21cfbe371c62"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 38,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.6787052154541016,
+   "first_correct_ms": 1.6787052154541016,
+   "first_correct_signal_ms": 1.6787052154541016,
+   "first_ml_ms": null,
+   "ws_ms": 47.182559967041016,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "5182ff85-3038-5b18-96bd-11d586b047f1",
+    "315f4b98-9371-5561-a230-fc22ec96b8a1"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 39,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 5.024909973144531,
+   "first_correct_ms": 5.024909973144531,
+   "first_correct_signal_ms": 5.024909973144531,
+   "first_ml_ms": null,
+   "ws_ms": 75.92248916625977,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "3c63a76a-8a15-545c-85f9-f30cdbc7ece2",
+    "e59682b8-15cc-5157-ba64-daaee2145e28"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-004",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 40,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.645803451538086,
+   "first_correct_ms": 1.645803451538086,
+   "first_correct_signal_ms": 1.645803451538086,
+   "first_ml_ms": null,
+   "ws_ms": 12.902021408081055,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "b5af7c10-19cb-57ae-917e-6b13d8d03694"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 41,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 40.3292179107666,
+   "first_correct_ms": 40.3292179107666,
+   "first_correct_signal_ms": -759.6707344055176,
+   "first_ml_ms": 40.3292179107666,
+   "ws_ms": 98.17934036254883,
+   "first_type": "replay",
+   "alert_ids": [
+    "394dad27-e9f2-5a0f-8dd7-8587c610c2e5"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 42,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 127.46691703796387,
+   "first_correct_ms": 127.46691703796387,
+   "first_correct_signal_ms": 127.46691703796387,
+   "first_ml_ms": 127.46691703796387,
+   "ws_ms": 193.21393966674805,
+   "first_type": "flooding",
+   "alert_ids": [
+    "4af7099f-d17b-5adf-9921-9ca2809495d0"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 43,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 27.167081832885742,
+   "first_correct_ms": 27.167081832885742,
+   "first_correct_signal_ms": 27.167081832885742,
+   "first_ml_ms": 27.167081832885742,
+   "ws_ms": 97.97501564025879,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "fef34637-0098-53de-8c89-cb661cfe3efa"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 44,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 92.25296974182129,
+   "first_correct_ms": 2104.252815246582,
+   "first_correct_signal_ms": 2104.252815246582,
+   "first_ml_ms": 2104.252815246582,
+   "ws_ms": 2163.7473106384277,
+   "first_type": "replay",
+   "alert_ids": [
+    "20f9d824-de2d-5edf-a8ce-2e264e437520",
+    "5e68e5e7-abfb-5c81-90fb-667804b55276"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 45,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.809835433959961,
+   "first_correct_ms": 1.809835433959961,
+   "first_correct_signal_ms": 1.809835433959961,
+   "first_ml_ms": null,
+   "ws_ms": 90.15488624572754,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "e8b4f0f6-a44f-59df-950d-8e6a7eb61af3"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 46,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.8251667022705078,
+   "first_correct_ms": 0.8251667022705078,
+   "first_correct_signal_ms": 0.8251667022705078,
+   "first_ml_ms": null,
+   "ws_ms": 44.22140121459961,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "84a84a36-8345-5731-b4bc-9a26050da256",
+    "9db8b3bb-b836-575a-bc4d-e6a38e0fd678"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 47,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.2359619140625,
+   "first_correct_ms": 1.2359619140625,
+   "first_correct_signal_ms": 1.2359619140625,
+   "first_ml_ms": null,
+   "ws_ms": 30.57384490966797,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "efa0765c-8e87-57a3-9d0d-a65de4e4e3d8",
+    "09569829-9497-5be9-9605-eca87d1a6836",
+    "e938102b-6822-541d-9ec7-14fed12bea2b"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-005",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 48,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.7695426940917969,
+   "first_correct_ms": 1.7695426940917969,
+   "first_correct_signal_ms": 1.7695426940917969,
+   "first_ml_ms": null,
+   "ws_ms": 50.99129676818848,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "f36d685d-04de-53c7-b682-1dfa2df00b80"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 49,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 81.31647109985352,
+   "first_correct_ms": 81.31647109985352,
+   "first_correct_signal_ms": -418.6835289001465,
+   "first_ml_ms": 81.31647109985352,
+   "ws_ms": 144.74725723266602,
+   "first_type": "replay",
+   "alert_ids": [
+    "43df81ba-e23f-5127-a5db-8babf96f45e3"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 50,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 72.77417182922363,
+   "first_correct_ms": 171.77414894104004,
+   "first_correct_signal_ms": 171.77414894104004,
+   "first_ml_ms": 171.77414894104004,
+   "ws_ms": 240.74435234069824,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "769949c5-ca0c-5ebe-955c-6497e5a8bb6a",
+    "29cd1e14-0c36-5ccc-80ee-126024e52849"
+   ],
+   "types_seen": [
+    "flooding",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-flooding-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 51,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 74.19562339782715,
+   "first_correct_ms": 74.19562339782715,
+   "first_correct_signal_ms": 74.19562339782715,
+   "first_ml_ms": 74.19562339782715,
+   "ws_ms": 139.27245140075684,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "d3a1c800-1414-51b5-b3e6-37eb08f9d8b3"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 52,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 40.462493896484375,
+   "first_correct_ms": 2442.46244430542,
+   "first_correct_signal_ms": 2442.46244430542,
+   "first_ml_ms": 2442.46244430542,
+   "ws_ms": 2500.384569168091,
+   "first_type": "replay",
+   "alert_ids": [
+    "c4671a94-6585-5cc0-b8d5-8a0025e8fb3d",
+    "546a27a4-eb88-5c36-b953-90847dbcfe20"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 53,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.008199691772461,
+   "first_correct_ms": 2.008199691772461,
+   "first_correct_signal_ms": 2.008199691772461,
+   "first_ml_ms": null,
+   "ws_ms": 5.018949508666992,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "38b63153-1922-5e97-a878-c6e8463fd340"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 54,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.359577178955078,
+   "first_correct_ms": 6.359577178955078,
+   "first_correct_signal_ms": 6.359577178955078,
+   "first_ml_ms": null,
+   "ws_ms": 66.42770767211914,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "687f1308-08f2-50c8-b4fc-4dbc5d1f116d",
+    "82d33877-070c-50e1-851c-c6abd261e94a"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 55,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.129077911376953,
+   "first_correct_ms": 2.129077911376953,
+   "first_correct_signal_ms": 2.129077911376953,
+   "first_ml_ms": null,
+   "ws_ms": 99.43294525146484,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "20fca69a-9d10-5710-8812-3209b5866301",
+    "f1caddd3-da9c-5ed9-a341-30540d500058",
+    "d912ae1d-47fc-5b3e-b3dc-2aad26048d7a"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-006",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 56,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.5616416931152344,
+   "first_correct_ms": 1.5616416931152344,
+   "first_correct_signal_ms": 1.5616416931152344,
+   "first_ml_ms": null,
+   "ws_ms": 60.16898155212402,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "a0cc9c55-f5d2-5b32-8c31-815222ff1441"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 57,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 51.71704292297363,
+   "first_correct_ms": 51.71704292297363,
+   "first_correct_signal_ms": 0.8871555328369141,
+   "first_ml_ms": null,
+   "ws_ms": 68.54534149169922,
+   "first_type": "replay",
+   "alert_ids": [
+    "ab64c232-fe9f-5b34-ace5-67439e97adb8"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 58,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 101.31049156188965,
+   "first_correct_ms": 101.31049156188965,
+   "first_correct_signal_ms": 101.31049156188965,
+   "first_ml_ms": 101.31049156188965,
+   "ws_ms": 164.3836498260498,
+   "first_type": "flooding",
+   "alert_ids": [
+    "c916f390-dec8-50ed-9d76-06411cc73134"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 59,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 81.04276657104492,
+   "first_correct_ms": 81.04276657104492,
+   "first_correct_signal_ms": 81.04276657104492,
+   "first_ml_ms": 81.04276657104492,
+   "ws_ms": 142.48037338256836,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "b212edb2-b514-5a7b-a535-282b8203c835"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 60,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 14.334678649902344,
+   "first_correct_ms": 1844.334602355957,
+   "first_correct_signal_ms": 1844.334602355957,
+   "first_ml_ms": 1844.334602355957,
+   "ws_ms": 1916.4352416992188,
+   "first_type": "replay",
+   "alert_ids": [
+    "31f0185e-350e-50d5-b0cf-285c388e7d8b",
+    "c14ef010-df04-551b-bd78-ecede8ebf9ab"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 61,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1017322540283203,
+   "first_correct_ms": 1.1017322540283203,
+   "first_correct_signal_ms": 1.1017322540283203,
+   "first_ml_ms": null,
+   "ws_ms": 50.77624320983887,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "58c301ba-3791-5c52-9949-f8490a14a932"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 62,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.7944107055664062,
+   "first_correct_ms": 0.7944107055664062,
+   "first_correct_signal_ms": 0.7944107055664062,
+   "first_ml_ms": null,
+   "ws_ms": 78.47213745117188,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "05c32ca6-fd22-5b95-a604-1d3b09aa0a44",
+    "05b64cfa-64a9-5b1a-9df1-f0079603a9a5"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 63,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.3332366943359375,
+   "first_correct_ms": 1.3332366943359375,
+   "first_correct_signal_ms": 1.3332366943359375,
+   "first_ml_ms": null,
+   "ws_ms": 58.35771560668945,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "c381c01a-3467-53d6-b9af-e660822b3292",
+    "fc1ddb18-ef14-54ee-bd1d-e649b4c4e19e"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-007",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 64,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.896453857421875,
+   "first_correct_ms": 0.896453857421875,
+   "first_correct_signal_ms": 0.896453857421875,
+   "first_ml_ms": null,
+   "ws_ms": 5.6324005126953125,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "052074c1-ebd5-5fff-9852-5b469f9adbac"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 65,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 111.77992820739746,
+   "first_correct_ms": 173.77996444702148,
+   "first_correct_signal_ms": -626.2199878692627,
+   "first_ml_ms": 173.77996444702148,
+   "ws_ms": 252.3953914642334,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "1802a067-3e2c-575e-93d5-312f4cdfef09",
+    "39909819-885e-5a0f-aeb7-4d347161de77"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-replay-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 66,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 66.74480438232422,
+   "first_correct_ms": 66.74480438232422,
+   "first_correct_signal_ms": 66.74480438232422,
+   "first_ml_ms": 66.74480438232422,
+   "ws_ms": 146.83961868286133,
+   "first_type": "flooding",
+   "alert_ids": [
+    "b8c750c5-0078-53b5-b6e9-b71344afdd00"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 67,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 11.259794235229492,
+   "first_correct_ms": 11.259794235229492,
+   "first_correct_signal_ms": 11.259794235229492,
+   "first_ml_ms": null,
+   "ws_ms": 50.229787826538086,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "fe03b218-fcd3-5f1b-9f85-158c23e4a7e4"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 68,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 41.58282279968262,
+   "first_correct_ms": 2014.582872390747,
+   "first_correct_signal_ms": 2014.582872390747,
+   "first_ml_ms": 2014.582872390747,
+   "ws_ms": 2081.454038619995,
+   "first_type": "replay",
+   "alert_ids": [
+    "4da7a959-b75c-587d-8630-1bb5b278ab96",
+    "b66e11e8-d624-56c5-a928-ac2ae3c68ebf"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 69,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.180337905883789,
+   "first_correct_ms": 2.180337905883789,
+   "first_correct_signal_ms": 2.180337905883789,
+   "first_ml_ms": null,
+   "ws_ms": 14.482736587524414,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "22d39b38-9ad4-5d35-8fee-e57473d2c808"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 70,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.5382766723632812,
+   "first_correct_ms": 1.5382766723632812,
+   "first_correct_signal_ms": 1.5382766723632812,
+   "first_ml_ms": null,
+   "ws_ms": 40.92288017272949,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "eb4a5026-7ec4-575d-8fc9-ca5185cacbf8",
+    "d41a8cf0-60c6-5123-810f-09d80b4a180a"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 71,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.5567073822021484,
+   "first_correct_ms": 0.5567073822021484,
+   "first_correct_signal_ms": 0.5567073822021484,
+   "first_ml_ms": null,
+   "ws_ms": 78.81951332092285,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "c0d4154f-60a0-5c16-9028-78a19c1afce5",
+    "b95f84ff-44aa-531e-b529-89733c9daeb7",
+    "6cec4e3f-31cf-5978-9459-fbae166b8d9a"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-008",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 72,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.603717803955078,
+   "first_correct_ms": 6.603717803955078,
+   "first_correct_signal_ms": 6.603717803955078,
+   "first_ml_ms": null,
+   "ws_ms": 84.23733711242676,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "b0b07762-4165-5795-918f-b994a7bb6e59"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 73,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 102.53071784973145,
+   "first_correct_ms": 102.53071784973145,
+   "first_correct_signal_ms": -397.46928215026855,
+   "first_ml_ms": 102.53071784973145,
+   "ws_ms": 185.78457832336426,
+   "first_type": "replay",
+   "alert_ids": [
+    "a1308871-54c5-512d-bfd1-cdab77ce175b"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 74,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 103.03306579589844,
+   "first_correct_ms": 103.03306579589844,
+   "first_correct_signal_ms": 103.03306579589844,
+   "first_ml_ms": 103.03306579589844,
+   "ws_ms": 181.90240859985352,
+   "first_type": "flooding",
+   "alert_ids": [
+    "dbb33f2f-1e1d-5e21-8677-5d541db4bf3f"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 75,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 122.2085952758789,
+   "first_correct_ms": 122.2085952758789,
+   "first_correct_signal_ms": 122.2085952758789,
+   "first_ml_ms": 122.2085952758789,
+   "ws_ms": 182.8324794769287,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "493a0a41-a368-5014-a3f4-d83ec7f33489"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 76,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 48.69508743286133,
+   "first_correct_ms": 2516.695261001587,
+   "first_correct_signal_ms": 2516.695261001587,
+   "first_ml_ms": 2516.695261001587,
+   "ws_ms": 2581.399440765381,
+   "first_type": "replay",
+   "alert_ids": [
+    "cb952ee5-da09-5ed7-b005-949cc786e1e4",
+    "0fab226f-d247-596b-ad4f-f3b27644615a"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 77,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.3235549926757812,
+   "first_correct_ms": 3.3235549926757812,
+   "first_correct_signal_ms": 3.3235549926757812,
+   "first_ml_ms": null,
+   "ws_ms": 78.0491828918457,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "435fafcf-ebde-5067-befc-fcd17c84d8e8"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 78,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 5.9909820556640625,
+   "first_correct_ms": 5.9909820556640625,
+   "first_correct_signal_ms": 5.9909820556640625,
+   "first_ml_ms": null,
+   "ws_ms": 81.17032051086426,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "4e8972ca-b97a-563b-8d8d-6a748d88b82c",
+    "d8f9d468-4829-5581-bfd6-c1f45a26f2c2"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 79,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1374950408935547,
+   "first_correct_ms": 1.1374950408935547,
+   "first_correct_signal_ms": 1.1374950408935547,
+   "first_ml_ms": null,
+   "ws_ms": 50.505876541137695,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "ff7268cf-3486-594c-99e0-f252c9b64c06",
+    "828827ff-d5fa-5e13-8e2a-074bed32bbbb"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-009",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 80,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.7021427154541016,
+   "first_correct_ms": 0.7021427154541016,
+   "first_correct_signal_ms": 0.7021427154541016,
+   "first_ml_ms": null,
+   "ws_ms": 48.75826835632324,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "e7c93ccd-0dbe-51ac-9538-69f71c949c65"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 81,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 48.33841323852539,
+   "first_correct_ms": 48.33841323852539,
+   "first_correct_signal_ms": -1.7795562744140625,
+   "first_ml_ms": 48.33841323852539,
+   "ws_ms": 122.67279624938965,
+   "first_type": "replay",
+   "alert_ids": [
+    "f05d7c94-a75a-5fa0-8451-7bdb6e3f7b08"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 82,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 141.32213592529297,
+   "first_correct_ms": 141.32213592529297,
+   "first_correct_signal_ms": 141.32213592529297,
+   "first_ml_ms": 141.32213592529297,
+   "ws_ms": 219.44856643676758,
+   "first_type": "flooding",
+   "alert_ids": [
+    "27faf25c-68b3-53b6-b2d1-12fca18ecb06"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 83,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 55.689096450805664,
+   "first_correct_ms": 55.689096450805664,
+   "first_correct_signal_ms": 55.689096450805664,
+   "first_ml_ms": 55.689096450805664,
+   "ws_ms": 117.92445182800293,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "2dff0a39-43f2-5e96-bffe-cd8f7f100ef7"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 84,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 10.259628295898438,
+   "first_correct_ms": 1854.2594909667969,
+   "first_correct_signal_ms": 1854.2594909667969,
+   "first_ml_ms": 1854.2594909667969,
+   "ws_ms": 1914.7322177886963,
+   "first_type": "replay",
+   "alert_ids": [
+    "809500e5-c1bf-5b3a-b822-5334f9fa29eb",
+    "492f9cc7-d2af-5bf3-a1df-0b838e22eff9"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 85,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 7.285833358764648,
+   "first_correct_ms": 7.285833358764648,
+   "first_correct_signal_ms": 7.285833358764648,
+   "first_ml_ms": null,
+   "ws_ms": 83.31561088562012,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "9fd3a72b-e796-5b3b-9de6-35cab9a442c6"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 86,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.5740394592285156,
+   "first_correct_ms": 1.5740394592285156,
+   "first_correct_signal_ms": 1.5740394592285156,
+   "first_ml_ms": null,
+   "ws_ms": 54.283857345581055,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "09d173a6-41fb-5a2d-87bf-66bc52e39259",
+    "372b3242-627c-5cdf-8eef-aa26c0855c68"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 87,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 7.957220077514648,
+   "first_correct_ms": 7.957220077514648,
+   "first_correct_signal_ms": 7.957220077514648,
+   "first_ml_ms": null,
+   "ws_ms": 68.23515892028809,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "3b9bc9f5-3de9-5f73-9354-832bd9f1a76a",
+    "25138d39-4951-5ca2-b321-d3509fefecda"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-010",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 88,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.77001953125,
+   "first_correct_ms": 1.77001953125,
+   "first_correct_signal_ms": 1.77001953125,
+   "first_ml_ms": null,
+   "ws_ms": 72.66092300415039,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "9fb2c3be-35a6-5737-b109-3775fb469e5e"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 89,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 84.35988426208496,
+   "first_correct_ms": 84.35988426208496,
+   "first_correct_signal_ms": -715.6400680541992,
+   "first_ml_ms": 84.35988426208496,
+   "ws_ms": 132.7681541442871,
+   "first_type": "replay",
+   "alert_ids": [
+    "e69611db-d2dc-5080-9baa-18b5c4477507",
+    "057123f9-073b-55f0-9c28-f2220977bfb2"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-replay-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 90,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 148.6990451812744,
+   "first_correct_ms": 148.6990451812744,
+   "first_correct_signal_ms": 148.6990451812744,
+   "first_ml_ms": 148.6990451812744,
+   "ws_ms": 225.40855407714844,
+   "first_type": "flooding",
+   "alert_ids": [
+    "2580ed58-a5b7-5115-8ade-df65c471b9a2"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 91,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 59.69119071960449,
+   "first_correct_ms": 59.69119071960449,
+   "first_correct_signal_ms": 59.69119071960449,
+   "first_ml_ms": 59.69119071960449,
+   "ws_ms": 127.93207168579102,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "57e0802d-324c-585a-b355-478d4fefba73"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 92,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 30.54070472717285,
+   "first_correct_ms": 1770.540714263916,
+   "first_correct_signal_ms": 1770.540714263916,
+   "first_ml_ms": 1770.540714263916,
+   "ws_ms": 1845.2386856079102,
+   "first_type": "replay",
+   "alert_ids": [
+    "ec9d3e38-dc61-5199-ad6c-3a81cb737850",
+    "ecad4e91-437c-5771-ad7f-80c26d99049d"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 93,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.79290771484375,
+   "first_correct_ms": 1.79290771484375,
+   "first_correct_signal_ms": 1.79290771484375,
+   "first_ml_ms": null,
+   "ws_ms": 54.56829071044922,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "89f9e338-8cd5-5613-b49c-e4b509af45bb"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 94,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.4716129302978516,
+   "first_correct_ms": 3.4716129302978516,
+   "first_correct_signal_ms": 3.4716129302978516,
+   "first_ml_ms": null,
+   "ws_ms": 93.88422966003418,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "99addca7-808e-5919-8a4e-83223e4b2247",
+    "339df74e-7fd1-54c7-a9d0-39b3b8e3df56"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 95,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.260995864868164,
+   "first_correct_ms": 1.260995864868164,
+   "first_correct_signal_ms": 1.260995864868164,
+   "first_ml_ms": null,
+   "ws_ms": 70.42217254638672,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "e278b7f2-6ffe-5c18-bd94-42b1b486d40d",
+    "0f57b442-cb6c-5a76-ac12-f4e1ad972f48",
+    "b9696a3a-5d98-53b3-88d4-495c2600bca4"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-011",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 96,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1508464813232422,
+   "first_correct_ms": 1.1508464813232422,
+   "first_correct_signal_ms": 1.1508464813232422,
+   "first_ml_ms": null,
+   "ws_ms": 39.838552474975586,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "caa493a7-f60f-5893-871e-467b69103820"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 97,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 82.18264579772949,
+   "first_correct_ms": 82.18264579772949,
+   "first_correct_signal_ms": -417.8173542022705,
+   "first_ml_ms": 82.18264579772949,
+   "ws_ms": 160.67814826965332,
+   "first_type": "replay",
+   "alert_ids": [
+    "c20aa115-cb2f-576c-8c06-a40eaddbcb22"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 98,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 185.9297752380371,
+   "first_correct_ms": 185.9297752380371,
+   "first_correct_signal_ms": 185.9297752380371,
+   "first_ml_ms": 185.9297752380371,
+   "ws_ms": 255.93185424804688,
+   "first_type": "flooding",
+   "alert_ids": [
+    "e6629496-ac81-5572-841d-465da9e68051"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 99,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 73.72808456420898,
+   "first_correct_ms": 73.72808456420898,
+   "first_correct_signal_ms": 73.72808456420898,
+   "first_ml_ms": 73.72808456420898,
+   "ws_ms": 156.27765655517578,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "832b8a42-a702-557d-87ae-8602ef61b4b3"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 100,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 7.319450378417969,
+   "first_correct_ms": 2517.319679260254,
+   "first_correct_signal_ms": 2517.319679260254,
+   "first_ml_ms": 2517.319679260254,
+   "ws_ms": 2599.5779037475586,
+   "first_type": "replay",
+   "alert_ids": [
+    "7c52e207-2b29-57ca-8ac9-6082f70d66e7",
+    "ca84460f-7750-5ec9-8e29-d635d779d867"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 101,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.3725757598876953,
+   "first_correct_ms": 1.3725757598876953,
+   "first_correct_signal_ms": 1.3725757598876953,
+   "first_ml_ms": null,
+   "ws_ms": 61.074256896972656,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "df629482-62d5-56ce-8b79-99aa22c77d0c"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 102,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.470327377319336,
+   "first_correct_ms": 1.470327377319336,
+   "first_correct_signal_ms": 1.470327377319336,
+   "first_ml_ms": null,
+   "ws_ms": 20.40719985961914,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "a97c6699-08d4-551b-84dd-f71a2c5b6d7b",
+    "28046513-0667-5204-9535-6406c2cf28dc"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 103,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.5034675598144531,
+   "first_correct_ms": 1.5034675598144531,
+   "first_correct_signal_ms": 1.5034675598144531,
+   "first_ml_ms": null,
+   "ws_ms": 47.78265953063965,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "ba4e2ab2-ef3a-5c0e-a9d1-3d3ded763680",
+    "61301d60-c725-58cb-8176-a8d41a5ac0ae"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-012",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 104,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.718210220336914,
+   "first_correct_ms": 2.718210220336914,
+   "first_correct_signal_ms": 2.718210220336914,
+   "first_ml_ms": null,
+   "ws_ms": 67.2144889831543,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "53dd462e-c290-5982-ae8d-962db6fa3435"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 105,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 60.53733825683594,
+   "first_correct_ms": 60.53733825683594,
+   "first_correct_signal_ms": 11.095285415649414,
+   "first_ml_ms": 60.53733825683594,
+   "ws_ms": 67.42334365844727,
+   "first_type": "replay",
+   "alert_ids": [
+    "cace0c05-c883-53d0-9b22-206f7225825a"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 106,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 158.28418731689453,
+   "first_correct_ms": 158.28418731689453,
+   "first_correct_signal_ms": 158.28418731689453,
+   "first_ml_ms": 158.28418731689453,
+   "ws_ms": 171.11682891845703,
+   "first_type": "flooding",
+   "alert_ids": [
+    "dcca6a05-1bfd-5b62-a147-39744372537e"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 107,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 58.9442253112793,
+   "first_correct_ms": 58.9442253112793,
+   "first_correct_signal_ms": 58.9442253112793,
+   "first_ml_ms": 58.9442253112793,
+   "ws_ms": 68.07303428649902,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "cb4aee54-6e8b-509f-88bd-20196c3e8af6"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 108,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 4.1255950927734375,
+   "first_correct_ms": 978.1255722045898,
+   "first_correct_signal_ms": 978.1255722045898,
+   "first_ml_ms": 978.1255722045898,
+   "ws_ms": 989.4015789031982,
+   "first_type": "replay",
+   "alert_ids": [
+    "b8807329-c62e-57c3-a520-5a26eb3cbfb5",
+    "796d4d2a-2c92-5f4b-a065-8fa960f5947b"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 109,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.6644001007080078,
+   "first_correct_ms": 1.6644001007080078,
+   "first_correct_signal_ms": 1.6644001007080078,
+   "first_ml_ms": null,
+   "ws_ms": 65.07062911987305,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "32eae108-a597-5760-b357-ccdbabcac0ad"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 110,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.470804214477539,
+   "first_correct_ms": 1.470804214477539,
+   "first_correct_signal_ms": 1.470804214477539,
+   "first_ml_ms": null,
+   "ws_ms": 103.0111312866211,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "22a7f6ee-e1d4-5f4a-ad7a-3bbed3822d36",
+    "76c5925e-1dc0-5180-aced-88c8f9ea0826"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 111,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.0836124420166016,
+   "first_correct_ms": 1.0836124420166016,
+   "first_correct_signal_ms": 1.0836124420166016,
+   "first_ml_ms": null,
+   "ws_ms": 39.17694091796875,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "1b75960b-14f1-5839-91bb-f7c0295d78f8",
+    "7677f274-6b9d-57f1-bf9c-1fdf07d4511c",
+    "d857cb10-c105-54d6-bcd5-3b2fc8c5586b"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-013",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 112,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.6368160247802734,
+   "first_correct_ms": 0.6368160247802734,
+   "first_correct_signal_ms": 0.6368160247802734,
+   "first_ml_ms": null,
+   "ws_ms": 3.5355091094970703,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "d3d22422-3f1c-59f9-af95-3c2027fc8604"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 113,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 29.031991958618164,
+   "first_correct_ms": 29.031991958618164,
+   "first_correct_signal_ms": -770.967960357666,
+   "first_ml_ms": 29.031991958618164,
+   "ws_ms": 41.039466857910156,
+   "first_type": "replay",
+   "alert_ids": [
+    "a4d60ffd-7b53-5f41-91d3-1469e464c6fb",
+    "2d14a769-c2ca-5fad-ba4c-b65383791c8c"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-replay-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 114,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 121.95563316345215,
+   "first_correct_ms": 121.95563316345215,
+   "first_correct_signal_ms": 121.95563316345215,
+   "first_ml_ms": 121.95563316345215,
+   "ws_ms": 136.21997833251953,
+   "first_type": "flooding",
+   "alert_ids": [
+    "09d4cd9c-1c63-509c-8918-cce8c32fcf52"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 115,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 25.3598690032959,
+   "first_correct_ms": 25.3598690032959,
+   "first_correct_signal_ms": 25.3598690032959,
+   "first_ml_ms": 25.3598690032959,
+   "ws_ms": 35.84623336791992,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "832b80b3-2ae6-53c9-9c71-7dca2ffdc70d"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 116,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 7.811784744262695,
+   "first_correct_ms": 1988.811731338501,
+   "first_correct_signal_ms": 1988.811731338501,
+   "first_ml_ms": 1988.811731338501,
+   "ws_ms": 1994.1174983978271,
+   "first_type": "replay",
+   "alert_ids": [
+    "a1b9b0e9-15a0-571a-9a6f-fba42b532eb2",
+    "14677c5c-9ce7-5da7-82a0-4a5f1a507555"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 117,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.5567073822021484,
+   "first_correct_ms": 0.5567073822021484,
+   "first_correct_signal_ms": 0.5567073822021484,
+   "first_ml_ms": null,
+   "ws_ms": 49.67761039733887,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "4cc28c10-7da8-58b4-941c-8cdfa6563551"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 118,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.630399703979492,
+   "first_correct_ms": 3.630399703979492,
+   "first_correct_signal_ms": 3.630399703979492,
+   "first_ml_ms": null,
+   "ws_ms": 18.1581974029541,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "13978832-04b0-5465-82ce-3880e13277ea",
+    "352619b7-9f1c-51b1-b749-06c489df9ff6"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 119,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.9477138519287109,
+   "first_correct_ms": 0.9477138519287109,
+   "first_correct_signal_ms": 0.9477138519287109,
+   "first_ml_ms": null,
+   "ws_ms": 70.34778594970703,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "be189e77-76a2-5c51-ad55-a0aa1ac91abb",
+    "3c274aa6-bbf0-5c67-968a-8adac6cc8878",
+    "7676cbaa-2b6f-542e-aedc-da5cc0badde6"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-014",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 120,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.003618240356445,
+   "first_correct_ms": 6.003618240356445,
+   "first_correct_signal_ms": 6.003618240356445,
+   "first_ml_ms": null,
+   "ws_ms": 16.90983772277832,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "f32eb2b5-3c70-596e-90f2-d71da10d5ecb"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 121,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 88.30404281616211,
+   "first_correct_ms": 88.30404281616211,
+   "first_correct_signal_ms": -411.6959571838379,
+   "first_ml_ms": 88.30404281616211,
+   "ws_ms": 157.09400177001953,
+   "first_type": "replay",
+   "alert_ids": [
+    "ba0911cd-868b-52c5-9984-c412b4a8afa2"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 122,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 147.11308479309082,
+   "first_correct_ms": 147.11308479309082,
+   "first_correct_signal_ms": 147.11308479309082,
+   "first_ml_ms": 147.11308479309082,
+   "ws_ms": 154.36768531799316,
+   "first_type": "flooding",
+   "alert_ids": [
+    "d21b43f6-5d79-5d2a-af4a-3a7f42859b4a"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 123,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 49.01695251464844,
+   "first_correct_ms": 49.01695251464844,
+   "first_correct_signal_ms": 49.01695251464844,
+   "first_ml_ms": 49.01695251464844,
+   "ws_ms": 51.09238624572754,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "13a61b80-029c-5f3b-a653-fc8aae000f98"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 124,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 11.584043502807617,
+   "first_correct_ms": 2504.5840740203857,
+   "first_correct_signal_ms": 2504.5840740203857,
+   "first_ml_ms": 2504.5840740203857,
+   "ws_ms": 2513.745069503784,
+   "first_type": "replay",
+   "alert_ids": [
+    "913fec03-03a3-5ded-91c2-66b1ca6deaab",
+    "7260c365-5fd5-59b8-ba99-893ab8ff24b7"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 125,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.160736083984375,
+   "first_correct_ms": 6.160736083984375,
+   "first_correct_signal_ms": 6.160736083984375,
+   "first_ml_ms": null,
+   "ws_ms": 16.90196990966797,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "24b7900f-63af-5853-ae2d-b394f0774cee"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 126,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.9602775573730469,
+   "first_correct_ms": 1.9602775573730469,
+   "first_correct_signal_ms": 1.9602775573730469,
+   "first_ml_ms": null,
+   "ws_ms": 98.07896614074707,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "56930867-77e7-5634-9368-2c7fb1d228fd",
+    "95c67240-9da0-5098-a84e-562fb1a48452"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 127,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.66356086730957,
+   "first_correct_ms": 6.66356086730957,
+   "first_correct_signal_ms": 6.66356086730957,
+   "first_ml_ms": null,
+   "ws_ms": 16.34049415588379,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "06cceb92-ac68-504a-9d6d-31bcb6044c45",
+    "eb743ac3-bf62-56bf-99c0-77ce56798312"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-015",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 128,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 5.847930908203125,
+   "first_correct_ms": 5.847930908203125,
+   "first_correct_signal_ms": 5.847930908203125,
+   "first_ml_ms": null,
+   "ws_ms": 17.559528350830078,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "b9f65e7a-ab8d-5d0f-b389-2b90d347f4f8"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 129,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 58.0744743347168,
+   "first_correct_ms": 58.0744743347168,
+   "first_correct_signal_ms": 9.683370590209961,
+   "first_ml_ms": 58.0744743347168,
+   "ws_ms": 67.46625900268555,
+   "first_type": "replay",
+   "alert_ids": [
+    "e74f40a7-540c-5ce6-9519-1326f76433d8"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 130,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 162.59288787841797,
+   "first_correct_ms": 162.59288787841797,
+   "first_correct_signal_ms": 162.59288787841797,
+   "first_ml_ms": 162.59288787841797,
+   "ws_ms": 170.77970504760742,
+   "first_type": "flooding",
+   "alert_ids": [
+    "960730d1-762a-575e-b50c-8a42b8fe5ecb"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 131,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 53.82800102233887,
+   "first_correct_ms": 53.82800102233887,
+   "first_correct_signal_ms": 53.82800102233887,
+   "first_ml_ms": 53.82800102233887,
+   "ws_ms": 68.96424293518066,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "1251e068-9a5b-5dc6-9ff2-4f9431a93eb7"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 132,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 5.545377731323242,
+   "first_correct_ms": 1887.5453472137451,
+   "first_correct_signal_ms": 1887.5453472137451,
+   "first_ml_ms": 1887.5453472137451,
+   "ws_ms": 1977.60009765625,
+   "first_type": "replay",
+   "alert_ids": [
+    "09af68b1-3a73-5f43-8e7d-944d763ce182",
+    "ee02b316-d030-55f1-9b5f-643840676650"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 133,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.4132003784179688,
+   "first_correct_ms": 3.4132003784179688,
+   "first_correct_signal_ms": 3.4132003784179688,
+   "first_ml_ms": null,
+   "ws_ms": 45.52912712097168,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "8fc86199-fb0c-5a19-90f7-a82e3f2b8e28"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 134,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.5778541564941406,
+   "first_correct_ms": 1.5778541564941406,
+   "first_correct_signal_ms": 1.5778541564941406,
+   "first_ml_ms": null,
+   "ws_ms": 86.83228492736816,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "9288689d-101f-5454-bb86-ea8b346b02b3",
+    "686cabd1-a889-53e6-8e34-a965f862b635"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 135,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.7969608306884766,
+   "first_correct_ms": 1.7969608306884766,
+   "first_correct_signal_ms": 1.7969608306884766,
+   "first_ml_ms": null,
+   "ws_ms": 8.993864059448242,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "de0d30d1-efe2-5b6e-bd5a-ade3030617e6",
+    "b4444917-300a-51ea-8a4d-857ad3cb001d"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-016",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 136,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1494159698486328,
+   "first_correct_ms": 1.1494159698486328,
+   "first_correct_signal_ms": 1.1494159698486328,
+   "first_ml_ms": null,
+   "ws_ms": 5.60450553894043,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "d021ad8a-3b47-547c-9558-4eb5160a2d24"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 137,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 20.86806297302246,
+   "first_correct_ms": 20.86806297302246,
+   "first_correct_signal_ms": -779.1318893432617,
+   "first_ml_ms": 20.86806297302246,
+   "ws_ms": 32.46426582336426,
+   "first_type": "replay",
+   "alert_ids": [
+    "2e8d6e81-6f0e-5845-8ba8-362a1135d4f9",
+    "0542ac86-c575-5e6a-a284-c0b571626c81"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-replay-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 138,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 114.55941200256348,
+   "first_correct_ms": 114.55941200256348,
+   "first_correct_signal_ms": 114.55941200256348,
+   "first_ml_ms": 114.55941200256348,
+   "ws_ms": 126.91307067871094,
+   "first_type": "flooding",
+   "alert_ids": [
+    "d2ed1ce5-0ede-56fa-91d7-d9222427ed08"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 139,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 26.038408279418945,
+   "first_correct_ms": 26.038408279418945,
+   "first_correct_signal_ms": 26.038408279418945,
+   "first_ml_ms": 26.038408279418945,
+   "ws_ms": 30.585050582885742,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "e76e6ef6-e465-52bb-9c29-c4519049bfab"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 140,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 7.849693298339844,
+   "first_correct_ms": 1682.849645614624,
+   "first_correct_signal_ms": 1682.849645614624,
+   "first_ml_ms": 1682.849645614624,
+   "ws_ms": 1694.5862770080566,
+   "first_type": "replay",
+   "alert_ids": [
+    "dcd78755-6014-5554-ba06-2cbc86ad9f46",
+    "676e8556-9012-591d-90c3-9272b66eeaa1"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 141,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.561880111694336,
+   "first_correct_ms": 1.561880111694336,
+   "first_correct_signal_ms": 1.561880111694336,
+   "first_ml_ms": null,
+   "ws_ms": 6.792306900024414,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "e3de2f04-03a0-51c3-8e89-4cfa7e6089d3"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 142,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.9352436065673828,
+   "first_correct_ms": 1.9352436065673828,
+   "first_correct_signal_ms": 1.9352436065673828,
+   "first_ml_ms": null,
+   "ws_ms": 27.91571617126465,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "e6a0d6f0-0d6c-5d8b-b60d-b7d11050019b",
+    "52ab1c24-58c6-5975-be14-bab9af594633"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 143,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.0568370819091797,
+   "first_correct_ms": 2.0568370819091797,
+   "first_correct_signal_ms": 2.0568370819091797,
+   "first_ml_ms": null,
+   "ws_ms": 9.93657112121582,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "3731cc53-c4b0-5b3d-9482-a8399507ebbe",
+    "ba4e70c4-e7b1-562d-a042-7519628a3f78",
+    "7164c08e-a763-5a03-9bc6-e995845ffe59"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-017",
+   "param_set": 2,
+   "error": ""
+  },
+  {
+   "index": 144,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.1784305572509766,
+   "first_correct_ms": 2.1784305572509766,
+   "first_correct_signal_ms": 2.1784305572509766,
+   "first_ml_ms": null,
+   "ws_ms": 16.061782836914062,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "37729787-607a-53ff-a965-59547051cdeb"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 145,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 13.517379760742188,
+   "first_correct_ms": 13.517379760742188,
+   "first_correct_signal_ms": -486.4826202392578,
+   "first_ml_ms": null,
+   "ws_ms": 39.13140296936035,
+   "first_type": "replay",
+   "alert_ids": [
+    "6727cc02-7507-571a-baa6-3240f51bf17f"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 146,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 57.22832679748535,
+   "first_correct_ms": 155.2283763885498,
+   "first_correct_signal_ms": 155.2283763885498,
+   "first_ml_ms": 155.2283763885498,
+   "ws_ms": 232.10692405700684,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "ec726882-eb2c-5437-9f6e-d88582c18ef0",
+    "05034a44-cc92-5999-9282-e92f85f670f7"
+   ],
+   "types_seen": [
+    "flooding",
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-flooding-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 147,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 32.134294509887695,
+   "first_correct_ms": 32.134294509887695,
+   "first_correct_signal_ms": 32.134294509887695,
+   "first_ml_ms": null,
+   "ws_ms": 130.89299201965332,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "7ab824b5-3903-532e-bb05-0b89165b2bf4"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 148,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 53.917646408081055,
+   "first_correct_ms": 2506.917715072632,
+   "first_correct_signal_ms": 2506.917715072632,
+   "first_ml_ms": 2506.917715072632,
+   "ws_ms": 2569.586992263794,
+   "first_type": "replay",
+   "alert_ids": [
+    "dd553b61-e719-5f24-8aa8-bcbb516e0848",
+    "6f35e7b6-7a09-5d06-8ec3-a01065d1fdb0"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 149,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.7001628875732422,
+   "first_correct_ms": 1.7001628875732422,
+   "first_correct_signal_ms": 1.7001628875732422,
+   "first_ml_ms": null,
+   "ws_ms": 16.47210121154785,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "e59b7f94-a2e7-5028-ac25-e66fca227598"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 150,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.924680709838867,
+   "first_correct_ms": 2.924680709838867,
+   "first_correct_signal_ms": 2.924680709838867,
+   "first_ml_ms": null,
+   "ws_ms": 27.11319923400879,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "07acc7c3-1eba-54f6-bd78-ba1a50ff15ff",
+    "fca3fbe6-274d-5fee-828e-875ebd983f17"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 151,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1162757873535156,
+   "first_correct_ms": 1.1162757873535156,
+   "first_correct_signal_ms": 1.1162757873535156,
+   "first_ml_ms": null,
+   "ws_ms": 71.92516326904297,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "97e53b56-c6fd-5362-99fb-1e02beec6277",
+    "e8c59074-696b-5360-a674-c1d204002855"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-018",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 152,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.6314983367919922,
+   "first_correct_ms": 1.6314983367919922,
+   "first_correct_signal_ms": 1.6314983367919922,
+   "first_ml_ms": null,
+   "ws_ms": 55.31668663024902,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "df7912dc-92b5-5ce1-9f1c-6ae1a8c7cf54"
+   ],
+   "types_seen": [
+    "command_injection"
+   ],
+   "scenario_id": "e2e-command-injection-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 153,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 51.778554916381836,
+   "first_correct_ms": 51.778554916381836,
+   "first_correct_signal_ms": 0.9765625,
+   "first_ml_ms": null,
+   "ws_ms": 69.40579414367676,
+   "first_type": "replay",
+   "alert_ids": [
+    "679e4713-27bf-5d50-89f7-426414f1162d"
+   ],
+   "types_seen": [
+    "replay"
+   ],
+   "scenario_id": "e2e-replay-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 154,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 87.30816841125488,
+   "first_correct_ms": 87.30816841125488,
+   "first_correct_signal_ms": 87.30816841125488,
+   "first_ml_ms": 87.30816841125488,
+   "ws_ms": 166.19038581848145,
+   "first_type": "flooding",
+   "alert_ids": [
+    "48b1b803-2581-5bfc-896b-3a82274f5707"
+   ],
+   "types_seen": [
+    "flooding"
+   ],
+   "scenario_id": "e2e-flooding-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 155,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 90.7747745513916,
+   "first_correct_ms": 90.7747745513916,
+   "first_correct_signal_ms": 90.7747745513916,
+   "first_ml_ms": 90.7747745513916,
+   "ws_ms": 169.73495483398438,
+   "first_type": "spoofed_sysid",
+   "alert_ids": [
+    "2634377e-03a8-58dc-8b5d-06520fc5c7b6"
+   ],
+   "types_seen": [
+    "spoofed_sysid"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 156,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 4.922628402709961,
+   "first_correct_ms": 1872.922658920288,
+   "first_correct_signal_ms": 1872.922658920288,
+   "first_ml_ms": 1872.922658920288,
+   "ws_ms": 1947.0152854919434,
+   "first_type": "replay",
+   "alert_ids": [
+    "8ec933aa-2a5a-51c6-8e8a-5d31a9080ec2",
+    "9278e6fd-4c05-5ccf-8e0d-40fa259ac8bc"
+   ],
+   "types_seen": [
+    "gps_tampering",
+    "replay"
+   ],
+   "scenario_id": "e2e-gps-tampering-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 157,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.4886131286621094,
+   "first_correct_ms": 2.4886131286621094,
+   "first_correct_signal_ms": 2.4886131286621094,
+   "first_ml_ms": null,
+   "ws_ms": 101.30786895751953,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "53459df6-f3ce-59a9-9f55-6b3a2a820677"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 158,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 1.1217594146728516,
+   "first_correct_ms": 1.1217594146728516,
+   "first_correct_signal_ms": 1.1217594146728516,
+   "first_ml_ms": null,
+   "ws_ms": 53.839683532714844,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "e988a78c-49a5-5468-ac51-e6ab387857d3",
+    "11ef0f2d-9a8a-50b2-b6a7-739c23ded89e"
+   ],
+   "types_seen": [
+    "command_injection",
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-019",
+   "param_set": 1,
+   "error": ""
+  },
+  {
+   "index": 159,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 2.1767616271972656,
+   "first_correct_ms": 2.1767616271972656,
+   "first_correct_signal_ms": 2.1767616271972656,
+   "first_ml_ms": null,
+   "ws_ms": 18.944740295410156,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "37da9d05-e47f-5052-976b-f7b13efeec55",
+    "0135a339-786b-53f5-b874-35b4005dfee0",
+    "5e5c77f7-4532-5736-b56a-bc5c0d81a5cb"
+   ],
+   "types_seen": [
+    "replay",
+    "spoofed_sysid",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-019",
+   "param_set": 1,
+   "error": ""
+  }
+ ],
+ "runs_without_label": [],
+ "false_alarms_normal": {
+  "normal_s": 600.000111579895,
+  "alerts": 0,
+  "per_hour": 0.0,
+  "examples": []
+ },
+ "unattributed_alerts": {
+  "n": 0,
+  "per_hour_of_traffic": 0.0,
+  "examples": []
+ },
+ "alert_publications": 628,
+ "alerts": 242,
+ "hops": {
+  "capture_to_stream_ms": {
+   "n": 697,
+   "p50": 0.027894973754882812,
+   "p95": 0.5380630493164067,
+   "p99": 1.1346817016601525,
+   "max": 4.670619964599609
+  },
+  "rule_last_evidence_to_alert_ms": {
+   "n": 127,
+   "p50": 1.3349056243896484,
+   "p95": 48.270535469055176,
+   "p99": 97.59073257446275,
+   "max": 197.30496406555176
+  },
+  "model_window_end_to_alert_ms": {
+   "n": 115,
+   "p50": 16.000032424926758,
+   "p95": 33.299970626831055,
+   "p99": 49.99995231628418,
+   "max": 55.00006675720215
+  },
+  "alert_to_ws_ms": {
+   "n": 242,
+   "p50": 59.386253356933594,
+   "p95": 92.82472133636475,
+   "p99": 100.60295581817627,
+   "max": 102.59389877319336
+  }
+ },
+ "legit": {
+  "phases": {
+   "warmup": {
+    "sent": 584,
+    "received": 584,
+    "lost": 0,
+    "transit_ms": {
+     "n": 584,
+     "p50": 0.1942669996424229,
+     "p95": 0.48670215046513476,
+     "p99": 2.4141139404582614,
+     "max": 2.575341000010667
+    }
+   },
+   "normal": {
+    "sent": 50411,
+    "received": 50411,
+    "lost": 0,
+    "transit_ms": {
+     "n": 50411,
+     "p50": 0.1959649998752866,
+     "p95": 0.37841900029889075,
+     "p99": 0.6040631999894687,
+     "max": 14.790119999815943
+    }
+   },
+   "attack:command_injection": {
+    "sent": 6551,
+    "received": 6551,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6551,
+     "p50": 0.20399099958012812,
+     "p95": 0.4047900001751259,
+     "p99": 0.6596509997507383,
+     "max": 4.421184000420908
+    }
+   },
+   "gap": {
+    "sent": 42937,
+    "received": 42937,
+    "lost": 0,
+    "transit_ms": {
+     "n": 42937,
+     "p50": 0.21165100042708218,
+     "p95": 0.4214593991491711,
+     "p99": 0.691597000331967,
+     "max": 54.261344999758876
+    }
+   },
+   "probe:command_injection": {
+    "sent": 148,
+    "received": 148,
+    "lost": 0,
+    "transit_ms": {
+     "n": 148,
+     "p50": 0.19564549984352197,
+     "p95": 0.3584098497412924,
+     "p99": 0.5300934399838299,
+     "max": 0.6832750004832633
+    }
+   },
+   "attack:replay": {
+    "sent": 6596,
+    "received": 6596,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6596,
+     "p50": 0.19598850076363306,
+     "p95": 0.4026704996249464,
+     "p99": 0.693046900050831,
+     "max": 7.823260999430204
+    }
+   },
+   "probe:replay": {
+    "sent": 160,
+    "received": 160,
+    "lost": 0,
+    "transit_ms": {
+     "n": 160,
+     "p50": 0.1466065000386152,
+     "p95": 0.2691203996619153,
+     "p99": 1.470818529905953,
+     "max": 4.103803999896627
+    }
+   },
+   "attack:flooding": {
+    "sent": 6722,
+    "received": 6722,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6722,
+     "p50": 0.15944650021992857,
+     "p95": 0.3245154004616779,
+     "p99": 0.6749390399545517,
+     "max": 5.053090000728844
+    }
+   },
+   "probe:flooding": {
+    "sent": 168,
+    "received": 168,
+    "lost": 0,
+    "transit_ms": {
+     "n": 168,
+     "p50": 0.14182799986883765,
+     "p95": 0.2888691501993892,
+     "p99": 0.9983236696825815,
+     "max": 2.453277999848069
+    }
+   },
+   "attack:spoofed_sysid": {
+    "sent": 6312,
+    "received": 6312,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6312,
+     "p50": 0.21529649984586285,
+     "p95": 0.41653665030025877,
+     "p99": 0.6458398402537572,
+     "max": 5.7019199994101655
+    }
+   },
+   "probe:spoofed_sysid": {
+    "sent": 163,
+    "received": 163,
+    "lost": 0,
+    "transit_ms": {
+     "n": 163,
+     "p50": 0.17039900012605358,
+     "p95": 0.2995191996888025,
+     "p99": 0.4104418595852619,
+     "max": 0.44573499963007635
+    }
+   },
+   "attack:gps_tampering": {
+    "sent": 6469,
+    "received": 6469,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6469,
+     "p50": 0.2004349989874754,
+     "p95": 0.40569819975644356,
+     "p99": 0.6830043196532641,
+     "max": 4.453443999409501
+    }
+   },
+   "probe:gps_tampering": {
+    "sent": 163,
+    "received": 163,
+    "lost": 0,
+    "transit_ms": {
+     "n": 163,
+     "p50": 0.17759500042302534,
+     "p95": 0.3357551003318804,
+     "p99": 0.5637693997414314,
+     "max": 0.9683150001364993
+    }
+   },
+   "attack:param_tampering": {
+    "sent": 6282,
+    "received": 6282,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6282,
+     "p50": 0.20704849976027617,
+     "p95": 0.41773354932956863,
+     "p99": 0.6886829001996374,
+     "max": 3.2218910000665346
+    }
+   },
+   "probe:param_tampering": {
+    "sent": 127,
+    "received": 127,
+    "lost": 0,
+    "transit_ms": {
+     "n": 127,
+     "p50": 0.24462300007144222,
+     "p95": 0.4825843995604374,
+     "p99": 0.5615335803122434,
+     "max": 0.677502000144159
+    }
+   },
+   "attack:mission_tampering": {
+    "sent": 5055,
+    "received": 5055,
+    "lost": 0,
+    "transit_ms": {
+     "n": 5055,
+     "p50": 0.203489999876183,
+     "p95": 0.41915389983842044,
+     "p99": 0.6799906607921002,
+     "max": 12.349492999419454
+    }
+   },
+   "attack:telemetry_tampering": {
+    "sent": 6647,
+    "received": 6647,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6647,
+     "p50": 0.19583799985412043,
+     "p95": 0.3957846001867437,
+     "p99": 0.6431474397686539,
+     "max": 4.8056579998956295
+    }
+   },
+   "probe:telemetry_tampering": {
+    "sent": 164,
+    "received": 164,
+    "lost": 0,
+    "transit_ms": {
+     "n": 164,
+     "p50": 0.200939499791275,
+     "p95": 0.3940518000945303,
+     "p99": 0.4693641702033348,
+     "max": 0.6612299994230852
+    }
+   },
+   "outage:redis": {
+    "sent": 473,
+    "received": 473,
+    "lost": 0,
+    "transit_ms": {
+     "n": 473,
+     "p50": 0.2819459987222217,
+     "p95": 0.5120077996252803,
+     "p99": 1.0370263201911882,
+     "max": 7.99114700021164
+    }
+   },
+   "recovery:redis": {
+    "sent": 493,
+    "received": 493,
+    "lost": 0,
+    "transit_ms": {
+     "n": 493,
+     "p50": 0.24449999909847975,
+     "p95": 0.46212160050345097,
+     "p99": 0.8935130006284413,
+     "max": 2.326298999832943
+    }
+   },
+   "outage:backend": {
+    "sent": 596,
+    "received": 596,
+    "lost": 0,
+    "transit_ms": {
+     "n": 596,
+     "p50": 0.2731474996835459,
+     "p95": 0.5588474996329751,
+     "p99": 1.4770890508771115,
+     "max": 3.9145940008893376
+    }
+   },
+   "recovery:backend": {
+    "sent": 489,
+    "received": 489,
+    "lost": 0,
+    "transit_ms": {
+     "n": 489,
+     "p50": 0.21226700118859299,
+     "p95": 0.5158490002941108,
+     "p99": 1.0890460402151811,
+     "max": 3.5551979999581818
+    }
+   },
+   "outage:ml": {
+    "sent": 582,
+    "received": 582,
+    "lost": 0,
+    "transit_ms": {
+     "n": 582,
+     "p50": 0.22204549986781785,
+     "p95": 0.4806038994502163,
+     "p99": 1.0610688997621807,
+     "max": 3.2738129993958864
+    }
+   },
+   "recovery:ml": {
+    "sent": 487,
+    "received": 487,
+    "lost": 0,
+    "transit_ms": {
+     "n": 487,
+     "p50": 0.28918600037286524,
+     "p95": 0.5879680000361985,
+     "p99": 1.1644507804521664,
+     "max": 4.912964999675751
+    }
+   },
+   "load": {
+    "sent": 2543,
+    "received": 2543,
+    "lost": 0,
+    "transit_ms": {
+     "n": 2543,
+     "p50": 0.15963199984980747,
+     "p95": 0.8007503991393605,
+     "p99": 2.997042799943294,
+     "max": 10.895086999880732
+    }
+   },
+   "settle": {
+    "sent": 28,
+    "received": 28,
+    "lost": 0,
+    "transit_ms": {
+     "n": 28,
+     "p50": 2.178772499974002,
+     "p95": 8.700286250495985,
+     "p99": 102.65388782050655,
+     "max": 136.8176180003502
+    }
+   }
+  },
+  "sent": 151350,
+  "lost": 0,
+  "schedule_restarts": 0
+ },
+ "approvals": [
+  {
+   "attack_type": "command_injection",
+   "run": 0,
+   "approval_id": "8356f954-8a25-44a3-819d-f5865d67d940",
+   "alert_id": "3595c0dc-1f93-5588-ab51-1e83083ce900",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15000,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.09007692337036133,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "replay",
+   "run": 1,
+   "approval_id": "0c7d6578-eab7-4aa3-ae13-6a4f5b8e4100",
+   "alert_id": "b13fcc87-c2f8-549c-96d5-dfd536dabc65",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15001,
+    "sys_id": 255
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.05206704139709473,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "flooding",
+   "run": 2,
+   "approval_id": "ceb0b87d-0b21-4f27-8ade-8e656b58504c",
+   "alert_id": "15320408-f96f-5efc-9582-c9678b0c8a40",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15002,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.058853864669799805,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "spoofed_sysid",
+   "run": 3,
+   "approval_id": "d296d30d-cd27-428c-9d4f-1767373c41bf",
+   "alert_id": "57b3419b-f89a-5f96-bba1-9ee3386c76c4",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15003,
+    "sys_id": 255
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.05676913261413574,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "gps_tampering",
+   "run": 4,
+   "approval_id": "b703e93d-1eca-43b2-b64b-7a16ecacc69b",
+   "alert_id": "fca00ade-566b-50b6-ad72-a722a51623b1",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15004,
+    "sys_id": 1
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.0596315860748291,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "param_tampering",
+   "run": 5,
+   "approval_id": "492d02e4-542c-4a33-a03b-691b35137237",
+   "alert_id": "b52f5b7a-eb6b-5230-a36b-90b1efb0b7a1",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15005,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.05953621864318848,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "mission_tampering",
+   "run": 6,
+   "approval_id": "371a3f2e-cc79-4d2e-9cea-3dd616e1d3d2",
+   "alert_id": "0414b7e4-f924-5d02-aedf-88cb17bc0358",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15006,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.06208491325378418,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "telemetry_tampering",
+   "run": 7,
+   "approval_id": "6af6186f-8f1f-4c0a-ab60-4a29f36e029e",
+   "alert_id": "cff3cf4f-221d-5379-9437-8a8f3ec59b71",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15007,
+    "sys_id": 1
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.06317901611328125,
+   "outcome": "approved"
+  }
+ ],
+ "probes": [
+  {
+   "attack_type": "command_injection",
+   "run": 0,
+   "probe": {
+    "planned": {
+     "index": 100001,
+     "attack_type": "command_injection",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15000,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "77bad57f-655a-49f3-a4db-a147c2c91bd8",
+    "wall_start": 1796495045.5543907,
+    "wall_end": 1796495047.3638275,
+    "packets": 10,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 10,
+   "blocked": 10.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "replay",
+   "run": 1,
+   "probe": {
+    "planned": {
+     "index": 100002,
+     "attack_type": "replay",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15001,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "b75a154c-aef6-4c36-9494-cf40f686b17d",
+    "wall_start": 1796495055.4575815,
+    "wall_end": 1796495057.3588903,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 20,
+   "blocked": 20.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "flooding",
+   "run": 2,
+   "probe": {
+    "planned": {
+     "index": 100003,
+     "attack_type": "flooding",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15002,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "fb7c1d08-91d9-46fa-a224-afb6abb7dd8b",
+    "wall_start": 1796495065.567048,
+    "wall_end": 1796495067.55904,
+    "packets": 160,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 160,
+   "blocked": 160.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "spoofed_sysid",
+   "run": 3,
+   "probe": {
+    "planned": {
+     "index": 100004,
+     "attack_type": "spoofed_sysid",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15003,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "7da55b0f-268a-4c7f-8146-c9ba3757bb9f",
+    "wall_start": 1796495075.7108014,
+    "wall_end": 1796495077.6223626,
+    "packets": 5,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 5,
+   "blocked": 5.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "gps_tampering",
+   "run": 4,
+   "probe": {
+    "planned": {
+     "index": 100005,
+     "attack_type": "gps_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15004,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "90211d93-9b34-44b2-8fc1-6fd4fa886e9d",
+    "wall_start": 1796495085.6287317,
+    "wall_end": 1796495087.6078897,
+    "packets": 11,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 11,
+   "blocked": 11.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "param_tampering",
+   "run": 5,
+   "probe": {
+    "planned": {
+     "index": 100006,
+     "attack_type": "param_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15005,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "3e7d3284-b08a-40eb-b921-91b059a0098b",
+    "wall_start": 1796495095.3847587,
+    "wall_end": 1796495096.9216015,
+    "packets": 4,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 4,
+   "blocked": 4.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "mission_tampering",
+   "run": 6,
+   "probe": {
+    "planned": {
+     "index": 100007,
+     "attack_type": "mission_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15006,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "10c0240b-9acd-47e7-b327-585ee6ae2d58",
+    "wall_start": 1796495103.2925751,
+    "wall_end": 1796495103.2935328,
+    "packets": 3,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 3,
+   "blocked": 3.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "telemetry_tampering",
+   "run": 7,
+   "probe": {
+    "planned": {
+     "index": 100008,
+     "attack_type": "telemetry_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15007,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "c1fedf8f-3c8d-4c77-93d7-90caf15a9071",
+    "wall_start": 1796495111.4476535,
+    "wall_end": 1796495113.4332654,
+    "packets": 21,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "sent": 21,
+   "blocked": 21.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  }
+ ],
+ "resilience": [
+  {
+   "service": "redis",
+   "restart_s": 0.4044375419616699,
+   "outage": [
+    1796496144.272908,
+    1796496149.8514504
+   ],
+   "sensor_publish_dropped": 294.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100009,
+     "attack_type": "command_injection",
+     "repeat": 900,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20000,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "09345fc3-bb0e-4a82-9bc8-4187e868215d",
+    "wall_start": 1796496151.9235945,
+    "wall_end": 1796496155.7513006,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "recovery": {
+    "index": 100009,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 198.70734214782715,
+    "first_correct_ms": 198.70734214782715,
+    "first_correct_signal_ms": 198.70734214782715,
+    "first_ml_ms": null,
+    "ws_ms": 266.4954662322998,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "0b339fa4-55a5-532d-becb-73f005e8ad26"
+    ],
+    "types_seen": [
+     "command_injection"
+    ]
+   }
+  },
+  {
+   "service": "backend",
+   "restart_s": 1.820436954498291,
+   "outage": [
+    1796496160.751499,
+    1796496167.822904
+   ],
+   "sensor_publish_dropped": 0.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100010,
+     "attack_type": "command_injection",
+     "repeat": 901,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20001,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "6c988451-1741-4088-bf3c-7309080d87ab",
+    "wall_start": 1796496169.862799,
+    "wall_end": 1796496173.6895897,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "recovery": {
+    "index": 100010,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 0.8029937744140625,
+    "first_correct_ms": 0.8029937744140625,
+    "first_correct_signal_ms": 0.8029937744140625,
+    "first_ml_ms": null,
+    "ws_ms": 28.464317321777344,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "411f8088-10ee-5e5a-a25c-02e89fca4bd0",
+     "187b0332-7da3-5042-ac55-01f55ca56cdb"
+    ],
+    "types_seen": [
+     "command_injection",
+     "replay"
+    ]
+   }
+  },
+  {
+   "service": "ml",
+   "restart_s": 1.2074015140533447,
+   "outage": [
+    1796496178.6898763,
+    1796496185.5556703
+   ],
+   "sensor_publish_dropped": 0.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100011,
+     "attack_type": "command_injection",
+     "repeat": 902,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20002,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "f1f22267-2bda-4dc4-8ded-d716f11af3c6",
+    "wall_start": 1796496187.5964298,
+    "wall_end": 1796496191.4234705,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null,
+    "label_first_malicious": null
+   },
+   "recovery": {
+    "index": 100011,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 2.103090286254883,
+    "first_correct_ms": 2.103090286254883,
+    "first_correct_signal_ms": 2.103090286254883,
+    "first_ml_ms": null,
+    "ws_ms": 94.9559211730957,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "e64c2553-0f82-5926-b366-b230a1c01ffa"
+    ],
+    "types_seen": [
+     "command_injection"
+    ]
+   }
+  }
+ ],
+ "load": {
+  "start": 1796496199.511902,
+  "end": 1796496229.7497492,
+  "rate_hz_target": 1200.0,
+  "flood_packets": 36005,
+  "flood_rate_hz": 1190.7317243559542,
+  "run": {
+   "planned": {
+    "index": 100012,
+    "attack_type": "flooding",
+    "repeat": 950,
+    "param_set": 0,
+    "seed": 7000,
+    "target_sys_id": 1,
+    "attacker_port": 21000,
+    "attacker_sys_id": 40,
+    "rate_hz": 1200.0
+   },
+   "run_id": "4151d622-8984-4bd3-9129-d11d753f0ae5",
+   "wall_start": 1796496199.5119615,
+   "wall_end": 1796496229.749671,
+   "packets": 36005,
+   "error": "",
+   "label_start": null,
+   "label_end": null,
+   "label_first_malicious": null
+  },
+  "clients": [
+   {
+    "name": "monitor",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.01015663146973,
+     "p95": 101.75204277038574,
+     "p99": 104.08544540405273,
+     "max": 105.39436340332031
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 200955,
+    "reconnects": 16,
+    "errors": [
+     "1796495328.079 ConnectionClosedError: received 4401 (private use) token expired; then sent 4401 (private use) token expired",
+     "1796495945.025 ConnectionClosedError: received 4401 (private use) token expired; then sent 4401 (private use) token expired",
+     "1796496160.819 ConnectionClosedError: received 1012 (service restart); then sent 1012 (service restart)"
+    ]
+   },
+   {
+    "name": "load-0",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.9453067779541,
+     "p95": 103.30986976623535,
+     "p99": 104.46810722351074,
+     "max": 107.80572891235352
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-1",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.96747970581055,
+     "p95": 101.52554512023926,
+     "p99": 103.72471809387207,
+     "max": 105.35001754760742
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-2",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.0056266784668,
+     "p95": 101.37414932250977,
+     "p99": 104.39729690551758,
+     "max": 105.0558090209961
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-3",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.99489784240723,
+     "p95": 103.48868370056152,
+     "p99": 104.92062568664551,
+     "max": 108.17575454711914
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-4",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.99585151672363,
+     "p95": 103.73258590698242,
+     "p99": 105.16715049743652,
+     "max": 108.25872421264648
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-5",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.93886947631836,
+     "p95": 102.93436050415039,
+     "p99": 104.4161319732666,
+     "max": 107.2697639465332
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-6",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.93314743041992,
+     "p95": 102.59294509887695,
+     "p99": 104.31933403015137,
+     "max": 106.00805282592773
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-7",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.92456436157227,
+     "p95": 102.5083065032959,
+     "p99": 104.25710678100586,
+     "max": 105.5147647857666
+    },
+    "within_20ms_share": 0.9933554817275747,
+    "dropped_total": 0,
+    "messages_total": 39064,
+    "reconnects": 0,
+    "errors": []
+   }
+  ],
+  "slow_client": {
+   "name": "load-slow",
+   "slow": true,
+   "frames": 30,
+   "interval_ms": {
+    "n": 29,
+    "p50": 302.40464210510254,
+    "p95": 2825.1763343811035,
+    "p99": 2828.266181945801,
+    "max": 2829.2810916900635
+   },
+   "within_20ms_share": 0.13793103448275862,
+   "dropped_total": 0,
+   "messages_total": 1626,
+   "reconnects": 0,
+   "errors": []
+  },
+  "sensor_forwarded": 38806.0,
+  "sensor_published": 38806.0,
+  "sensor_publish_dropped": 0.0,
+  "server_dropped": 32044.0,
+  "server_disconnects": 0,
+  "detection": {
+   "index": 100012,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 67.3983097076416,
+   "first_correct_ms": 67.3983097076416,
+   "first_correct_signal_ms": 67.3983097076416,
+   "first_ml_ms": 67.3983097076416,
+   "ws_ms": 155.70330619812012,
+   "first_type": "flooding",
+   "alert_ids": [
+    "5205e00a-ff83-5cbd-b466-4ccc317819f9"
+   ],
+   "types_seen": [
+    "flooding"
+   ]
+  }
+ },
+ "agent": {
+  "alerts": 242,
+  "investigations": 242,
+  "alerts_investigated": 242,
+  "duplicate_investigations": 0,
+  "status": {
+   "completed": 242
+  },
+  "decision": {
+   "block_sender": 226,
+   "monitor": 16
+  },
+  "provider": {
+   "reference": 242
+  },
+  "degraded_reasons": {},
+  "checker_ok": 242,
+  "checker_failed": [],
+  "checker_failed_n": 0
+ },
+ "controls": {
+  "stream_controls": 8,
+  "db_controls": 8,
+  "untraced": [],
+  "agent_requests": 226,
+  "approvals": {
+   "approved": 8,
+   "pending": 172,
+   "expired": 46
+  }
+ },
+ "integrity": {
+  "outages": [
+   {
+    "service": "redis",
+    "stream": 1453,
+    "db": 1453,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   },
+   {
+    "service": "backend",
+    "stream": 1871,
+    "db": 1871,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   },
+   {
+    "service": "ml",
+    "stream": 2831,
+    "db": 2831,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   }
+  ],
+  "messages_on_stream": 201769,
+  "messages_stored": 201768,
+  "alerts_on_stream": 242,
+  "alerts_missing_in_db": [],
+  "alerts_missing_in_db_n": 0
+ },
+ "sensor_metrics": {
+  "sensor_forwarded_total": 202045.0,
+  "sensor_blocked_total": 234.0,
+  "sensor_published_total": 201751.0,
+  "sensor_publish_dropped_total": 294.0,
+  "sensor_decode_bad_total": 0.0,
+  "sensor_pcap_packets_total": 0.0,
+  "sensor_pcap_dropped_total": 0.0,
+  "sensor_pcap_files_uploaded_total": 0.0,
+  "sensor_pcap_upload_failures_total": 0.0,
+  "sensor_pcap_files_discarded_total": 0.0,
+  "sensor_control_applied_total": 8.0,
+  "sensor_control_rejected_total": 0.0,
+  "sensor_redis_errors_total": 8.0,
+  "sensor_forward_latency_ms{quantile=\"0.5\"}": 0.0382,
+  "sensor_forward_latency_ms{quantile=\"0.95\"}": 0.0754,
+  "sensor_forward_latency_ms{quantile=\"0.99\"}": 0.1067,
+  "sensor_publish_latency_ms{quantile=\"0.5\"}": 0.6561,
+  "sensor_publish_latency_ms{quantile=\"0.95\"}": 1.1546,
+  "sensor_publish_latency_ms{quantile=\"0.99\"}": 1.702,
+  "sensor_redis_up": 1.0
+ },
+ "ml_metrics": {
+  "ml_alerts_published_command_injection_total": 3.0,
+  "ml_alerts_published_flooding_total": 3.0,
+  "ml_windows_scored_total": 1631.0,
+  "ml_window_inference_ms{quantile=\"0.5\"}": 2.474,
+  "ml_window_inference_ms{quantile=\"0.95\"}": 3.897,
+  "ml_window_inference_ms{quantile=\"0.99\"}": 4.576,
+  "ml_model_info{model_version=\"xgb-2026-12-05-1ce0\"}": 1.0
+ },
+ "phases": [
+  {
+   "name": "warmup",
+   "start": 1796494428.4401464,
+   "end": 1796494438.440251
+  },
+  {
+   "name": "normal",
+   "start": 1796494438.440261,
+   "end": 1796495038.440362
+  },
+  {
+   "name": "attacks",
+   "start": 1796495038.4406788,
+   "end": 1796496144.2728057,
+   "runs": 160
+  },
+  {
+   "name": "resilience:redis",
+   "start": 1796496144.272908,
+   "end": 1796496160.7514942
+  },
+  {
+   "name": "resilience:backend",
+   "start": 1796496160.751499,
+   "end": 1796496178.6898685
+  },
+  {
+   "name": "resilience:ml",
+   "start": 1796496178.6898763,
+   "end": 1796496196.4236448
+  },
+  {
+   "name": "load",
+   "start": 1796496199.511902,
+   "end": 1796496229.7497492
+  },
+  {
+   "name": "settle",
+   "start": 1796496232.842365,
+   "end": 1796496232.8947794,
+   "stream": 201729,
+   "stored": 201729
+  }
+ ],
+ "errors": [],
+ "ws_monitor": {
+  "frames": 17953,
+  "reconnects": 16,
+  "dropped": 0
+ },
+ "repro": {
+  "seconds": 632.0998682975769,
+  "exit_code": 0,
+  "reference": {
+   "dataset_hash": "d68948458cd40787f790e8bd4e80a1d5f5eef0fe8273790d7f0f9802bd3f808a",
+   "model_version": "xgb-2026-12-05-1ce0",
+   "commit": "fe904bfbe5bd",
+   "macro_f1": {
+    "xgb": 0.98182089351125,
+    "policy": 0.9801624099474354
+   }
+  },
+  "rerun": {
+   "dataset_hash": "d68948458cd40787f790e8bd4e80a1d5f5eef0fe8273790d7f0f9802bd3f808a",
+   "model_version": "xgb-2026-12-05-1ce0",
+   "macro_f1": {
+    "xgb": 0.98182089351125,
+    "policy": 0.9801624099474354
+   }
+  },
+  "delta": {
+   "xgb": 0.0,
+   "policy": 0.0
+  },
+  "same_dataset_hash": true,
+  "within_tolerance": true,
+  "tolerance": 0.01,
+  "passed": true
+ },
+ "meta": {
+  "run_id": "e2e-20261205T181343Z-f407",
+  "commit": "42a461661471",
+  "started_utc": "2026-12-05 18:13",
+  "duration_s": 2442.7627873420715,
+  "quick": false,
+  "target": "local",
+  "llm_provider": "reference",
+  "model_version": "xgb-2026-12-05-1ce0",
+  "drones": 3,
+  "runs_per_type": 20,
+  "normal_min": 10.0,
+  "attack_types": [
+   "command_injection",
+   "replay",
+   "flooding",
+   "spoofed_sysid",
+   "gps_tampering",
+   "param_tampering",
+   "mission_tampering",
+   "telemetry_tampering"
+  ],
+  "stack": {
+   "target": "local",
+   "redis": "redis-server (ACL users, AOF) on :35027",
+   "database": "sentinel_e2e_5442358d (throw-away, DB_TIMESCALE=optional)",
+   "backend": "http://127.0.0.1:43165"
+  },
+  "results_file": "e2e/results/e2e-20261205T181343Z-f407.json"
+ }
+}
