@@ -195,7 +195,7 @@ class FastPathRules:
             return False
         seen = self._frames.setdefault(m.drone_id, {})
         first = seen.get(m.raw_hex)
-        if first is None:
+        if first is None or m.ts - first > self.frame_memory_s:  # new, or forgotten: (re)record
             seen[m.raw_hex] = m.ts
             if len(seen) > 50_000:  # bound memory: forget frames older than frame_memory_s
                 cutoff = m.ts - self.frame_memory_s
@@ -387,7 +387,9 @@ class FastPathRules:
     def _impersonation_type(self, drone: int, sys_id: int, evidence: list[Msg]) -> AttackType:
         seen = self._frames.get(drone, {})
         if any(
-            e.raw_hex and e.msg_type not in CONSTANT_PAYLOAD and seen.get(e.raw_hex, e.ts) < e.ts
+            e.raw_hex
+            and e.msg_type not in CONSTANT_PAYLOAD
+            and 0 < e.ts - seen.get(e.raw_hex, e.ts) <= self.frame_memory_s
             for e in evidence
         ):
             return AttackType.REPLAY  # the intruder re-sends frames already seen on this link

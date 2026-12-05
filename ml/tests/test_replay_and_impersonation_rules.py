@@ -104,6 +104,32 @@ def test_heartbeat_impersonation_of_a_drone_is_spoofed_sysid() -> None:
     assert hits[0].attack_type == AttackType.SPOOFED_SYSID
 
 
+def test_gps_injection_repeating_an_old_run_is_gps_tampering_not_replay() -> None:
+    """Phase 9-2 e2e: the simulator's GPS frames are deterministic, so a later run with the same
+    parameters sends bytes seen minutes earlier. Only a frame seen within the frame memory makes a
+    replay, as in ``_is_repeat``; an older sighting is forgotten and recorded afresh."""
+    r = _rules()
+
+    def gps(t: float, port: int, k: int):  # type: ignore[no-untyped-def]
+        return msg(t, sys_id=1, port=port, msg_type="GLOBAL_POSITION_INT", raw_hex=f"fd1c{k:04x}")
+
+    def inject(t0: float) -> list:  # type: ignore[type-arg]
+        hits = []
+        for k in range(6):
+            t = t0 + k * 0.2
+            hits += r.check(gps(t, 14580, 1000 + int(t * 10)))  # the drone's own fixes
+            hits += r.check(gps(t + 0.1, EVIL, k))  # the attacker's, same bytes every run
+        return [h for h in hits if h.rule == "sysid_two_endpoints"]
+
+    first = inject(10.0)
+    assert first[0].attack_type == AttackType.GPS_TAMPERING
+    t_again = 10.0 + r.frame_memory_s + 100  # the next run with the same parameters
+    again = inject(t_again)
+    assert again[0].attack_type == AttackType.GPS_TAMPERING
+    # The old sighting was replaced by this run's, so the same bytes soon after are a repeat.
+    assert r._is_repeat(gps(t_again + 5, EVIL, 0))
+
+
 def test_offline_rule_d_latency_is_also_measured_from_the_first_repeated_frame() -> None:
     """ADR-0017: the evaluation reports rule (d) from the label start and from the first repeat."""
     from ml.dataset import Interval
