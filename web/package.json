@@ -17,10 +17,12 @@
     "gen:api": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts",
     "gen:contracts": "node scripts/gen-contracts.mjs",
     "gen:mock": "node scripts/build-mock-data.mjs",
-    "check:generated": "node scripts/gen-contracts.mjs --check && node scripts/build-mock-data.mjs --check && node scripts/build-drone-glb.mjs --check && node scripts/build-headline.mjs --check && node scripts/build-components.mjs --check",
+    "check:generated": "node scripts/gen-contracts.mjs --check && node scripts/build-mock-data.mjs --check && node scripts/build-drone-glb.mjs --check && node scripts/build-headline.mjs --check && node scripts/build-components.mjs --check && node scripts/build-anatomy-glb.mjs --check && node scripts/build-anatomy-metrics.mjs --check",
     "gen:drone": "node scripts/build-drone-glb.mjs",
     "gen:headline": "node scripts/build-headline.mjs",
-    "gen:components": "node scripts/build-components.mjs"
+    "gen:components": "node scripts/build-components.mjs",
+    "gen:anatomy": "node scripts/build-anatomy-glb.mjs",
+    "gen:anatomy-metrics": "node scripts/build-anatomy-metrics.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -58,6 +60,7 @@
     "meshoptimizer": "1.3.0",
     "openapi-typescript": "7.13.0",
     "prettier": "^3",
+    "puppeteer-core": "26.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "~5.9.3",
     "vite": "^7",

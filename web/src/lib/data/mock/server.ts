@@ -15,6 +15,15 @@
  * Nothing here talks to a network. Chat answers are built from the data by code, not by a language model, and
  * say so.
  */
+import {
+  COMPONENTS,
+  DOCS_EVALUATION,
+  componentMetrics,
+  componentShap,
+  demoScenarios,
+  getComponent,
+  liveRisk,
+} from "@/lib/anatomy/model";
 import type { SessionUser } from "@/lib/auth/types";
 import {
   ApiError,
@@ -30,6 +39,11 @@ import {
   type BlockActionOut,
   type BlockOut,
   type ChatOut,
+  type ComponentDetail,
+  type ComponentOut,
+  type ComponentShap,
+  type DemoRunOut,
+  type DemoScenarioOut,
   type MessageQuery,
   type Page,
   type PcapOut,
@@ -59,6 +73,13 @@ const REPORT_STATS_S = 30;
 const CHAT_STEP_MS = 300;
 const QUESTION_MAX = 2_000;
 const CLOSED: readonly Alert["status"][] = ["resolved", "dismissed"];
+/** Same as the backend's RECENT_ALERTS (backend/app/api/components.py). */
+const RECENT_ALERTS = 10;
+/**
+ * How long a mock demo run reports "running". The mock sends no traffic: it records the run (admin only, reason
+ * required) so the page's flow can be shown, while the scripted feed keeps replaying its own attacks.
+ */
+export const MOCK_DEMO_MS = 15_000;
 
 export interface MockSession {
   /** Start of the shared timeline (epoch ms); the feed uses the same value. */
@@ -128,6 +149,7 @@ export class MockServer implements SentinelApi {
   private byRun = new Map<string, EpisodeRun>();
   private scannedTo = 0;
   private approvals = new Map<string, ApprovalOut>();
+  private demoRun: DemoRunOut | null = null;
   private blocks = new Map<string, BlockOut>();
   private reports = new Map<string, ReportOut>();
   private chats = new Map<string, ChatRun>();
@@ -167,6 +189,7 @@ export class MockServer implements SentinelApi {
     this.blocks.clear();
     this.reports.clear();
     this.chats.clear();
+    this.demoRun = null;
     this.setOverlay(EMPTY_OVERLAY);
   }
 
@@ -611,7 +634,80 @@ export class MockServer implements SentinelApi {
     throw new ApiError(404, "the mock data source records no PCAP files");
   }
 
+  // ── Drone Anatomy (same rules as backend/app/api/components.py; figures from docs/evaluation.md) ──────
+  async listComponents(): Promise<ComponentOut[]> {
+    const risk = liveRisk(await this.allAlerts());
+    return COMPONENTS.map((component) => ({ component, risk: risk[component.id]! }));
+  }
+
+  async getComponent(componentId: string): Promise<ComponentDetail> {
+    const component = getComponent(componentId);
+    if (!component) {
+      this.requireSession();
+      throw new ApiError(404, "unknown component");
+    }
+    const alerts = await this.allAlerts();
+    return {
+      component,
+      risk: liveRisk(alerts)[componentId]!,
+      metrics: componentMetrics(componentId, DOCS_EVALUATION),
+      recent_alerts: alerts
+        .filter((a) => a.affected_components.includes(componentId))
+        .sort((a, b) => b.ts - a.ts || (a.alert_id < b.alert_id ? -1 : 1))
+        .slice(0, RECENT_ALERTS),
+    };
+  }
+
+  async componentShap(componentId: string): Promise<ComponentShap> {
+    this.requireSession();
+    if (!getComponent(componentId)) throw new ApiError(404, "unknown component");
+    return componentShap(componentId, DOCS_EVALUATION);
+  }
+
+  async listDemoScenarios(): Promise<DemoScenarioOut[]> {
+    this.requireSession();
+    return demoScenarios();
+  }
+
+  async currentDemoRun(): Promise<DemoRunOut | null> {
+    this.requireSession();
+    return this.demoRun ? this.demoOut(this.demoRun) : null;
+  }
+
+  async runDemo(scenarioId: string, reason: string): Promise<DemoRunOut> {
+    const session = this.requireAdmin();
+    this.requireReason(reason);
+    const entry = demoScenarios().find((d) => d.scenario_id === scenarioId);
+    if (!entry) throw new ApiError(404, "not a catalogued demo scenario");
+    if (this.demoRun && this.demoOut(this.demoRun).status === "running") {
+      throw new ApiError(409, "a demo run is already in progress");
+    }
+    this.demoRun = {
+      run_id: uuid(),
+      scenario_id: entry.scenario_id,
+      scenario: entry.scenario,
+      status: "running",
+      requested_by: `user:${session.user.id}`,
+      started_at: this.clock() / 1000,
+      finished_at: null,
+      exit_code: null,
+    };
+    return this.demoOut(this.demoRun);
+  }
+
   // ── internals ─────────────────────────────────────────────────────────────────────────────────
+  private async allAlerts(): Promise<AlertOut[]> {
+    await this.sync();
+    return [...this.runs.values()].flatMap((r) => (r.alert ? [this.alertOut(r)] : []));
+  }
+
+  /** A mock run completes MOCK_DEMO_MS after it starts. */
+  private demoOut(run: DemoRunOut): DemoRunOut {
+    const end = run.started_at + MOCK_DEMO_MS / 1000;
+    if (run.status !== "running" || this.clock() / 1000 < end) return { ...run };
+    return { ...run, status: "completed", finished_at: end, exit_code: 0 };
+  }
+
   private async sync(): Promise<void> {
     if (!this.session || !this.loading) throw new ApiError(401, "not signed in");
     await this.loading;

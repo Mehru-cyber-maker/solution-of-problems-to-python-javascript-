@@ -48,7 +48,7 @@ components:
           - { layer: detect, text: "Sentinel fast-path rule unknown_sysid_command and the XGBoost classifier", active: true }
           - { layer: respond, text: "Sentinel investigates and requests a block of the sender; an admin approves it", active: true }
           - { layer: recover, text: "PX4 rejects disarm in flight unless forced; land or RTL failsafes" }
-        references: [MAVLink common message set (COMMAND_LONG 76, MAV_CMD 400), PX4 commander documentation]
+        references: ["MAVLink common message set (COMMAND_LONG 76, MAV_CMD 400)", PX4 commander documentation]
       - threat_id: T-FC-02
         name: Replay of previously valid commands
         severity: II
@@ -152,7 +152,7 @@ components:
           - { layer: detect, text: "Sentinel GPS physics features (implied speed, acceleration, velocity residual)", active: true }
           - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
           - { layer: recover, text: "Cross-check with the inertial estimate; hold or land if they disagree" }
-        references: [MAVLink common message set (GLOBAL_POSITION_INT 33, GPS_RAW_INT 24)]
+        references: ["MAVLink common message set (GLOBAL_POSITION_INT 33, GPS_RAW_INT 24)"]
       - threat_id: T-GNSS-02
         name: Over-the-air GNSS spoofing
         background: >-
@@ -317,7 +317,7 @@ components:
           - { layer: prevent, text: MAVLink 2 signing }
           - { layer: detect, text: "Sentinel rule telemetry_physics (barometric versus GPS altitude)", active: true }
           - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
-        references: [MAVLink common message set (VFR_HUD 74, GLOBAL_POSITION_INT 33)]
+        references: ["MAVLink common message set (VFR_HUD 74, GLOBAL_POSITION_INT 33)"]
 
   - id: cmp_telemetry
     name: Telemetry radio (datalink)
@@ -528,7 +528,7 @@ components:
           - { layer: detect, text: "Sentinel rule telemetry_physics (discharge versus throttle)", active: true }
           - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
           - { layer: recover, text: "Onboard failsafes use the local sensors, not ground-station data" }
-        references: [MAVLink common message set (BATTERY_STATUS 147, SYS_STATUS 1)]
+        references: ["MAVLink common message set (BATTERY_STATUS 147, SYS_STATUS 1)"]
 
   - id: cmp_companion
     name: Companion computer
@@ -667,7 +667,7 @@ components:
           - { layer: prevent, text: Mission lock in flight and an approved-mission hash check }
           - { layer: detect, text: "Sentinel feature unknown_mission_write_count and rule unknown_sysid_command", active: true }
           - { layer: respond, text: Human-approved block of the uploader, active: true }
-        references: [MAVLink mission protocol (MISSION_COUNT 44, MISSION_ITEM_INT 73)]
+        references: ["MAVLink mission protocol (MISSION_COUNT 44, MISSION_ITEM_INT 73)"]
       - threat_id: T-MIS-02
         name: Geofence disabled through PARAM_SET on GF_ACTION
         severity: I
@@ -688,3 +688,32 @@ components:
           - { layer: detect, text: "Sentinel feature unknown_param_write_count and rule unknown_sysid_command", active: true }
           - { layer: respond, text: Human-approved block of the writer, active: true }
         references: [PX4 parameter reference (GF_ACTION)]
+
+# Which components each detection feature is evidence about (dronenet_common.catalogue.FEATURE_COMPONENTS).
+# Link-level features (rate, timing, sizes, sequence numbers) describe the telemetry link; sender identity and
+# commands describe what reaches the flight controller; the physics residuals name the sensor they check.
+feature_components:
+  msg_rate: [cmp_telemetry]
+  size_mean: [cmp_telemetry]
+  size_std: [cmp_telemetry]
+  iat_mean: [cmp_telemetry]
+  iat_std: [cmp_telemetry]
+  iat_min: [cmp_telemetry]
+  seq_gap_count: [cmp_telemetry]
+  seq_repeat_count: [cmp_telemetry]
+  seq_backwards_count: [cmp_telemetry]
+  unknown_sys_id_count: [cmp_telemetry, cmp_fc]
+  unknown_endpoint_count: [cmp_telemetry, cmp_fc]
+  endpoints_per_sysid_max: [cmp_telemetry, cmp_fc]
+  unsigned_command_count: [cmp_fc]
+  command_ratio: [cmp_fc]
+  unknown_param_write_count: [cmp_fc]
+  unknown_mission_write_count: [cmp_mission]
+  duplicate_frame_count: [cmp_fc, cmp_telemetry]
+  time_boot_regressions: [cmp_fc, cmp_telemetry]
+  gps_max_speed: [cmp_gnss]
+  gps_max_accel: [cmp_gnss]
+  gps_max_residual: [cmp_gnss]
+  baro_gps_alt_residual: [cmp_baro, cmp_gnss]
+  attitude_rate_residual: [cmp_imu]
+  battery_discharge_residual: [cmp_battery]

@@ -12,7 +12,7 @@ export interface NavItem {
 }
 
 /** Phases whose pages are built; the others still show a placeholder and a phase badge in the sidebar. */
-export const BUILT_PHASES: readonly NavItem["phase"][] = ["8a", "8b", "8c"];
+export const BUILT_PHASES: readonly NavItem["phase"][] = ["8a", "8b", "8c", "8d"];
 
 export const isBuilt = (item: Pick<NavItem, "phase">) => BUILT_PHASES.includes(item.phase);
 

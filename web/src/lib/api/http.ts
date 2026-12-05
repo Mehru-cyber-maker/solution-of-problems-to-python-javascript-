@@ -213,5 +213,38 @@ export function createHttpApi(options: HttpApiOptions): SentinelApi {
         client.GET("/api/pcaps/url", { params: { query: { object_name: objectName } } }),
       );
     },
+
+    listComponents() {
+      return call(() => client.GET("/api/components"));
+    },
+    getComponent(componentId) {
+      return call(() =>
+        client.GET("/api/components/{component_id}", {
+          params: { path: { component_id: componentId } },
+        }),
+      );
+    },
+    componentShap(componentId) {
+      return call(() =>
+        client.GET("/api/components/{component_id}/shap", {
+          params: { path: { component_id: componentId } },
+        }),
+      );
+    },
+    listDemoScenarios() {
+      return call(() => client.GET("/api/demo/scenarios"));
+    },
+    currentDemoRun() {
+      // JSON `null` before the first run since the backend started.
+      return call(() => client.GET("/api/demo/runs/current"));
+    },
+    runDemo(scenarioId, reason) {
+      return call(() =>
+        client.POST("/api/demo/scenarios/{scenario_id}/run", {
+          params: { path: { scenario_id: scenarioId } },
+          body: { reason },
+        }),
+      );
+    },
   };
 }

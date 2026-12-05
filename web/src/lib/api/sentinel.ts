@@ -22,6 +22,11 @@ export type WsMessage = Returned<"WsMessage">;
 export type SenderTarget = Returned<"SenderTarget">;
 export type PcapOut = Returned<"PcapOut">;
 export type PcapUrl = Returned<"PcapUrl">;
+export type ComponentOut = Returned<"ComponentOut">;
+export type ComponentDetail = Returned<"ComponentDetail">;
+export type ComponentShap = Returned<"ComponentShap">;
+export type DemoScenarioOut = Returned<"DemoScenarioOut">;
+export type DemoRunOut = Returned<"DemoRunOut">;
 
 export interface Page<T> {
   items: T[];
@@ -118,6 +123,15 @@ export interface SentinelApi {
   /** PCAP files the sensor recorded (live only; the mock has none, so this returns []). */
   listPcaps(prefix?: string): Promise<PcapOut[]>;
   pcapUrl(objectName: string): Promise<PcapUrl>;
+
+  /** Drone Anatomy (ADR-0015): the catalogue with live risk, one component's metrics, and SHAP by component. */
+  listComponents(): Promise<ComponentOut[]>;
+  getComponent(componentId: string): Promise<ComponentDetail>;
+  componentShap(componentId: string): Promise<ComponentShap>;
+  /** Demo runner: admin only and only when the backend runs with DEMO_MODE=true (404 otherwise). */
+  listDemoScenarios(): Promise<DemoScenarioOut[]>;
+  currentDemoRun(): Promise<DemoRunOut | null>;
+  runDemo(scenarioId: string, reason: string): Promise<DemoRunOut>;
 }
 
 /** Validates a reason the way the backend does, so the form can say what is wrong before sending. */

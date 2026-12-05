@@ -10,6 +10,7 @@ import type { AgentStep, Alert } from "@/lib/data/types";
 import { useApiData } from "@/lib/hooks/useApiData";
 
 import { AgentTimeline } from "../agent/AgentTimeline";
+import { ComponentLinks } from "../anatomy/ComponentLinks";
 import { Citation } from "../agent/Inspect";
 import { Badge } from "../ui/Badge";
 import { ATTACK_LABEL, STATUS } from "../ui/labels";
@@ -160,7 +161,12 @@ export function AlertDetail({
           </div>
           <div>
             <dt className="text-ink-subtle">Components</dt>
-            <dd className="font-mono text-[13px]">{alert.affected_components.join(", ") || "—"}</dd>
+            <dd className="text-[13px]">
+              <ComponentLinks
+                components={alert.affected_components}
+                attackType={alert.attack_type}
+              />
+            </dd>
           </div>
         </dl>
       </header>

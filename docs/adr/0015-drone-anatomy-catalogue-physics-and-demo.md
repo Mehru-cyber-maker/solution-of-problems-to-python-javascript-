@@ -102,3 +102,17 @@
   stack natively. Until then, `DEMO_MODE` stays `false` in compose.
 - The three simulated telemetry sub-scenarios (`telemetry_tampering_{imu,alt,battery}.yaml`) each map to one
   component, so the page can demo IMU, barometer and battery separately.
+
+## 8d-2: the page (branch `phase-8d-anatomy`)
+- **Model:** `web/scripts/build-anatomy-glb.mjs` builds the drone procedurally from the catalogue, so a part's node
+  sits exactly at its camera target. A test keeps the GLB nodes and the catalogue in step.
+- **Same rules on both sides:** `web/src/lib/anatomy/model.ts` repeats live risk, metrics and SHAP grouping
+  from `backend/app/components.py`, with tests against the same cases, so the mock backend answers like the
+  real one. Mock-mode figures are generated from `docs/evaluation.md`.
+- **Feature tags** moved from Python into `components.yaml` (`feature_components`), the one source for both.
+- **Risk on the page** = the API's value, or the live feed's when an alert arrives before the next API answer,
+  so a part glows in the same render as its alert.
+- **Mock demo:** the mock backend applies the demo rules (admin, reason, catalogued scenario, one at a time) and
+  records a run, but sends no traffic. The page says so.
+- **Ghost drone:** for a GPS-tampering alert, the fixes from the evidence endpoints are compared with dead
+  reckoning from the drone's own last fix and velocity. Every point comes from recorded messages.

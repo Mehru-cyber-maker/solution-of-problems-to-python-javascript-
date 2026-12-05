@@ -100,8 +100,7 @@
             }
           ],
           "references": [
-            "MAVLink common message set (COMMAND_LONG 76",
-            "MAV_CMD 400)",
+            "MAVLink common message set (COMMAND_LONG 76, MAV_CMD 400)",
             "PX4 commander documentation"
           ]
         },
@@ -339,8 +338,7 @@
             }
           ],
           "references": [
-            "MAVLink common message set (GLOBAL_POSITION_INT 33",
-            "GPS_RAW_INT 24)"
+            "MAVLink common message set (GLOBAL_POSITION_INT 33, GPS_RAW_INT 24)"
           ]
         },
         {
@@ -681,8 +679,7 @@
             }
           ],
           "references": [
-            "MAVLink common message set (VFR_HUD 74",
-            "GLOBAL_POSITION_INT 33)"
+            "MAVLink common message set (VFR_HUD 74, GLOBAL_POSITION_INT 33)"
           ]
         }
       ]
@@ -1182,8 +1179,7 @@
             }
           ],
           "references": [
-            "MAVLink common message set (BATTERY_STATUS 147",
-            "SYS_STATUS 1)"
+            "MAVLink common message set (BATTERY_STATUS 147, SYS_STATUS 1)"
           ]
         }
       ]
@@ -1503,8 +1499,7 @@
             }
           ],
           "references": [
-            "MAVLink mission protocol (MISSION_COUNT 44",
-            "MISSION_ITEM_INT 73)"
+            "MAVLink mission protocol (MISSION_COUNT 44, MISSION_ITEM_INT 73)"
           ]
         },
         {
@@ -1560,5 +1555,85 @@
         }
       ]
     }
-  ]
+  ],
+  "feature_components": {
+    "msg_rate": [
+      "cmp_telemetry"
+    ],
+    "size_mean": [
+      "cmp_telemetry"
+    ],
+    "size_std": [
+      "cmp_telemetry"
+    ],
+    "iat_mean": [
+      "cmp_telemetry"
+    ],
+    "iat_std": [
+      "cmp_telemetry"
+    ],
+    "iat_min": [
+      "cmp_telemetry"
+    ],
+    "seq_gap_count": [
+      "cmp_telemetry"
+    ],
+    "seq_repeat_count": [
+      "cmp_telemetry"
+    ],
+    "seq_backwards_count": [
+      "cmp_telemetry"
+    ],
+    "unknown_sys_id_count": [
+      "cmp_telemetry",
+      "cmp_fc"
+    ],
+    "unknown_endpoint_count": [
+      "cmp_telemetry",
+      "cmp_fc"
+    ],
+    "endpoints_per_sysid_max": [
+      "cmp_telemetry",
+      "cmp_fc"
+    ],
+    "unsigned_command_count": [
+      "cmp_fc"
+    ],
+    "command_ratio": [
+      "cmp_fc"
+    ],
+    "unknown_param_write_count": [
+      "cmp_fc"
+    ],
+    "unknown_mission_write_count": [
+      "cmp_mission"
+    ],
+    "duplicate_frame_count": [
+      "cmp_fc",
+      "cmp_telemetry"
+    ],
+    "time_boot_regressions": [
+      "cmp_fc",
+      "cmp_telemetry"
+    ],
+    "gps_max_speed": [
+      "cmp_gnss"
+    ],
+    "gps_max_accel": [
+      "cmp_gnss"
+    ],
+    "gps_max_residual": [
+      "cmp_gnss"
+    ],
+    "baro_gps_alt_residual": [
+      "cmp_baro",
+      "cmp_gnss"
+    ],
+    "attitude_rate_residual": [
+      "cmp_imu"
+    ],
+    "battery_discharge_residual": [
+      "cmp_battery"
+    ]
+  }
 }

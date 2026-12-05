@@ -162,3 +162,13 @@ def test_shap_is_split_equally_across_a_features_components() -> None:
     assert grouped == pytest.approx({"cmp_fc": 0.3, "cmp_telemetry": 0.3, "cmp_gnss": 0.2})
     assert list(grouped)[-1] == "cmp_gnss"  # largest first
     assert shap_by_component([]) == {}
+
+
+def test_free_text_lists_were_not_split_on_commas() -> None:
+    # YAML flow lists split on commas, so an unquoted "(A, B)" becomes two broken items.
+    for c in load_catalogue():
+        texts = [*c.hardware, *c.mavlink_in, *c.mavlink_out]
+        for t in c.threats:
+            texts += [*t.references, *t.mavlink_messages, *t.impact_tags]
+        for text in texts:
+            assert text.count("(") == text.count(")"), f"{c.id}: {text!r}"
