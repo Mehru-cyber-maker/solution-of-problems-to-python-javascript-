@@ -13,7 +13,8 @@ from os import environ
 
 from app.config import ConfigError
 
-PROVIDERS = ("anthropic", "ollama", "none")
+# "reference": the offline rule-based analyst (agent/llm/reference_llm.py; e2e and key-less demos).
+PROVIDERS = ("anthropic", "ollama", "reference", "none")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 

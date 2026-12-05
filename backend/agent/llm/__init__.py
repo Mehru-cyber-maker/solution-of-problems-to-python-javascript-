@@ -1,4 +1,5 @@
-"""LLM providers behind one interface (FR-48): Anthropic (default), Ollama (offline fallback)."""
+"""LLM providers behind one interface (FR-48): Anthropic (default), Ollama (offline fallback), and
+the rule-based reference analyst (``reference``: offline e2e runs and key-less demos)."""
 
 from __future__ import annotations
 
@@ -33,6 +34,10 @@ def _provider(name: str, cfg: AgentConfig) -> LlmClient | None:
         from agent.llm.ollama_llm import OllamaLlm
 
         return OllamaLlm(cfg)
+    if name == "reference":
+        from agent.llm.reference_llm import ReferenceLlm
+
+        return ReferenceLlm()
     return None
 
 

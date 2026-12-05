@@ -4,9 +4,10 @@
 #   make up / down / logs / ps            infrastructure via docker compose
 #   make check-docs                       requirements traceability check (Phase 2 acceptance)
 #   make api-client                       regenerate the web API types from the backend OpenAPI
+#   make e2e     full-stack evaluation (Phase 7, ~40 min)   make e2e-quick   smoke version (~8 min)
 #   make demo    scripted demo (Phase 10)
 
-PY_SERVICES := common sensor attacks ml backend
+PY_SERVICES := common sensor attacks ml backend e2e
 SERVICES    := $(PY_SERVICES) web
 
 PYTHON_BIN ?= python3.11
@@ -16,7 +17,7 @@ PYTHON     ?= $(VENV)/bin/python
 export PYTHON
 
 .PHONY: help setup setup-py setup-web lint test fmt up down logs ps config check-docs api-client \
-        demo clean \
+        e2e e2e-quick demo clean \
         $(addprefix lint-,$(SERVICES)) $(addprefix test-,$(SERVICES)) $(addprefix fmt-,$(SERVICES))
 
 help:
@@ -48,6 +49,12 @@ $(addprefix fmt-,$(SERVICES)): fmt-%:
 config:
 	docker compose --env-file .env.example config --quiet && echo "docker-compose.yml OK"
 	python3 scripts/check_compose.py
+
+# Full-stack evaluation (e2e/README.md, ADR-0010). Writes e2e/results/ and docs/evaluation.md.
+e2e:
+	$(MAKE) -C e2e run
+e2e-quick:
+	$(MAKE) -C e2e quick
 
 check-docs:
 	python3 scripts/check_requirements.py

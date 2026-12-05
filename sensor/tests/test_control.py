@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any
@@ -143,3 +144,37 @@ async def test_consumer_follows_new_entries() -> None:
     await consumer.redis.xadd(streams.CONTROL, streams.encode_entry(control()))
     assert await consumer.poll_once() == 1
     assert len(bl.active(NOW)) == 1
+
+
+class _Down:
+    """A Redis client whose server is unreachable."""
+
+    async def xread(self, *args: Any, **kwargs: Any) -> Any:
+        raise ConnectionError("Connection refused")
+
+
+async def _run_briefly(consumer: ControlConsumer, seconds: float = 0.1) -> None:
+    stop = asyncio.Event()
+    task = asyncio.create_task(consumer.run(stop))
+    await asyncio.sleep(seconds)
+    stop.set()
+    await asyncio.wait_for(task, 3)
+
+
+async def test_a_successful_read_marks_redis_up_before_any_traffic() -> None:
+    """/readyz no longer waits for the first publish (Phase 6 known issue)."""
+    consumer, bl = await _consumer([])
+    assert not bl.metrics.redis_up
+    await _run_briefly(consumer)
+    assert bl.metrics.redis_up
+
+
+async def test_a_failed_read_marks_redis_down_and_keeps_enforcing() -> None:
+    consumer, bl = await _consumer([streams.encode_entry(control())])
+    await consumer.poll_once()
+    bl.metrics.redis_up = True
+    consumer.redis = _Down()
+    await _run_briefly(consumer)
+    assert not bl.metrics.redis_up
+    assert bl.metrics.counters["redis_errors_total"] >= 1
+    assert len(bl.active(NOW)) == 1  # the block stays enforced while Redis is down

@@ -1,0 +1,56 @@
+name: e2e
+
+# Full-stack smoke evaluation (Phase 7, ADR-0010): `python -m e2e run --quick` against the local
+# process stack. It takes about 10 minutes, so it runs nightly and on demand, not on every push.
+# The full spec (`make e2e`, ~40 min, with the ML reproduction) runs on the developer machine.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: timescale/timescaledb-ha:pg16  # the compose image: TimescaleDB + pgvector
+        env:
+          POSTGRES_PASSWORD: postgres  # throw-away CI database, not a secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - name: Install the services and the harness
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "common[dev]" -e sensor -e attacks -e ml -e backend -e "e2e[dev]"
+      - name: Install redis-server
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+      # models/ is never committed: train a small model on the committed fixture (fixtures/synth_mini)
+      - name: Mini model
+        run: make -C e2e mini-model PYTHON=python
+      - name: Quick end-to-end run
+        env:
+          E2E_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+          E2E_MODEL_DIR: ${{ github.workspace }}/e2e/.work/mini-model
+        run: cd e2e && python -m e2e run --quick --no-report
+      - name: Upload results and service logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-quick
+          path: |
+            e2e/results/
+            e2e/.work/e2e-*/*.log
+          if-no-files-found: ignore

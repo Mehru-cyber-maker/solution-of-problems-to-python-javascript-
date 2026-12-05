@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dronenet-e2e"
+version = "0.1.0"
+description = "DroneNet Sentinel — full-stack end-to-end evaluation (Phase 7, `make e2e`)"
+requires-python = ">=3.11,<3.12"
+# The services under test (dronenet-common, sensor, ml, backend, attacks) are installed from their
+# directories next to this package (see README) and are deliberately NOT listed here, so pip can
+# never pull a same-named package from PyPI.
+dependencies = [
+    "redis==8.2.0",
+    "asyncpg==0.30.0",
+    "httpx==0.28.1",
+    "websockets==15.0.1",
+    "matplotlib==3.10.7",
+    "PyYAML==6.0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "pytest-asyncio>=0.24", "ruff>=0.8", "black>=24.10"]
+
+[tool.setuptools.packages.find]
+include = ["e2e*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["stack: starts real services (redis-server, PostgreSQL)"]

@@ -189,6 +189,9 @@ def render(res: dict[str, Any], report_path: Path) -> str:
         a("")
         a(f"![Confusion matrix, rule baseline]({_rel(figs['confusion_baseline'], report_path)})")
         a("")
+        if "roc_xgb" in figs:
+            a(f"![ROC curves per class, XGBoost]({_rel(figs['roc_xgb'], report_path)})")
+            a("")
 
     a("## False alarms on held-out normal flight")
     a("")
@@ -313,3 +316,21 @@ def render(res: dict[str, Any], report_path: Path) -> str:
     a(f"_Evaluation took {res['eval_seconds']} s._")
     a("")
     return "\n".join(lines)
+
+
+# Sections other generators own; kept when this report is rewritten (the e2e run, ADR-0010).
+PRESERVED_BLOCKS: tuple[tuple[str, str], ...] = (("<!-- e2e:begin -->", "<!-- e2e:end -->"),)
+
+
+def preserve_blocks(new: str, old: str) -> str:
+    """Carry marked blocks of ``old`` over to ``new`` (appended), unless ``new`` has its own."""
+    for begin, end in PRESERVED_BLOCKS:
+        if begin in old and end in old and begin not in new:
+            block = old[old.index(begin) : old.index(end) + len(end)]
+            new = new.rstrip("\n") + "\n\n" + block + "\n"
+    return new
+
+
+def write_report(res: dict[str, Any], report_path: Path) -> None:
+    old = report_path.read_text(encoding="utf-8") if report_path.exists() else ""
+    report_path.write_text(preserve_blocks(render(res, report_path), old), encoding="utf-8")

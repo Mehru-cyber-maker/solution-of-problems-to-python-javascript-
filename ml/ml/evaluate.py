@@ -38,6 +38,7 @@ from sklearn.metrics import (
     log_loss,
     precision_recall_fscore_support,
     roc_auc_score,
+    roc_curve,
 )
 
 from dronenet_common import Label
@@ -395,6 +396,40 @@ def git_commit(root: Path) -> str:
         return "unknown"
 
 
+def plot_roc(y: np.ndarray, proba: np.ndarray, title: str, path: Path) -> Path:
+    """One-vs-rest ROC per class as small multiples (nine classes: one panel each, one colour)."""
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(3, 3, figsize=(9, 9), sharex=True, sharey=True)
+    for i, (c, ax) in enumerate(zip(CLASSES, axes.flat, strict=False)):
+        pos = y == i
+        ax.plot([0, 1], [0, 1], color="#c4c4c4", linewidth=1, linestyle=(0, (4, 3)))
+        if 0 < pos.sum() < len(y):
+            fpr, tpr, _ = roc_curve(pos, proba[:, i])
+            auc = float(roc_auc_score(pos, proba[:, i]))
+            ax.plot(fpr, tpr, color="#257de0", linewidth=2)
+            ax.set_title(f"{c}\nAUC {auc:.4f}", fontsize=9, color="#191919")
+        else:
+            ax.set_title(f"{c}\n(no positives)", fontsize=9, color="#666666")
+        ax.set_xscale("symlog", linthresh=1e-3)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1.02)
+        ax.grid(color="#e6e6e6", linewidth=0.8)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(labelsize=7, colors="#666666")
+    for ax in axes[-1]:
+        ax.set_xlabel("false positive rate (symlog)", fontsize=8, color="#666666")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("true positive rate", fontsize=8, color="#666666")
+    fig.suptitle(title, fontsize=11, color="#191919", x=0.01, ha="left")
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return path
+
+
 def plot_confusion(cm: list[list[int]], title: str, path: Path) -> Path:
     import matplotlib.pyplot as plt
 
@@ -548,6 +583,14 @@ def evaluate(
                 )
             ),
             "shap_global": str(plot_global(gi, figures / "shap_global.png")),
+            "roc_xgb": str(
+                plot_roc(
+                    y,
+                    sc.proba,
+                    "XGBoost one-vs-rest ROC (calibrated probabilities), held-out runs",
+                    figures / "roc_xgb.png",
+                )
+            ),
         }
     if experiments:
         opts = exp_opts or TrainOptions(**bundle.params)

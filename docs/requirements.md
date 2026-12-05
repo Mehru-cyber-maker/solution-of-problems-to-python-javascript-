@@ -464,7 +464,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-59 | S | 10 | deployment checklist in `docs/demo.md` + `web/e2e/mock_mode.spec.ts` against the public URL | US-E1 |
 | FR-60 | M | 1, 7 | `make config` in CI + `docker compose up` health check on the developer machine | NFR-12 |
 | FR-61 | M | 10 | `scripts/demo.sh` dry run recorded in `docs/demo.md` | M-7, M-8 |
-| FR-62 | M | 7 | `make e2e` run cited in `docs/evaluation.md` | M-16 |
+| FR-62 | M | 7 | `make e2e` (`e2e/`, ADR-0010): results in `e2e/results/`, generated section in `docs/evaluation.md` with run ID and commit; `e2e/tests/test_report.py` | M-16 |
 | FR-63 | C | 11 | `sensor/tests/test_signing_demo.py` | T14 |
 | FR-64 | W | all | PR review checklist: no RF/hardware/firmware attack code (scope in §3.2, ADR-0002) | — |
 | FR-65 | W | 10 | deployment checklist: only the mock web UI is public | — |
@@ -472,16 +472,16 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 ### 12.2 Non-functional requirements
 | ID | Pri | Phase | Planned test | Metric |
 |---|---|---|---|---|
-| NFR-1 | M | 7 | `tests/e2e/test_latency.py` (label start → alert, per attack type) | M-5 |
+| NFR-1 | M | 7 | `make e2e` detection phase, 20 runs per attack type (label start → alert, per type; `e2e/e2e/analysis.py`, `e2e/tests/test_analysis.py`) | M-5 |
 | NFR-2 | M | 3c, 7 | `ml/tests/test_fast_path_rules.py::test_latency` + e2e latency report | M-5 |
 | NFR-3 | M | 3a | `sensor/tests/bench/test_proxy_latency.py` | — |
 | NFR-4 | M | 3c | `ml/tests/bench/test_inference_latency.py` | — |
 | NFR-5 | M | 6 | `backend/tests/integration/test_block_flow.py::test_approve_stops_the_attacker_within_1s_and_unblock_lets_it_through_again` (real sensor + backend) + `test_full_loop.py` | M-7 |
 | NFR-6 | M | 3a, 7 | `sensor/tests/bench/test_proxy_latency.py::test_throughput_3x_design_load` (2,250 msg/s, `BENCH_LOAD_S=600`) | — |
-| NFR-7 | M | 4 | `backend/tests/load/test_ws_load.py` (1,000 msg/s, 10 clients, one slow) | — |
+| NFR-7 | M | 4, 7 | `backend/tests/load/test_ws_load.py` (1,000 msg/s, 10 clients, one slow) + `make e2e` load phase (1,200 frames/s through the proxy, 10 clients, one slow) | — |
 | NFR-8 | S | 5, 7 | `backend/tests/agent/test_budget_and_outage.py::test_fallback_time` + e2e timing | — |
 | NFR-9 | M | 3a | `sensor/tests/test_integration_redis.py` (0 loss while Redis is down, publishing resumes ≤ 5 s) | M-8 |
-| NFR-10 | M | 4, 7 | `backend/tests/test_consumers.py` (redelivery, duplicates, poison entries, restart) | — |
+| NFR-10 | M | 4, 7 | `backend/tests/test_consumers.py` (redelivery, duplicates, poison entries, restart) + `make e2e` resilience phase (Redis, backend and ML restarted under traffic) | — |
 | NFR-11 | M | 5 | `backend/tests/agent/test_budget_and_outage.py` | M-12 |
 | NFR-12 | M | 1, 4 | compose healthchecks + `backend/tests/test_health_metrics.py` | — |
 | NFR-13 | M | 6 | `backend/tests/test_permission_matrix.py` (every route × role) | — |
@@ -503,7 +503,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-29 | M | 1+ | `common/tests/test_contracts.py` + each service's contract test | — |
 | NFR-30 | M | 1+ | `.github/workflows/ci.yml` required checks | M-17 |
 | NFR-31 | M | 3a–7 | `common/tests/test_logging.py` + latency report in `docs/evaluation.md` | M-5 |
-| NFR-32 | M | 7 | `make e2e` twice, compare metrics | M-16 |
+| NFR-32 | M | 7 | `make e2e` ML reproduction: rebuild, retrain, re-evaluate, compare with the committed evaluation (`e2e/e2e/repro.py`, `e2e/tests/test_report.py`) | M-16 |
 | NFR-33 | S | 10 | timed fresh-clone walkthrough recorded in `docs/demo.md` | — |
 | NFR-34 | S | 10 | setup walkthrough on WSL2 recorded in `docs/demo.md` | — |
 

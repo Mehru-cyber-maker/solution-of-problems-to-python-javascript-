@@ -15,4 +15,4 @@ ignore = []
 "ml/ml/report.py" = ["E501"]
 
 [lint.isort]
-known-first-party = ["dronenet_common", "sensor", "attacks", "ml", "app", "agent"]
+known-first-party = ["dronenet_common", "sensor", "attacks", "ml", "app", "agent", "e2e"]

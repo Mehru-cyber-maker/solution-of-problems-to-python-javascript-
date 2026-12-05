@@ -1,0 +1,1747 @@
+{
+ "detection": {
+  "overall": {
+   "runs": 8,
+   "detected": 7,
+   "detection_rate": 0.875,
+   "any_alert_rate": 1.0,
+   "ml_detection_rate": 0.125,
+   "first_any_ms": {
+    "n": 8,
+    "p50": 25.756001472473145,
+    "p95": 89.61060047149658,
+    "p99": 94.4848108291626,
+    "max": 95.7033634185791
+   },
+   "first_correct_ms": {
+    "n": 7,
+    "p50": 15.137910842895508,
+    "p95": 432.0177555084229,
+    "p99": 513.0398654937745,
+    "max": 533.2953929901123
+   },
+   "first_ml_ms": {
+    "n": 1,
+    "p50": 195.70326805114746,
+    "p95": 195.70326805114746,
+    "p99": 195.70326805114746,
+    "max": 195.70326805114746
+   },
+   "ws_ms": {
+    "n": 7,
+    "p50": 109.38668251037598,
+    "p95": 472.46425151824957,
+    "p99": 563.8018941879275,
+    "max": 586.6363048553467
+   },
+   "missed": [
+    3
+   ],
+   "wrong_first_type": [
+    "telemetry_tampering"
+   ]
+  },
+  "per_type": {
+   "command_injection": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 36.37409210205078,
+     "p95": 36.37409210205078,
+     "p99": 36.37409210205078,
+     "max": 36.37409210205078
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 36.37409210205078,
+     "p95": 36.37409210205078,
+     "p99": 36.37409210205078,
+     "max": 36.37409210205078
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 118.83687973022461,
+     "p95": 118.83687973022461,
+     "p99": 118.83687973022461,
+     "max": 118.83687973022461
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "replay": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 78.29546928405762,
+     "p95": 78.29546928405762,
+     "p99": 78.29546928405762,
+     "max": 78.29546928405762
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 533.2953929901123,
+     "p95": 533.2953929901123,
+     "p99": 533.2953929901123,
+     "max": 533.2953929901123
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 586.6363048553467,
+     "p95": 586.6363048553467,
+     "p99": 586.6363048553467,
+     "max": 586.6363048553467
+    },
+    "missed": [],
+    "wrong_first_type": [
+     "telemetry_tampering"
+    ]
+   },
+   "flooding": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 1.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 95.7033634185791,
+     "p95": 95.7033634185791,
+     "p99": 95.7033634185791,
+     "max": 95.7033634185791
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 195.70326805114746,
+     "p95": 195.70326805114746,
+     "p99": 195.70326805114746,
+     "max": 195.70326805114746
+    },
+    "first_ml_ms": {
+     "n": 1,
+     "p50": 195.70326805114746,
+     "p95": 195.70326805114746,
+     "p99": 195.70326805114746,
+     "max": 195.70326805114746
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 206.06279373168945,
+     "p95": 206.06279373168945,
+     "p99": 206.06279373168945,
+     "max": 206.06279373168945
+    },
+    "missed": [],
+    "wrong_first_type": [
+     "telemetry_tampering"
+    ]
+   },
+   "spoofed_sysid": {
+    "runs": 1,
+    "detected": 0,
+    "detection_rate": 0.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 65.2921199798584,
+     "p95": 65.2921199798584,
+     "p99": 65.2921199798584,
+     "max": 65.2921199798584
+    },
+    "first_correct_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "missed": [
+     3
+    ],
+    "wrong_first_type": [
+     "telemetry_tampering"
+    ]
+   },
+   "gps_tampering": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 6.517648696899414,
+     "p95": 6.517648696899414,
+     "p99": 6.517648696899414,
+     "max": 6.517648696899414
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 6.517648696899414,
+     "p95": 6.517648696899414,
+     "p99": 6.517648696899414,
+     "max": 6.517648696899414
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 93.78695487976074,
+     "p95": 93.78695487976074,
+     "p99": 93.78695487976074,
+     "max": 93.78695487976074
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "param_tampering": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 0.9891986846923828,
+     "p95": 0.9891986846923828,
+     "p99": 0.9891986846923828,
+     "max": 0.9891986846923828
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 0.9891986846923828,
+     "p95": 0.9891986846923828,
+     "p99": 0.9891986846923828,
+     "max": 0.9891986846923828
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 34.8818302154541,
+     "p95": 34.8818302154541,
+     "p99": 34.8818302154541,
+     "max": 34.8818302154541
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "mission_tampering": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 3.3392906188964844,
+     "p95": 3.3392906188964844,
+     "p99": 3.3392906188964844,
+     "max": 3.3392906188964844
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 3.3392906188964844,
+     "p95": 3.3392906188964844,
+     "p99": 3.3392906188964844,
+     "max": 3.3392906188964844
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 16.396284103393555,
+     "p95": 16.396284103393555,
+     "p99": 16.396284103393555,
+     "max": 16.396284103393555
+    },
+    "missed": [],
+    "wrong_first_type": []
+   },
+   "telemetry_tampering": {
+    "runs": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "any_alert_rate": 1.0,
+    "ml_detection_rate": 0.0,
+    "first_any_ms": {
+     "n": 1,
+     "p50": 15.137910842895508,
+     "p95": 15.137910842895508,
+     "p99": 15.137910842895508,
+     "max": 15.137910842895508
+    },
+    "first_correct_ms": {
+     "n": 1,
+     "p50": 15.137910842895508,
+     "p95": 15.137910842895508,
+     "p99": 15.137910842895508,
+     "max": 15.137910842895508
+    },
+    "first_ml_ms": {
+     "n": 0,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "max": null
+    },
+    "ws_ms": {
+     "n": 1,
+     "p50": 109.38668251037598,
+     "p95": 109.38668251037598,
+     "p99": 109.38668251037598,
+     "max": 109.38668251037598
+    },
+    "missed": [],
+    "wrong_first_type": []
+   }
+  }
+ },
+ "runs": [
+  {
+   "index": 0,
+   "attack_type": "command_injection",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 36.37409210205078,
+   "first_correct_ms": 36.37409210205078,
+   "first_ml_ms": null,
+   "ws_ms": 118.83687973022461,
+   "first_type": "command_injection",
+   "alert_ids": [
+    "b7f40f5a-4189-574f-9f3e-cc5f5182aab5",
+    "7d8cdc29-2e4a-5545-9ce1-96ddad8bceeb"
+   ],
+   "types_seen": [
+    "command_injection",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-command-injection-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 1,
+   "attack_type": "replay",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 78.29546928405762,
+   "first_correct_ms": 533.2953929901123,
+   "first_ml_ms": null,
+   "ws_ms": 586.6363048553467,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "c80fe7b2-1bd0-5cef-ab3d-ad64611297ba",
+    "924a3ec1-3525-5146-88ef-879e557fec8f"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-replay-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 2,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 95.7033634185791,
+   "first_correct_ms": 195.70326805114746,
+   "first_ml_ms": 195.70326805114746,
+   "ws_ms": 206.06279373168945,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "0e617390-5945-5611-b1bf-f7860c7f6e12",
+    "acc70b86-7743-5a8d-9ace-16f37461d92d"
+   ],
+   "types_seen": [
+    "flooding",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-flooding-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 3,
+   "attack_type": "spoofed_sysid",
+   "detected_any": true,
+   "detected_correct": false,
+   "detected_ml": false,
+   "first_any_ms": 65.2921199798584,
+   "first_correct_ms": null,
+   "first_ml_ms": null,
+   "ws_ms": null,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "3d40183c-aaa6-52b4-b2eb-b2a001b917fe",
+    "8bd06e93-31e1-5cb4-b88c-95b0d55d78f6"
+   ],
+   "types_seen": [
+    "replay",
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-spoofed-sysid-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 4,
+   "attack_type": "gps_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 6.517648696899414,
+   "first_correct_ms": 6.517648696899414,
+   "first_ml_ms": null,
+   "ws_ms": 93.78695487976074,
+   "first_type": "gps_tampering",
+   "alert_ids": [
+    "81ba70e1-6902-5387-933b-e9eadfd8daa3"
+   ],
+   "types_seen": [
+    "gps_tampering"
+   ],
+   "scenario_id": "e2e-gps-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 5,
+   "attack_type": "param_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 0.9891986846923828,
+   "first_correct_ms": 0.9891986846923828,
+   "first_ml_ms": null,
+   "ws_ms": 34.8818302154541,
+   "first_type": "param_tampering",
+   "alert_ids": [
+    "947043e8-afca-5a93-a7a2-1014b5e95208"
+   ],
+   "types_seen": [
+    "param_tampering"
+   ],
+   "scenario_id": "e2e-param-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 6,
+   "attack_type": "mission_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 3.3392906188964844,
+   "first_correct_ms": 3.3392906188964844,
+   "first_ml_ms": null,
+   "ws_ms": 16.396284103393555,
+   "first_type": "mission_tampering",
+   "alert_ids": [
+    "b9eb0111-9e8c-503e-a47d-bbb9b4493bb1"
+   ],
+   "types_seen": [
+    "mission_tampering"
+   ],
+   "scenario_id": "e2e-mission-tampering-000",
+   "param_set": 0,
+   "error": ""
+  },
+  {
+   "index": 7,
+   "attack_type": "telemetry_tampering",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": false,
+   "first_any_ms": 15.137910842895508,
+   "first_correct_ms": 15.137910842895508,
+   "first_ml_ms": null,
+   "ws_ms": 109.38668251037598,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "cad118ed-c047-552c-9de5-b730434d8d21"
+   ],
+   "types_seen": [
+    "telemetry_tampering"
+   ],
+   "scenario_id": "e2e-telemetry-tampering-000",
+   "param_set": 0,
+   "error": ""
+  }
+ ],
+ "runs_without_label": [],
+ "false_alarms_normal": {
+  "normal_s": 0,
+  "alerts": 0,
+  "per_hour": null,
+  "examples": []
+ },
+ "unattributed_alerts": {
+  "n": 0,
+  "per_hour_of_traffic": 0.0,
+  "examples": []
+ },
+ "alert_publications": 60,
+ "alerts": 20,
+ "hops": {
+  "capture_to_stream_ms": {
+   "n": 78,
+   "p50": -0.1226663589477539,
+   "p95": 0.4398822784423828,
+   "p99": 0.7318806648254432,
+   "max": 1.4755725860595703
+  },
+  "rule_last_evidence_to_alert_ms": {
+   "n": 10,
+   "p50": 5.228281021118164,
+   "p95": 216.8650507926942,
+   "p99": 272.29528188705444,
+   "max": 286.15283966064453
+  },
+  "model_window_end_to_alert_ms": {
+   "n": 10,
+   "p50": 9.999990463256836,
+   "p95": 52.050065994262745,
+   "p99": 77.61010169982912,
+   "max": 84.0001106262207
+  },
+  "alert_to_ws_ms": {
+   "n": 20,
+   "p50": 74.19705390930176,
+   "p95": 102.39201784133915,
+   "p99": 152.79136896133414,
+   "max": 165.391206741333
+  }
+ },
+ "legit": {
+  "phases": {
+   "warmup": {
+    "sent": 823,
+    "received": 823,
+    "lost": 0,
+    "transit_ms": {
+     "n": 823,
+     "p50": 0.1605990000825841,
+     "p95": 0.36989139998695464,
+     "p99": 4.182097279863227,
+     "max": 4.541274000075646
+    }
+   },
+   "attack:command_injection": {
+    "sent": 324,
+    "received": 324,
+    "lost": 0,
+    "transit_ms": {
+     "n": 324,
+     "p50": 0.14959850068407832,
+     "p95": 0.29877804945499525,
+     "p99": 1.3180089493744072,
+     "max": 4.421401000399783
+    }
+   },
+   "gap": {
+    "sent": 6168,
+    "received": 6168,
+    "lost": 0,
+    "transit_ms": {
+     "n": 6168,
+     "p50": 0.1642530000935949,
+     "p95": 0.30275930021161906,
+     "p99": 0.49515557017002704,
+     "max": 4.321848000472528
+    }
+   },
+   "probe:command_injection": {
+    "sent": 153,
+    "received": 153,
+    "lost": 0,
+    "transit_ms": {
+     "n": 153,
+     "p50": 0.1673400001891423,
+     "p95": 0.27843600000778684,
+     "p99": 0.9626043200478218,
+     "max": 3.981216999818571
+    }
+   },
+   "attack:replay": {
+    "sent": 333,
+    "received": 333,
+    "lost": 0,
+    "transit_ms": {
+     "n": 333,
+     "p50": 0.15159600025071995,
+     "p95": 0.2740080002695322,
+     "p99": 0.4130724797505536,
+     "max": 0.48257199978252174
+    }
+   },
+   "probe:replay": {
+    "sent": 160,
+    "received": 160,
+    "lost": 0,
+    "transit_ms": {
+     "n": 160,
+     "p50": 0.16876400059118168,
+     "p95": 0.288472549391372,
+     "p99": 0.3878551304205756,
+     "max": 0.40951000028144335
+    }
+   },
+   "attack:flooding": {
+    "sent": 337,
+    "received": 337,
+    "lost": 0,
+    "transit_ms": {
+     "n": 337,
+     "p50": 0.1440919995729928,
+     "p95": 0.3137647996481973,
+     "p99": 0.9891253603200243,
+     "max": 2.2933820000616834
+    }
+   },
+   "attack:spoofed_sysid": {
+    "sent": 333,
+    "received": 333,
+    "lost": 0,
+    "transit_ms": {
+     "n": 333,
+     "p50": 0.16326699915225618,
+     "p95": 0.28564840013132187,
+     "p99": 0.3968601998349186,
+     "max": 0.5244209996817517
+    }
+   },
+   "probe:spoofed_sysid": {
+    "sent": 160,
+    "received": 160,
+    "lost": 0,
+    "transit_ms": {
+     "n": 160,
+     "p50": 0.17526549981994322,
+     "p95": 0.33360149968757474,
+     "p99": 0.4252313098004376,
+     "max": 1.2711190001937211
+    }
+   },
+   "attack:gps_tampering": {
+    "sent": 324,
+    "received": 324,
+    "lost": 0,
+    "transit_ms": {
+     "n": 324,
+     "p50": 0.1703464999991411,
+     "p95": 0.3094818500812837,
+     "p99": 1.1727812395292765,
+     "max": 2.7627649997157278
+    }
+   },
+   "probe:gps_tampering": {
+    "sent": 167,
+    "received": 167,
+    "lost": 0,
+    "transit_ms": {
+     "n": 167,
+     "p50": 0.18005699985224055,
+     "p95": 0.3149444004520772,
+     "p99": 0.3712335195268679,
+     "max": 0.41923300068447134
+    }
+   },
+   "attack:param_tampering": {
+    "sent": 304,
+    "received": 304,
+    "lost": 0,
+    "transit_ms": {
+     "n": 304,
+     "p50": 0.1521489998594916,
+     "p95": 0.2596554000319884,
+     "p99": 0.307400520077863,
+     "max": 0.5557079994105152
+    }
+   },
+   "probe:param_tampering": {
+    "sent": 130,
+    "received": 130,
+    "lost": 0,
+    "transit_ms": {
+     "n": 130,
+     "p50": 0.17196650014739134,
+     "p95": 0.2806026499001746,
+     "p99": 0.3952462702181943,
+     "max": 0.671982999847387
+    }
+   },
+   "attack:mission_tampering": {
+    "sent": 186,
+    "received": 186,
+    "lost": 0,
+    "transit_ms": {
+     "n": 186,
+     "p50": 0.1718885000627779,
+     "p95": 0.2939045002676721,
+     "p99": 0.3758747001484159,
+     "max": 1.5651840003556572
+    }
+   },
+   "attack:telemetry_tampering": {
+    "sent": 336,
+    "received": 336,
+    "lost": 0,
+    "transit_ms": {
+     "n": 336,
+     "p50": 0.18434850017001736,
+     "p95": 0.3747272494365461,
+     "p99": 0.6260947502141785,
+     "max": 1.001587000246218
+    }
+   },
+   "probe:telemetry_tampering": {
+    "sent": 168,
+    "received": 168,
+    "lost": 0,
+    "transit_ms": {
+     "n": 168,
+     "p50": 0.15367249989139964,
+     "p95": 0.2900839005178568,
+     "p99": 0.3803708501709491,
+     "max": 0.8322759995280649
+    }
+   },
+   "outage:redis": {
+    "sent": 448,
+    "received": 448,
+    "lost": 0,
+    "transit_ms": {
+     "n": 448,
+     "p50": 0.18644850024429616,
+     "p95": 0.3193406498667172,
+     "p99": 3.843132780439178,
+     "max": 20.131258000219532
+    }
+   },
+   "recovery:redis": {
+    "sent": 490,
+    "received": 490,
+    "lost": 0,
+    "transit_ms": {
+     "n": 490,
+     "p50": 0.1923059999171528,
+     "p95": 0.3221915499580064,
+     "p99": 0.5417954999938956,
+     "max": 2.550070000324922
+    }
+   },
+   "outage:backend": {
+    "sent": 584,
+    "received": 584,
+    "lost": 0,
+    "transit_ms": {
+     "n": 584,
+     "p50": 0.15748850046293228,
+     "p95": 0.32394075019510643,
+     "p99": 0.7404415400287655,
+     "max": 4.3796110003313515
+    }
+   },
+   "recovery:backend": {
+    "sent": 488,
+    "received": 488,
+    "lost": 0,
+    "transit_ms": {
+     "n": 488,
+     "p50": 0.17457400008424884,
+     "p95": 0.34301139967283234,
+     "p99": 0.8156254901587078,
+     "max": 2.2183210003277054
+    }
+   },
+   "outage:ml": {
+    "sent": 550,
+    "received": 550,
+    "lost": 0,
+    "transit_ms": {
+     "n": 550,
+     "p50": 0.1603790001354355,
+     "p95": 0.31112925021261606,
+     "p99": 0.5003250394656786,
+     "max": 6.160273000205052
+    }
+   },
+   "recovery:ml": {
+    "sent": 490,
+    "received": 490,
+    "lost": 0,
+    "transit_ms": {
+     "n": 490,
+     "p50": 0.13478700020641554,
+     "p95": 0.23527745020146545,
+     "p99": 0.3500824399452541,
+     "max": 1.093538000532135
+    }
+   },
+   "load": {
+    "sent": 2537,
+    "received": 2537,
+    "lost": 0,
+    "transit_ms": {
+     "n": 2537,
+     "p50": 0.13116099944454618,
+     "p95": 0.7108274001438973,
+     "p99": 2.904603760071027,
+     "max": 21.013304000007338
+    }
+   },
+   "settle": {
+    "sent": 12,
+    "received": 12,
+    "lost": 0,
+    "transit_ms": {
+     "n": 12,
+     "p50": 0.1373545001115417,
+     "p95": 2.1265284499804666,
+     "p99": 3.981445689996692,
+     "max": 4.445175000000745
+    }
+   }
+  },
+  "sent": 16005,
+  "lost": 0,
+  "schedule_restarts": 0
+ },
+ "approvals": [
+  {
+   "attack_type": "command_injection",
+   "run": 0,
+   "approval_id": "b24993a9-7837-42b5-8365-9758962fc3af",
+   "alert_id": "7d8cdc29-2e4a-5545-9ce1-96ddad8bceeb",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15000,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.06230449676513672,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "replay",
+   "run": 1,
+   "approval_id": "e2a58b7c-18c4-4e51-a266-5082600539f5",
+   "alert_id": "924a3ec1-3525-5146-88ef-879e557fec8f",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15001,
+    "sys_id": 255
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.06948280334472656,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "flooding",
+   "run": 2,
+   "outcome": "no agent request",
+   "agent": [
+    {
+     "alert_id": "acc70b86-7743-5a8d-9ace-16f37461d92d",
+     "status": "completed",
+     "decision": "monitor",
+     "notes": [
+      "Decision: monitor"
+     ]
+    },
+    {
+     "alert_id": "0e617390-5945-5611-b1bf-f7860c7f6e12",
+     "status": "completed",
+     "decision": "monitor",
+     "notes": [
+      "Decision: monitor"
+     ]
+    }
+   ]
+  },
+  {
+   "attack_type": "spoofed_sysid",
+   "run": 3,
+   "approval_id": "8660e03b-3f36-4464-ba3f-dfe9c5ca5033",
+   "alert_id": "8bd06e93-31e1-5cb4-b88c-95b0d55d78f6",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15003,
+    "sys_id": 255
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.0578916072845459,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "gps_tampering",
+   "run": 4,
+   "approval_id": "dfba2e14-e6e2-4d4f-9251-ec2de4025c14",
+   "alert_id": "81ba70e1-6902-5387-933b-e9eadfd8daa3",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15004,
+    "sys_id": 1
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.05579638481140137,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "param_tampering",
+   "run": 5,
+   "approval_id": "c0c7eeb6-d5dc-4fa8-9a25-ef4c061aefa9",
+   "alert_id": "947043e8-afca-5a93-a7a2-1014b5e95208",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15005,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.055867671966552734,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "mission_tampering",
+   "run": 6,
+   "approval_id": "d4180967-ab00-4cc6-a425-c90df0842be1",
+   "alert_id": "b9eb0111-9e8c-503e-a47d-bbb9b4493bb1",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15006,
+    "sys_id": 40
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.07468533515930176,
+   "outcome": "approved"
+  },
+  {
+   "attack_type": "telemetry_tampering",
+   "run": 7,
+   "approval_id": "9b7ac87c-21c2-4a1c-9133-9b85616dc03a",
+   "alert_id": "cad118ed-c047-552c-9de5-b730434d8d21",
+   "target": {
+    "src_ip": "127.0.0.1",
+    "src_port": 15007,
+    "sys_id": 1
+   },
+   "target_is_attacker": true,
+   "published": true,
+   "applied_s": 0.0692603588104248,
+   "outcome": "approved"
+  }
+ ],
+ "probes": [
+  {
+   "attack_type": "command_injection",
+   "run": 0,
+   "probe": {
+    "planned": {
+     "index": 100001,
+     "attack_type": "command_injection",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15000,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "d64b9c50-9e9f-4312-8b8c-3a38de01905d",
+    "wall_start": 1796415839.087319,
+    "wall_end": 1796415840.8964114,
+    "packets": 10,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 10,
+   "blocked": 10.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "replay",
+   "run": 1,
+   "probe": {
+    "planned": {
+     "index": 100002,
+     "attack_type": "replay",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15001,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "39d4ad17-a5e2-4067-a1a2-09d09e669c2f",
+    "wall_start": 1796415848.975977,
+    "wall_end": 1796415850.8773,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 20,
+   "blocked": 20.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "spoofed_sysid",
+   "run": 3,
+   "probe": {
+    "planned": {
+     "index": 100003,
+     "attack_type": "spoofed_sysid",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15003,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "4ae08cb0-4423-44c9-a671-b57cd551c462",
+    "wall_start": 1796415886.1606672,
+    "wall_end": 1796415888.0724165,
+    "packets": 5,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 5,
+   "blocked": 5.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "gps_tampering",
+   "run": 4,
+   "probe": {
+    "planned": {
+     "index": 100004,
+     "attack_type": "gps_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15004,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "b893a470-4969-4268-aea0-c22930cb985c",
+    "wall_start": 1796415896.072192,
+    "wall_end": 1796415898.0512097,
+    "packets": 11,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 11,
+   "blocked": 11.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "param_tampering",
+   "run": 5,
+   "probe": {
+    "planned": {
+     "index": 100005,
+     "attack_type": "param_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15005,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "74038828-bc18-4636-9f82-45e191d34d63",
+    "wall_start": 1796415905.8140118,
+    "wall_end": 1796415907.3505683,
+    "packets": 4,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 4,
+   "blocked": 4.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "mission_tampering",
+   "run": 6,
+   "probe": {
+    "planned": {
+     "index": 100006,
+     "attack_type": "mission_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15006,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "d005b9fc-3905-4561-996e-9c26dbd08e73",
+    "wall_start": 1796415913.7556758,
+    "wall_end": 1796415913.7565796,
+    "packets": 3,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 3,
+   "blocked": 3.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  },
+  {
+   "attack_type": "telemetry_tampering",
+   "run": 7,
+   "probe": {
+    "planned": {
+     "index": 100007,
+     "attack_type": "telemetry_tampering",
+     "repeat": 0,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 15007,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "9e90c1a5-7ac1-4493-8f1a-fdadd33bfd62",
+    "wall_start": 1796415921.9312203,
+    "wall_end": 1796415923.9169574,
+    "packets": 21,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "sent": 21,
+   "blocked": 21.0,
+   "attacker_frames_delivered": 0,
+   "alerts_during_probe": 0
+  }
+ ],
+ "resilience": [
+  {
+   "service": "redis",
+   "restart_s": 0.2015376091003418,
+   "outage": [
+    1796415924.955784,
+    1796415930.2585065
+   ],
+   "sensor_publish_dropped": 295.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100008,
+     "attack_type": "command_injection",
+     "repeat": 900,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20000,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "3889a3a6-e9ca-45c0-8501-0d9bb63e14bd",
+    "wall_start": 1796415932.2943277,
+    "wall_end": 1796415936.1222837,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "recovery": {
+    "index": 100008,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 287.7471446990967,
+    "first_correct_ms": 287.7471446990967,
+    "first_ml_ms": null,
+    "ws_ms": 324.5718479156494,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "f576a6bf-0798-536a-8e94-664532c2545a",
+     "c07ff077-8483-5be9-b2b7-997c5a8c4271"
+    ],
+    "types_seen": [
+     "command_injection",
+     "telemetry_tampering"
+    ]
+   }
+  },
+  {
+   "service": "backend",
+   "restart_s": 1.6195499897003174,
+   "outage": [
+    1796415941.1224656,
+    1796415947.9924126
+   ],
+   "sensor_publish_dropped": 0.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100009,
+     "attack_type": "command_injection",
+     "repeat": 901,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20001,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "37caef94-eb36-4421-b760-9cd1bed9986d",
+    "wall_start": 1796415950.0282898,
+    "wall_end": 1796415953.8548913,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "recovery": {
+    "index": 100009,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 1.177072525024414,
+    "first_correct_ms": 1.177072525024414,
+    "first_ml_ms": null,
+    "ws_ms": 67.1083927154541,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "f7c4557b-3ab1-5d9a-a155-452eac741080",
+     "b48cdd28-47d4-5489-b354-05e48949b97a"
+    ],
+    "types_seen": [
+     "command_injection",
+     "telemetry_tampering"
+    ]
+   }
+  },
+  {
+   "service": "ml",
+   "restart_s": 1.00429368019104,
+   "outage": [
+    1796415958.8550725,
+    1796415965.3602993
+   ],
+   "sensor_publish_dropped": 0.0,
+   "recovery_run": {
+    "planned": {
+     "index": 100010,
+     "attack_type": "command_injection",
+     "repeat": 902,
+     "param_set": 0,
+     "seed": 7000,
+     "target_sys_id": 1,
+     "attacker_port": 20002,
+     "attacker_sys_id": 40,
+     "rate_hz": null
+    },
+    "run_id": "226bdd14-d93f-4af1-aa12-90a2a6b1c503",
+    "wall_start": 1796415967.3961267,
+    "wall_end": 1796415971.2225337,
+    "packets": 20,
+    "error": "",
+    "label_start": null,
+    "label_end": null
+   },
+   "recovery": {
+    "index": 100010,
+    "attack_type": "command_injection",
+    "detected_any": true,
+    "detected_correct": true,
+    "detected_ml": false,
+    "first_any_ms": 0.3612041473388672,
+    "first_correct_ms": 0.3612041473388672,
+    "first_ml_ms": null,
+    "ws_ms": 99.43747520446777,
+    "first_type": "command_injection",
+    "alert_ids": [
+     "9c141259-ffbb-5e1b-acd4-ea2ccacb5b1c",
+     "ed10388b-0dfb-5946-9940-96557f46cfd6"
+    ],
+    "types_seen": [
+     "command_injection",
+     "telemetry_tampering"
+    ]
+   }
+  }
+ ],
+ "load": {
+  "start": 1796415979.2925518,
+  "end": 1796416009.4926214,
+  "rate_hz_target": 1200.0,
+  "flood_packets": 36005,
+  "flood_rate_hz": 1192.2199153399913,
+  "run": {
+   "planned": {
+    "index": 100011,
+    "attack_type": "flooding",
+    "repeat": 950,
+    "param_set": 0,
+    "seed": 7000,
+    "target_sys_id": 1,
+    "attacker_port": 21000,
+    "attacker_sys_id": 40,
+    "rate_hz": 1200.0
+   },
+   "run_id": "5c069b57-7da0-480d-810f-26a07f46cd5a",
+   "wall_start": 1796415979.2925627,
+   "wall_end": 1796416009.492528,
+   "packets": 36005,
+   "error": "",
+   "label_start": null,
+   "label_end": null
+  },
+  "clients": [
+   {
+    "name": "monitor",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.06976127624512,
+     "p95": 103.24358940124512,
+     "p99": 106.88591003417969,
+     "max": 127.87818908691406
+    },
+    "within_20ms_share": 0.9900332225913622,
+    "dropped_total": 0,
+    "messages_total": 51625,
+    "reconnects": 14,
+    "errors": [
+     "1796415941.197 ConnectionClosedError: received 1012 (service restart); then sent 1012 (service restart)",
+     "1796415941.699 ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 39931)",
+     "1796415942.200 ConnectionRefusedError: [Errno 111] Connect call failed ('127.0.0.1', 39931)"
+    ]
+   },
+   {
+    "name": "load-0",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.00348091125488,
+     "p95": 100.99291801452637,
+     "p99": 102.43844985961914,
+     "max": 114.8672103881836
+    },
+    "within_20ms_share": 0.9966777408637874,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-1",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.0063419342041,
+     "p95": 102.05316543579102,
+     "p99": 106.13107681274414,
+     "max": 111.47785186767578
+    },
+    "within_20ms_share": 0.9966777408637874,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-2",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.02756118774414,
+     "p95": 101.51433944702148,
+     "p99": 103.16753387451172,
+     "max": 111.41562461853027
+    },
+    "within_20ms_share": 0.9966777408637874,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-3",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.01492500305176,
+     "p95": 103.59668731689453,
+     "p99": 106.91046714782715,
+     "max": 127.85506248474121
+    },
+    "within_20ms_share": 0.9900332225913622,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-4",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.03089904785156,
+     "p95": 101.36294364929199,
+     "p99": 102.27560997009277,
+     "max": 111.23776435852051
+    },
+    "within_20ms_share": 0.9966777408637874,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-5",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.03018379211426,
+     "p95": 102.55837440490723,
+     "p99": 106.70065879821777,
+     "max": 128.03936004638672
+    },
+    "within_20ms_share": 0.9900332225913622,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-6",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 100.0058650970459,
+     "p95": 101.74179077148438,
+     "p99": 105.95846176147461,
+     "max": 111.3579273223877
+    },
+    "within_20ms_share": 0.9966777408637874,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   },
+   {
+    "name": "load-7",
+    "slow": false,
+    "frames": 302,
+    "interval_ms": {
+     "n": 301,
+     "p50": 99.9908447265625,
+     "p95": 104.10952568054199,
+     "p99": 107.06758499145508,
+     "max": 127.98309326171875
+    },
+    "within_20ms_share": 0.9900332225913622,
+    "dropped_total": 0,
+    "messages_total": 39056,
+    "reconnects": 0,
+    "errors": []
+   }
+  ],
+  "slow_client": {
+   "name": "load-slow",
+   "slow": true,
+   "frames": 29,
+   "interval_ms": {
+    "n": 28,
+    "p50": 203.3231258392334,
+    "p95": 2990.5352234840393,
+    "p99": 3101.477599143982,
+    "max": 3129.2757987976074
+   },
+   "within_20ms_share": 0.0,
+   "dropped_total": 0,
+   "messages_total": 1569,
+   "reconnects": 0,
+   "errors": []
+  },
+  "sensor_forwarded": 38802.0,
+  "sensor_published": 38802.0,
+  "sensor_publish_dropped": 0.0,
+  "server_dropped": 31967.0,
+  "server_disconnects": 0,
+  "detection": {
+   "index": 100011,
+   "attack_type": "flooding",
+   "detected_any": true,
+   "detected_correct": true,
+   "detected_ml": true,
+   "first_any_ms": 19.80733871459961,
+   "first_correct_ms": 117.80738830566406,
+   "first_ml_ms": 117.80738830566406,
+   "ws_ms": 211.80224418640137,
+   "first_type": "telemetry_tampering",
+   "alert_ids": [
+    "e9aa0d52-9974-5fca-ae4d-c9c0eac4f5bf",
+    "e59d5806-1ea2-5f38-9957-be48bce103d6"
+   ],
+   "types_seen": [
+    "flooding",
+    "telemetry_tampering"
+   ]
+  }
+ },
+ "agent": {
+  "alerts": 20,
+  "investigations": 20,
+  "alerts_investigated": 20,
+  "duplicate_investigations": 0,
+  "status": {
+   "completed": 20
+  },
+  "decision": {
+   "block_sender": 17,
+   "monitor": 3
+  },
+  "provider": {
+   "reference": 20
+  },
+  "degraded_reasons": {},
+  "checker_ok": 20,
+  "checker_failed": [],
+  "checker_failed_n": 0
+ },
+ "controls": {
+  "stream_controls": 7,
+  "db_controls": 7,
+  "untraced": [],
+  "agent_requests": 17,
+  "approvals": {
+   "approved": 7,
+   "pending": 10
+  }
+ },
+ "integrity": {
+  "outages": [
+   {
+    "service": "redis",
+    "stream": 1434,
+    "db": 1434,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   },
+   {
+    "service": "backend",
+    "stream": 1857,
+    "db": 1857,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   },
+   {
+    "service": "ml",
+    "stream": 2870,
+    "db": 2870,
+    "missing": 0,
+    "duplicates": 0,
+    "missing_examples": []
+   }
+  ],
+  "messages_on_stream": 52248,
+  "messages_stored": 52248,
+  "alerts_on_stream": 20,
+  "alerts_missing_in_db": [],
+  "alerts_missing_in_db_n": 0
+ },
+ "sensor_metrics": {
+  "sensor_forwarded_total": 52527.0,
+  "sensor_blocked_total": 74.0,
+  "sensor_published_total": 52232.0,
+  "sensor_publish_dropped_total": 295.0,
+  "sensor_decode_bad_total": 0.0,
+  "sensor_pcap_packets_total": 0.0,
+  "sensor_pcap_dropped_total": 0.0,
+  "sensor_pcap_files_uploaded_total": 0.0,
+  "sensor_pcap_upload_failures_total": 0.0,
+  "sensor_pcap_files_discarded_total": 0.0,
+  "sensor_control_applied_total": 7.0,
+  "sensor_control_rejected_total": 0.0,
+  "sensor_redis_errors_total": 8.0,
+  "sensor_forward_latency_ms{quantile=\"0.5\"}": 0.027,
+  "sensor_forward_latency_ms{quantile=\"0.95\"}": 0.0522,
+  "sensor_forward_latency_ms{quantile=\"0.99\"}": 0.0843,
+  "sensor_publish_latency_ms{quantile=\"0.5\"}": 0.4619,
+  "sensor_publish_latency_ms{quantile=\"0.95\"}": 0.8508,
+  "sensor_publish_latency_ms{quantile=\"0.99\"}": 1.5456,
+  "sensor_redis_up": 1.0
+ },
+ "ml_metrics": {
+  "ml_alerts_published_command_injection_total": 3.0,
+  "ml_alerts_published_flooding_total": 6.0,
+  "ml_alerts_published_telemetry_tampering_total": 4.0,
+  "ml_windows_scored_total": 1612.0,
+  "ml_window_inference_ms{quantile=\"0.5\"}": 2.142,
+  "ml_window_inference_ms{quantile=\"0.95\"}": 3.098,
+  "ml_window_inference_ms{quantile=\"0.99\"}": 3.531,
+  "ml_model_info{model_version=\"xgb-2026-12-04-9428\"}": 1.0
+ },
+ "phases": [
+  {
+   "name": "warmup",
+   "start": 1796415822.085924,
+   "end": 1796415832.086032
+  },
+  {
+   "name": "attacks",
+   "start": 1796415832.086085,
+   "end": 1796415924.9557269,
+   "runs": 8
+  },
+  {
+   "name": "resilience:redis",
+   "start": 1796415924.955784,
+   "end": 1796415941.1224601
+  },
+  {
+   "name": "resilience:backend",
+   "start": 1796415941.1224656,
+   "end": 1796415958.8550673
+  },
+  {
+   "name": "resilience:ml",
+   "start": 1796415958.8550725,
+   "end": 1796415976.2226808
+  },
+  {
+   "name": "load",
+   "start": 1796415979.2925518,
+   "end": 1796416009.4926214
+  },
+  {
+   "name": "settle",
+   "start": 1796416012.5594206,
+   "end": 1796416012.574645,
+   "stream": 52227,
+   "stored": 52227
+  }
+ ],
+ "errors": [],
+ "ws_monitor": {
+  "frames": 1833,
+  "reconnects": 14,
+  "dropped": 0
+ },
+ "repro": {
+  "skipped": true
+ },
+ "meta": {
+  "run_id": "e2e-20261204T202337Z-3120",
+  "commit": "286f696f2e6f-dirty",
+  "started_utc": "2026-12-04 20:23",
+  "duration_s": 196.2162368297577,
+  "quick": false,
+  "target": "local",
+  "llm_provider": "reference",
+  "model_version": "xgb-2026-12-04-9428",
+  "drones": 3,
+  "runs_per_type": 1,
+  "normal_min": 0.0,
+  "attack_types": [
+   "command_injection",
+   "replay",
+   "flooding",
+   "spoofed_sysid",
+   "gps_tampering",
+   "param_tampering",
+   "mission_tampering",
+   "telemetry_tampering"
+  ],
+  "stack": {
+   "target": "local",
+   "redis": "redis-server (ACL users, AOF) on :44291",
+   "database": "sentinel_e2e_bbf86c47 (throw-away, DB_TIMESCALE=optional)",
+   "backend": "http://127.0.0.1:39931"
+  },
+  "results_file": "e2e/results/e2e-20261204T202337Z-3120.json"
+ }
+}

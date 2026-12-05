@@ -141,6 +141,11 @@ class ControlConsumer:
 
     Every sensor needs every control entry, so this is a plain XREAD, not a consumer group. If
     Redis is unavailable, existing blocks keep being enforced until they expire.
+
+    The blocking XREAD runs about once a second, so its outcome also drives ``redis_up`` (and so
+    ``/readyz``): the sensor is ready as soon as Redis answers, before any traffic, and an outage
+    shows within a second even when nothing is published. The latest Redis operation, read or
+    publish, wins.
     """
 
     def __init__(
@@ -189,10 +194,14 @@ class ControlConsumer:
             try:
                 await self.poll_once()
                 backoff = 0.5
+                if not self.metrics.redis_up:
+                    log.info("Redis available: following mav:control")
+                self.metrics.redis_up = True
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # Redis down: keep enforcing current blocks
                 self.metrics.inc("redis_errors_total")
+                self.metrics.redis_up = False
                 log.warning("control consumer: Redis unavailable", extra={"error": str(exc)[:200]})
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), timeout=backoff)

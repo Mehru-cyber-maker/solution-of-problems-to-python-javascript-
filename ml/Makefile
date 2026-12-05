@@ -3,6 +3,9 @@ PYTHON ?= python
 DATA ?= ../data/synth
 DATASET ?= ../data/dataset.parquet
 MODEL ?= ../models/current
+REPORT ?= ../docs/evaluation.md
+FIGURES ?= ../docs/img/eval
+CARD ?= ../docs/dataset_card.md
 
 .PHONY: lint test fmt bench data dataset train evaluate pipeline
 lint:
@@ -23,10 +26,10 @@ data:
 	$(PYTHON) ../scripts/make_labelled_dataset.py --out $(DATA)
 dataset:
 	$(PYTHON) -m ml build-dataset --messages $(DATA)/messages.jsonl.gz --labels $(DATA)/labels.jsonl \
-		--out $(DATASET) --card ../docs/dataset_card.md
+		--out $(DATASET) --card $(CARD)
 train:
 	$(PYTHON) -m ml train --dataset $(DATASET) --out $(MODEL)
 evaluate:
 	$(PYTHON) -m ml evaluate --dataset $(DATASET) --model $(MODEL) --labels $(DATA)/labels.jsonl \
-		--messages $(DATA)/messages.jsonl.gz --report ../docs/evaluation.md --figures ../docs/img/eval
+		--messages $(DATA)/messages.jsonl.gz --report $(REPORT) --figures $(FIGURES)
 pipeline: data dataset train evaluate

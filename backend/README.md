@@ -91,6 +91,10 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
   - The server-side refusal fallback (beta) is on by default; set `ANTHROPIC_SERVER_FALLBACK=off`
     to disable it.
   - `LLM_PROVIDER=none` with `LLM_FALLBACK=none` gives deterministic reports only.
+  - `LLM_PROVIDER=reference` runs the rule-based reference analyst of the eval set
+    (`agent/llm/reference_llm.py`) offline, through the same guardrails, checker and approvals.
+    `make e2e` and key-less demos use it. Runs record provider `reference`, so they are never
+    mistaken for a language model.
 - **Evals:** `make -C backend eval` (offline; writes `docs/evals/`) and `make -C backend eval-live`
   (real API calls). See `agent/evals/README.md`.
 

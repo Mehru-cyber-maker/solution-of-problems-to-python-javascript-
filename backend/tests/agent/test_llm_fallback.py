@@ -223,6 +223,9 @@ def test_build_llm_and_config_validation() -> None:
     single = build_llm(AgentConfig(provider="ollama", fallback="ollama"), env={})
     assert single is not None
     assert single.name == "ollama"
+    offline = build_llm(AgentConfig(provider="reference", fallback="none"), env={})
+    assert offline is not None
+    assert offline.name == "reference"
     cfg = AgentConfig.from_env(
         {"LLM_PROVIDER": "OLLAMA", "LLM_FALLBACK": "none", "AGENT_MAX_STEPS": "5"}
     )
@@ -260,3 +263,16 @@ def test_cost_line_and_prices() -> None:
     assert cost_usd("anthropic", "my-model", Usage(1_000_000, 0), custom) == 1.0
     with pytest.raises(ValueError, match="need"):
         load_prices('{"m": [1, 2]}')
+
+
+async def test_reference_provider_answers_offline_and_keeps_nothing() -> None:
+    """LLM_PROVIDER=reference (Phase 7 e2e, key-less demos): labelled, free, stateless."""
+    from agent.llm.base import LlmRequest, UserTurn
+    from agent.llm.reference_llm import ReferenceLlm
+
+    llm = ReferenceLlm()
+    req = LlmRequest(system="Sentinel", turns=[UserTurn("no evidence here")], tools=[])
+    out = await llm.complete(req)
+    assert (out.provider, out.model) == ("reference", "reference-1")
+    assert out.usage.input_tokens == out.usage.output_tokens == 0
+    assert vars(llm) == {}  # no request history in a long-running backend
