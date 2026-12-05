@@ -19,8 +19,8 @@ container, CI) this script stands in for PX4 + QGroundControl + the proxy:
 * attack runs overlay the exact packets of ``attacks.dataset.build_scenarios`` (same generators and
   seeds as the live runner) on that traffic and write the matching ``mav:labels`` entries;
 * after them, ``--hard-sessions N`` training-only sessions per hard-case family (ADR-0018):
-  continuous-session spoofing, replay variants, replays of frames really sent in the session, and
-  manoeuvring normal flight. The manifest marks them ``train_only``; the split never tests on them,
+  continuous-session spoofing, replay variants, replays of frames really sent in the session,
+  manoeuvring normal flight, and busy-GCS normal traffic (mission uploads, commands, restarts). The manifest marks them ``train_only``; the split never tests on them,
   and every original session stays byte-identical.
 
 Every datagram is decoded by the sensor's own Decoder, so message lines are what
@@ -45,7 +45,7 @@ import random
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +59,8 @@ from attacks.scenarios import AttackerSpec, PhaseSpec
 from dronenet_common import AttackType, Direction, Label, LabelPhase, streams
 from sensor.decode import Decoder, RawPacket
 
-GENERATOR_VERSION = 2  # 2: training-only hard-case sessions (ADR-0018); originals unchanged
+# 2: training-only hard-case sessions (ADR-0018); 3: + gcs_busy hard negatives. Originals unchanged.
+GENERATOR_VERSION = 3
 T0 = 1_764_756_000.0  # 2025-12-03T10:00:00Z
 NS = uuid.UUID("6f1d6b0e-6a8e-4f7e-9a51-3d5c2b7e0c11")  # uuid5 namespace: deterministic IDs
 HOST = "127.0.0.1"
@@ -628,7 +629,16 @@ class StreamIds:
 
 
 # ── training-only hard cases (Phase 9-2, ADR-0018) ─────────────────────────────────────────────
-HARD_FAMILIES = ("spoof_continuous", "replay_variant", "replay_session_frames", "manoeuvre")
+HARD_FAMILIES = (
+    "spoof_continuous",
+    "replay_variant",
+    "replay_session_frames",
+    "manoeuvre",
+    "gcs_busy",  # appended last: the other families keep their ports
+)
+# gcs_busy: a normal session in which the real GCS uploads missions, sends commands and restarts -
+# the legitimate counterpart of replay_session_frames' re-sent GCS commands (hard negatives).
+GCS_BUSY = {"p_mission_upload": 1.0, "p_commands": 1.0, "p_gcs_restart": 0.5, "p_param_set": 0.5}
 COMMAND_MSGS = frozenset(
     {"COMMAND_LONG", "COMMAND_INT", "SET_MODE", "PARAM_SET", "MISSION_COUNT", "MISSION_ITEM_INT"}
 )
@@ -675,6 +685,8 @@ def hard_case(
     - ``replay_session_frames``: frames really sent earlier in the session - the GCS's commands,
       or the drone's own telemetry - re-sent from a foreign endpoint.
     - ``manoeuvre``: normal flight that accelerates, turns and climbs (no attack).
+    - ``gcs_busy``: normal traffic in which the real GCS uploads missions, sends commands and
+      restarts (no attack): the legitimate twin of a replay of the session's GCS commands.
     """
     r = rng_for("hard", family, k)
     seed = 100 + k
@@ -692,6 +704,11 @@ def hard_case(
             manoeuvre=True,
         )
         return session, simulate(session, [], opts), []
+    if family == "gcs_busy":
+        session = Session(
+            "normal", t, opts.normal_s, seed=2000 + k, train_only=True, hard_case=family
+        )
+        return session, simulate(session, [], replace(opts, **GCS_BUSY)), []
 
     prelude = r.uniform(20.0, 60.0) if family == "spoof_continuous" else r.uniform(10.0, 40.0)
     if family in ("spoof_continuous", "replay_variant"):

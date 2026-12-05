@@ -22,7 +22,7 @@
    so the rule and the model use one implementation (no train/serve skew). A window without the needed
    pair of messages gets 0.
 2. **Hard-case sessions** in `scripts/make_labelled_dataset.py` (generator version 2,
-   `--hard-sessions N`, default 12 per family; `--mini` builds none). There are four families:
+   `--hard-sessions N`, default 12 per family; `--mini` builds none). There are five families:
    - `spoof_continuous`: 20–40 s of spoofed HEARTBEATs at 1, 2 or 4 Hz, under the GCS identity, the
      target drone's identity, or another drone's identity, inside a long, busy session (GCS restarts,
      parameter downloads, monitors) with a 20–60 s prelude.
@@ -33,6 +33,15 @@
    - `manoeuvre`: normal flight with smoothed acceleration, turns and climbs. Pitch and roll follow from
      the acceleration and the turn rate; throttle and battery sag follow the effort. Every GPS, physics
      and baseline signal stays inside real limits, and no fast-path rule fires on it.
+   - `gcs_busy` (generator version 3): normal traffic in which the real GCS always uploads missions and
+     sends commands, and often restarts. It is the legitimate twin of `replay_session_frames`.
+
+     It was added after the first retrain, on evidence from the **validation** split, not the test set.
+     That model called 5 validation windows of legitimate mission uploads and commands `replay`. The
+     cause was the balance of the training data: the new replays of the session's own GCS commands
+     added about 3× more replay windows with "commands + sequence numbers going backwards", but no
+     extra legitimate windows of that shape. The first retrain's test results are kept and reported
+     next to the final ones in `docs/evaluation.md`.
 
    All of it is MAVLink-level traffic on localhost in the synthetic builder; nothing is transmitted.
 3. **The held-out test set does not change.**
