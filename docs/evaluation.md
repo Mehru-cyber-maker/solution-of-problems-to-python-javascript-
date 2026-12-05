@@ -8,11 +8,11 @@
 
 | Item | Value |
 |---|---|
-| Commit | `20b7afc8d672` |
-| MLflow run | `9f38cc9b9ab34f3ea934cfa41c8e5219` |
-| Model version | `xgb-2026-12-04-9428` (anomaly: `iforest-2026-12-04-9428`) |
-| Dataset hash | `98ccb8ba2963aba0413af53b512135e16a524dbece9a05f99ced441b77010e9d` |
-| Thresholds (from calibration split) | XGBoost attack prob. ≥ 0.5000; IsoForest score ≥ 0.7721 |
+| Commit | `6ee614eeb795-dirty` |
+| MLflow run | `03055df8fc784cbcb91e1dc12f99668f` |
+| Model version | `xgb-2026-12-05-1ce0` (anomaly: `iforest-2026-12-05-1ce0`) |
+| Dataset hash | `d68948458cd40787f790e8bd4e80a1d5f5eef0fe8273790d7f0f9802bd3f808a` |
+| Thresholds (from calibration split) | XGBoost attack prob. ≥ 0.5000; IsoForest score ≥ 0.7525 |
 | Test set | 48 held-out attack runs (seeds [4, 5]), 2.985 drone-hours of held-out normal flight, 134,964 windows |
 
 All metrics are on **held-out runs only** (run-level, time-aware split; FR-17). See `docs/dataset_card.md` for the data and `ml/model_card.md` for the models.
@@ -21,17 +21,19 @@ All metrics are on **held-out runs only** (run-level, time-aware split; FR-17). 
 
 | ID | Metric | Target | Result | |
 |---|---|---|---|---|
-| M-1 | Macro-F1, 9 classes (window level) | ≥ 0.90 | 0.989 | ✅ met |
-| M-2 | Recall `command_injection` | ≥ 0.95 | 0.982 | ✅ met |
+| M-1 | Macro-F1, 9 classes (window level) | ≥ 0.90 | 0.980 | ✅ met |
+| M-2 | Recall `command_injection` | ≥ 0.95 | 0.953 | ✅ met |
 | M-2 | Recall `param_tampering` | ≥ 0.95 | 1.000 | ✅ met |
 | M-2 | Recall `mission_tampering` | ≥ 0.95 | 1.000 | ✅ met |
-| M-3 | Lowest per-class F1 | ≥ 0.80 | 0.968 | ✅ met |
-| M-4 | False alarms per hour of normal flight | ≤ 1 | 0.00 (95 % upper bound 1.00; 2.985 h) | ✅ met |
+| M-3 | Lowest per-class F1 | ≥ 0.80 | 0.936 | ✅ met |
+| M-4 | False alarms per hour of normal flight | ≤ 1 | 0.34 (95 % upper bound 1.59; 2.985 h) | ✅ met |
 | M-5 | Detection latency p95 (fast path + models) | < 500 ms | 101 ms | ✅ met |
 | M-5 | Detection latency p99 | < 1 s | 101 ms | ✅ met |
 | M-5 | Fast-path p95, rule (a) unknown sys_id command (18 runs) | < 200 ms | 1 ms | ✅ met |
 | M-5 | Fast-path p95, rule (b) one sys_id, two endpoints (22 runs) | < 200 ms | 979 ms | ❌ not met |
-| M-6 | ML macro-F1 > baseline | higher | 0.989 vs 0.425 | ✅ met |
+| M-5 | Fast-path p95, rule (c) telemetry physics (6 runs) | < 200 ms | 1 ms | ✅ met |
+| M-5 | Fast-path p95, rule (d) replayed command (6 runs) | < 200 ms | 801 ms | ❌ not met |
+| M-6 | ML macro-F1 > baseline | higher | 0.980 vs 0.425 | ✅ met |
 
 Latency here is measured in data time: from the label `start` to the close of the first alerted 1 s window (100 ms hop) or the first fast-path hit. Compute time per window is measured separately by `make -C ml bench` (NFR-4), and end-to-end latency across services in Phase 7.
 
@@ -42,25 +44,25 @@ Fast-path rule (a) fires on the attacker's first command. Rule (b) needs the leg
 | Method | Macro-F1 | Accuracy | Attack windows alerted | Normal windows alerted | False alarms / h |
 |---|---|---|---|---|---|
 | Rule baseline | 0.425 | 0.957 | 0.882 | 0.02515 | 9.38 |
-| XGBoost alone | 0.989 | 0.999 | 0.993 | 0.00003 | 0.00 |
-| **Sentinel policy** (XGBoost, else IsoForest) | 0.989 | 0.999 | 0.996 | 0.00021 | 0.00 |
-| Isolation Forest alone (binary) | n/a | n/a | 0.103 | n/a | 0.00 |
+| XGBoost alone | 0.982 | 0.999 | 0.992 | 0.00016 | 0.34 |
+| **Sentinel policy** (XGBoost, else IsoForest) | 0.980 | 0.999 | 0.994 | 0.00025 | 0.34 |
+| Isolation Forest alone (binary) | n/a | n/a | 0.135 | n/a | 0.00 |
 
-Isolation Forest alone: precision 0.956, recall 0.103, F1 0.186, ROC-AUC 0.981 (attack vs. normal). In the policy, 4,842 test windows were alerted by XGBoost and 35 by the Isolation Forest.
+Isolation Forest alone: precision 0.981, recall 0.135, F1 0.237, ROC-AUC 0.983 (attack vs. normal). In the policy, 4,855 test windows were alerted by XGBoost and 22 by the Isolation Forest.
 
 ## Per-class results — Sentinel policy
 
 | Class | Precision | Recall | F1 | ROC-AUC | Support | Baseline F1 |
 |---|---|---|---|---|---|---|
 | normal | 1.000 | 1.000 | 1.000 | 1.000 | 130,093 | 0.985 |
-| command_injection | 0.960 | 0.982 | 0.971 | 1.000 | 654 | 0.488 |
-| replay | 0.944 | 0.998 | 0.970 | 1.000 | 656 | 0.780 |
-| flooding | 0.998 | 0.991 | 0.995 | 1.000 | 660 | 0.111 |
-| spoofed_sysid | 0.995 | 0.942 | 0.968 | 1.000 | 642 | 0.463 |
-| gps_tampering | 1.000 | 1.000 | 1.000 | 1.000 | 654 | 0.997 |
+| command_injection | 0.958 | 0.953 | 0.956 | 1.000 | 654 | 0.488 |
+| replay | 0.879 | 1.000 | 0.936 | 1.000 | 656 | 0.780 |
+| flooding | 0.997 | 0.979 | 0.988 | 1.000 | 660 | 0.111 |
+| spoofed_sysid | 0.997 | 0.922 | 0.958 | 1.000 | 642 | 0.463 |
+| gps_tampering | 1.000 | 0.992 | 0.996 | 1.000 | 654 | 0.997 |
 | param_tampering | 1.000 | 1.000 | 1.000 | 1.000 | 645 | 0.000 |
 | mission_tampering | 1.000 | 1.000 | 1.000 | 1.000 | 300 | 0.000 |
-| telemetry_tampering | 1.000 | 0.988 | 0.994 | 1.000 | 660 | 0.000 |
+| telemetry_tampering | 1.000 | 0.977 | 0.989 | 1.000 | 660 | 0.000 |
 
 ![Confusion matrix, Sentinel policy](img/eval/confusion_policy.png)
 
@@ -76,8 +78,8 @@ Alerted windows of one drone and predicted type within 10 s count as one episode
 |---|---|---|---|---|---|
 | Rule baseline | 966 | 28 | 9.38 | 12.86 | command_injection: 2, flooding: 26 |
 | Isolation Forest | 0 | 0 | 0.00 | 1.00 | n/a |
-| XGBoost | 0 | 0 | 0.00 | 1.00 | n/a |
-| Sentinel policy | 0 | 0 | 0.00 | 1.00 | n/a |
+| XGBoost | 10 | 1 | 0.34 | 1.59 | command_injection: 1 |
+| Sentinel policy | 10 | 1 | 0.34 | 1.59 | command_injection: 1 |
 | Fast-path rules | n/a | 0 | 0.00 | 1.00 | n/a |
 
 ## Detection latency per held-out run
@@ -85,28 +87,28 @@ Alerted windows of one drone and predicted type within 10 s count as one episode
 | Detector | Runs detected | p50 ms | p95 ms | p99 ms | max ms |
 |---|---|---|---|---|---|
 | Rule baseline (any alert) | 47/48 | 1 | 811 | 5869 | 10101 |
-| Sentinel policy (any alert) | 48/48 | 1 | 101 | 254 | 301 |
-| Sentinel policy (correct type) | 48/48 | 1 | 166 | 301 | 301 |
-| Fast-path rules (any alert) | 40/48 | 3 | 979 | 1635 | 2054 |
+| Sentinel policy (any alert) | 48/48 | 1 | 101 | 301 | 301 |
+| Sentinel policy (correct type) | 48/48 | 1 | 301 | 407 | 501 |
+| Fast-path rules (any alert) | 40/48 | 1 | 516 | 910 | 979 |
 | **Fast path + policy** (deployed) | 48/48 | 1 | 101 | 101 | 101 |
 
 | Attack type | Policy: detected | Policy p95 ms | Fast path: detected | Fast path p95 ms |
 |---|---|---|---|---|
-| command_injection | 6/6 | 276 | 6/6 | 1 |
-| replay | 6/6 | 1 | 6/6 | 1785 |
+| command_injection | 6/6 | 301 | 6/6 | 1 |
+| replay | 6/6 | 1 | 6/6 | 726 |
 | flooding | 6/6 | 101 | 0/6 | n/a |
 | spoofed_sysid | 6/6 | 1 | 4/6 | 846 |
 | gps_tampering | 6/6 | 1 | 6/6 | 73 |
 | param_tampering | 6/6 | 1 | 6/6 | 1 |
 | mission_tampering | 6/6 | 1 | 6/6 | 1 |
-| telemetry_tampering | 6/6 | 76 | 6/6 | 21 |
+| telemetry_tampering | 6/6 | 1 | 6/6 | 1 |
 
 ## Probability calibration (held-out windows)
 
 | Probabilities | Log loss | Expected calibration error |
 |---|---|---|
-| Raw XGBoost (class-weighted) | 0.0021 | 0.0001 |
-| Sigmoid-calibrated | 0.0049 | 0.0002 |
+| Raw XGBoost (class-weighted) | 0.0033 | 0.0006 |
+| Sigmoid-calibrated | 0.0086 | 0.0004 |
 
 ## Generalisation experiments
 
@@ -114,22 +116,22 @@ Alerted windows of one drone and predicted type within 10 s count as one episode
 
 | Held-out parameter set | Macro-F1 | Attack windows alerted | Normal windows alerted |
 |---|---|---|---|
-| 0 | 0.852 | 0.969 | 0.00015 |
-| 1 | 0.969 | 0.960 | 0.00030 |
-| 2 | 0.983 | 0.993 | 0.00015 |
+| 0 | 0.910 | 0.968 | 0.00017 |
+| 1 | 0.960 | 0.950 | 0.00015 |
+| 2 | 0.970 | 0.994 | 0.00026 |
 
 **Unseen attack type** (the Isolation Forest's job, FR-20). Train without one attack type (neither its windows nor its runs), test on its held-out windows.
 
 | Unseen type | Windows | Alerted (any) | …by XGBoost as another attack | …by IsoForest | Normal windows alerted |
 |---|---|---|---|---|---|
-| command_injection | 654 | 0.225 | 0.190 | 0.035 | 0.00002 |
-| replay | 656 | 1.000 | 1.000 | 0.000 | 0.00002 |
-| flooding | 660 | 0.532 | 0.532 | 0.000 | 0.00000 |
-| spoofed_sysid | 642 | 0.636 | 0.636 | 0.000 | 0.00000 |
-| gps_tampering | 654 | 1.000 | 1.000 | 0.000 | 0.00000 |
-| param_tampering | 645 | 0.977 | 0.958 | 0.019 | 0.00000 |
-| mission_tampering | 300 | 1.000 | 1.000 | 0.000 | 0.00003 |
-| telemetry_tampering | 660 | 0.992 | 0.989 | 0.003 | 0.00000 |
+| command_injection | 654 | 0.807 | 0.761 | 0.046 | 0.00000 |
+| replay | 656 | 1.000 | 1.000 | 0.000 | 0.00008 |
+| flooding | 660 | 0.358 | 0.358 | 0.000 | 0.00000 |
+| spoofed_sysid | 642 | 0.941 | 0.941 | 0.000 | 0.00009 |
+| gps_tampering | 654 | 1.000 | 1.000 | 0.000 | 0.00009 |
+| param_tampering | 645 | 0.888 | 0.873 | 0.016 | 0.00002 |
+| mission_tampering | 300 | 1.000 | 1.000 | 0.000 | 0.00009 |
+| telemetry_tampering | 660 | 1.000 | 1.000 | 0.000 | 0.00009 |
 
 ## What the model looks at (SHAP)
 
@@ -137,19 +139,19 @@ Mean |SHAP| per feature on held-out windows (TreeSHAP, margin space); top 5 per 
 
 | Class | Top features |
 |---|---|
-| normal | `unknown_endpoint_count` 4.94, `unknown_sys_id_count` 0.85, `msg_rate` 0.59, `endpoints_per_sysid_max` 0.51, `unsigned_command_count` 0.33 |
-| command_injection | `unknown_sys_id_count` 2.16, `unsigned_command_count` 1.92, `command_ratio` 1.03, `unknown_param_write_count` 0.65, `iat_min` 0.47 |
-| replay | `unsigned_command_count` 2.06, `duplicate_frame_count` 1.68, `command_ratio` 1.07, `unknown_sys_id_count` 1.02, `endpoints_per_sysid_max` 0.92 |
-| flooding | `unknown_sys_id_count` 3.21, `unknown_endpoint_count` 0.77, `iat_std` 0.57, `size_mean` 0.52, `iat_mean` 0.42 |
-| spoofed_sysid | `unknown_sys_id_count` 1.64, `size_mean` 1.28, `size_std` 1.05, `unknown_endpoint_count` 1.02, `iat_mean` 0.78 |
-| gps_tampering | `gps_max_accel` 2.66, `gps_max_residual` 2.12, `endpoints_per_sysid_max` 0.62, `gps_max_speed` 0.48, `time_boot_regressions` 0.16 |
-| param_tampering | `unknown_param_write_count` 5.34, `unsigned_command_count` 0.55, `unknown_endpoint_count` 0.22, `size_std` 0.20, `size_mean` 0.18 |
-| mission_tampering | `unknown_mission_write_count` 4.59, `iat_min` 0.90, `size_std` 0.29, `unknown_sys_id_count` 0.11, `unknown_endpoint_count` 0.06 |
-| telemetry_tampering | `seq_gap_count` 3.39, `endpoints_per_sysid_max` 1.09, `seq_backwards_count` 0.80, `gps_max_residual` 0.60, `msg_rate` 0.47 |
+| normal | `unknown_endpoint_count` 5.25, `unknown_sys_id_count` 1.11, `endpoints_per_sysid_max` 0.60, `msg_rate` 0.42, `unsigned_command_count` 0.34 |
+| command_injection | `unsigned_command_count` 2.27, `unknown_sys_id_count` 1.95, `baro_gps_alt_residual` 1.17, `command_ratio` 0.83, `unknown_param_write_count` 0.54 |
+| replay | `endpoints_per_sysid_max` 3.30, `baro_gps_alt_residual` 1.14, `command_ratio` 1.05, `unsigned_command_count` 0.59, `duplicate_frame_count` 0.53 |
+| flooding | `unknown_sys_id_count` 3.62, `unknown_endpoint_count` 0.66, `iat_std` 0.49, `command_ratio` 0.47, `iat_mean` 0.47 |
+| spoofed_sysid | `unknown_sys_id_count` 1.88, `unknown_endpoint_count` 1.62, `baro_gps_alt_residual` 0.64, `size_mean` 0.60, `command_ratio` 0.59 |
+| gps_tampering | `gps_max_residual` 4.64, `baro_gps_alt_residual` 0.72, `gps_max_speed` 0.60, `gps_max_accel` 0.57, `time_boot_regressions` 0.13 |
+| param_tampering | `unknown_param_write_count` 4.72, `unknown_sys_id_count` 1.10, `unsigned_command_count` 0.50, `size_std` 0.19, `baro_gps_alt_residual` 0.18 |
+| mission_tampering | `unknown_mission_write_count` 4.61, `iat_min` 1.04, `unknown_sys_id_count` 0.12, `size_std` 0.08, `unknown_endpoint_count` 0.08 |
+| telemetry_tampering | `seq_gap_count` 3.06, `baro_gps_alt_residual` 0.85, `endpoints_per_sysid_max` 0.79, `gps_max_speed` 0.73, `attitude_rate_residual` 0.63 |
 
 ![Global SHAP importance](img/eval/shap_global.png)
 
-_Evaluation took 171.0 s._
+_Evaluation took 290.8 s._
 
 <!-- e2e:begin -->
 
