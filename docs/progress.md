@@ -99,7 +99,7 @@ sensor, attacks, ml, backend (`app/` + `agent/`), web (Next.js 16 config, vitest
 | pre-commit hooks pass on all files | ✅ |
 | `docker compose config` validates | ✅ (`make config`); fails with a clear message when `.env` is missing |
 | `docker compose up -d` → all healthy | ⏳ not runnable in the cloud container (no Docker daemon) — run `make up` on your machine |
-| CI green on first push | ⏳ no remote repository connected yet |
+| CI green on first push | ✅ after two fixes found by the first run (2026-12-05, see *CI on GitHub* below) |
 | Dockerfile installs | ⚠️ simulated only (non-editable `pip install ./common ./sensor` + `DRONENET_CONTRACTS_DIR`); real `docker build` on your machine |
 
 Decisions (ADR-0001): stream entries are `{"data": "<json>"}`; WS `messages` items are `{"id", "msg"}`;
@@ -688,7 +688,7 @@ Honest notes on this run:
 | backend | 291 passed, 1 skipped (load test separate) | 95 % total; auth API 98 %, `security.py` 94 %, `deps.py` 99 %; agent guardrails: checker, decide, fallback and untrusted 100 %, ledger 99 % |
 | e2e | 28 passed (pure analysis, report, config, run plan, live-LLM switch) | 41 % (the stack-driving code is exercised by the e2e runs, not unit tests) |
 
-CI: the new nightly `e2e` workflow has not run yet (nothing pushed).
+CI: the nightly `e2e` workflow has not run yet (it is scheduled; the `ci` workflow is green, see *CI on GitHub*).
 
 ## Phase 8a — 3D website foundation (2026-12-04, branch `phase-8a-web`)
 
@@ -755,7 +755,23 @@ figures copied from the cited e2e run.
 - **Lighthouse on a real phone** and Safari/Firefox: only Chromium was run.
 - **Live mode** against the running backend: unit-tested (`live.test.ts`, `auth.test.ts`) but not run
   end-to-end, because Docker is not available here.
-- The new `web-e2e` CI job has not run yet (nothing pushed from this session).
+- ~~The new `web-e2e` CI job has not run yet~~ — it passed on GitHub's runners on its first run (2026-12-05).
+
+## CI on GitHub (2026-12-05)
+All branches are on `Mehru-cyber-maker/solution-of-problems-to-python-javascript-`. DroneNet's `main` is the
+branch `dronenet-main`; the repo's own `main` (the assessment .docx) is unchanged. The first `ci` run found two
+problems, fixed where each started and merged forward through the stack (no history rewritten):
+- **pre-commit:** the hooks pinned ruff 0.8.6 and black 24.10, older than the services' ruff 0.17.6 and black
+  26.10.1, so they flagged code that `make lint` accepts. Pinned to the services' versions (`phase-1-scaffold`).
+  One sample file lacked a final newline (`phase-7-testing`).
+- **backend, real bug:** the 0001 downgrade read `pg_class.relkind` through asyncpg, which returns PostgreSQL's
+  `"char"` as bytes, so the continuous-aggregate check never matched and TimescaleDB refused `DROP VIEW` on
+  `messages_1m`. Plain PostgreSQL hid it (there it is an ordinary view). Fixed with `relkind::text` and a
+  regression test that runs on plain PostgreSQL (`phase-4-backend`).
+
+After the fixes every `ci` job is green on `phase-1-scaffold` … `phase-8a-web`, including the TimescaleDB
+migration tests and the new `web-e2e` job (Playwright + Lighthouse). `fix-hop-drift` is not matched by the
+`phase-*` push filter; it gets CI when its PR is opened.
 
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
@@ -765,7 +781,8 @@ figures copied from the cited e2e run.
    `normal prelude: live` in the log), build the dataset with
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
-4. Push the phase branches to GitHub, check CI, open one PR per phase.
+4. ~~Push the phase branches to GitHub, check CI~~ — done (see *CI on GitHub*). Open one PR per phase after
+   the owner reviews the drafted descriptions.
 5. ~~Confirm ADR-0006 and decide on the hop-drift fix~~ — done: ADR-0006 accepted; the hop-drift fix is approved and
    follows Phase 6 on its own branch (`fix-hop-drift`).
 6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
