@@ -1,9 +1,11 @@
 # Web — DroneNet Sentinel 3D dashboard
 
-**Status:** Phase 8a (foundation) done: design system, app shell with sign-in and roles, mock and live data
-sources, render-mode check with 2D fallback, dev FPS overlay, and the landing page with the exploding drone.
-Page content arrives in 8b (live 3D airspace), 8c (graph, alerts, agent panel, replay, reports) and 8d (Drone
-Anatomy); until then those pages show what they will contain.
+**Status:** Phase 8a (foundation) and Phase 8b (Live airspace) done. 8a: design system, app shell with sign-in
+and roles, mock and live data sources, render-mode check with 2D fallback, dev FPS overlay, the landing page with
+the exploding drone. 8b: `/airspace` — drones placed from telemetry, curved links, packets as instanced particles
+(cyan spheres / red octahedra; circles / triangles in 2D), a packet inspector, a virtualised feed with filters
+and pause, the feed parsed in a Web Worker (ADR-0012). Page content arrives in 8c (graph, alerts, agent panel,
+replay, reports) and 8d (Drone Anatomy); until then those pages show what they will contain.
 
 ## Purpose
 
@@ -34,14 +36,32 @@ Useful switches:
 - `?render=2d` / `?render=3d` overrides the GPU heuristic (remembered for the tab). Without WebGL 2 the page
   always stays 2D.
 - The FPS / draw-call overlay shows in `npm run dev` only (bottom-right).
+- `?load=N` (mock mode only, up to 20,000) adds N msg/s of synthetic drone telemetry so the airspace reaches its
+  particle cap: `/airspace?render=3d&load=4000`. The page shows a "Synthetic load" badge while it is on.
+- `NEXT_PUBLIC_MAX_PARTICLES` changes the particle cap (default 5,000).
+
+## Live airspace (Phase 8b, ADR-0012)
+
+- **Data path:** a Web Worker (`src/lib/airspace/worker.ts`) owns the data source (the `/ws/live` socket or the
+  mock replay), validates frames, runs the airspace model and posts one batch per 100 ms. The page keeps the
+  access token in memory and hands it to the worker. Without Worker support the same pipeline runs in the page.
+- **Malicious packets:** cited as alert evidence, or sent by the sender `(ip, port, sys_id)` of an alert's
+  evidence while that alert is open. Packets already in flight turn red when the alert arrives.
+- **Particles:** a fixed pool (no per-frame allocation), capped at `NEXT_PUBLIC_MAX_PARTICLES`; above the
+  budget 1 in N packets is drawn and the rate is shown, with a quarter of the budget kept for malicious packets.
+- **Inspect a packet:** click it (pause first to freeze the scene), or open any row of the feed (keyboard too).
+- **Frame rate (M-13):** check it on the demo laptop: `npm run dev`, open `/airspace?render=3d&load=4000`,
+  wait until the stats say "drawing 1 in …", read the FPS overlay for a minute, and record median and low in
+  `docs/progress.md`. CI has no GPU, so `e2e/perf.spec.ts` gates the CPU side only.
 
 ## Test and lint
 
 ```bash
-make test             # vitest: tokens + contrast, contract types, mock timeline, store, auth, render mode, landing
+make test             # vitest: tokens + contrast, contract types, mock timeline, store, auth, render mode, landing,
+                      #   airspace model, flags, particles + sampling, feed pipeline + worker, virtual list
 make lint             # eslint (no `any`) + prettier --check + tsc --noEmit
 make check-generated  # generated files match their generators (see below)
-make e2e              # build (mock) + Playwright: navigation, mock mode, 2D fallback, landing, axe a11y
+make e2e              # build (mock) + Playwright: navigation, mock mode, 2D fallback, landing, airspace, perf, axe
 make lighthouse       # build (mock) + Lighthouse on / and /login: performance and accessibility >= 90
 make fmt
 ```
@@ -65,9 +85,11 @@ to use another. Reports land in `playwright-report/` and `lighthouse-report/` (g
 
 ```
 src/app/              routes: / (landing), /login, (app)/{overview,airspace,graph,alerts,forensics,reports,anatomy}
-src/components/       shell/ (sidebar, top bar, guard), landing/ (drone stage, poster, canvas), overview/, ui/, dev/
+src/components/       shell/ (sidebar, top bar, guard), landing/ (drone stage, poster, canvas), overview/,
+                      airspace/ (view, 3D canvas, 2D view, inspector, feed, engine), ui/ (incl. VirtualList), dev/
 src/design/           tokens.ts (mirrors globals.css @theme) + WCAG contrast helpers
-src/lib/data/         DataSource interface, mock/ (timeline, scripted attacks), live.ts (/ws/live), store.ts
+src/lib/data/         DataSource interface, mock/ (timeline, scripted attacks, synthetic load), live.ts (/ws/live), store.ts
+src/lib/airspace/     model (roles, positions, routes), flags, particles + sampling, scene curves, feed + worker
 src/lib/auth/         roles + nav (deny by default), mock and live auth, AuthProvider
 src/lib/gpu/          render-mode decision (2D fallback)
 e2e/                  Playwright specs (mock data only)

@@ -455,7 +455,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-50 | S | 5 | `backend/tests/agent/test_llm_fallback.py::test_cost_line_and_prices`; `backend/tests/agent/test_graph.py` (cost line in the report) | US-N6 |
 | FR-51 | M | 8a–8d | `web/e2e/navigation.spec.ts` (every page renders on mock data) | US-N1 |
 | FR-52 | M | 8a | `web/e2e/mock_mode.spec.ts` (no network calls to the backend) | US-E1 |
-| FR-53 | M | 8b | `web/src/**/particles.test.ts` (cap, sampling rate, shape per class) | US-N1, M-13 |
+| FR-53 | M | 8b | `web/src/lib/airspace/particles.test.ts` (cap, sampling rate, shape per class, recolour) + `web/e2e/airspace.spec.ts` (inspector, filters, pause, 3D/2D) | US-N1, M-13 |
 | FR-54 | M | 8c | `web/e2e/alert_flow.spec.ts` (alert → agent steps → approve) | US-N2, US-A1 |
 | FR-55 | M | 8c | `web/e2e/replay.spec.ts` | US-N5 |
 | FR-56 | M | 8d | `web/e2e/anatomy.spec.ts` (§9 criteria) | US-N7 |
@@ -497,7 +497,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-23 | S | 9 | SUS questionnaire results in `docs/evaluation.md` | M-15 |
 | NFR-24 | M | 8a–8d | `web/e2e/a11y.spec.ts` (axe on every page, keyboard path) | M-14 |
 | NFR-25 | M | 8a | `web/e2e/a11y.spec.ts` ("prefers-reduced-motion", "phone width (380 px)") + `web/src/components/landing/Marker.tsx` shapes | M-14 |
-| NFR-26 | M | 8b, 9 | `web/e2e/perf.spec.ts` (fps trace with 5,000 particles) | M-13 |
+| NFR-26 | M | 8b, 9 | `web/e2e/perf.spec.ts` (5,000-particle cap with sampling; main-thread CPU budgets gated in CI, fps recorded; fps on the demo laptop — ADR-0012) + `web/src/lib/airspace/feed.test.ts` (parsing in the worker) | M-13 |
 | NFR-27 | S | 8a | `web/scripts/lighthouse.mjs` (`make -C web lighthouse`, CI `web-e2e`) + `web/src/components/landing/landing.test.ts` (GLB < 1 MB) | — |
 | NFR-28 | M | all | `--cov-fail-under=80` on the listed modules in CI | M-17 |
 | NFR-29 | M | 1+ | `common/tests/test_contracts.py` + each service's contract test | — |
