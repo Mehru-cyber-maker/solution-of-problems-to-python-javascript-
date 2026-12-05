@@ -3,7 +3,8 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 8d done: 8d-1 (branch `phase-8d-catalogue`: catalogue, `telemetry_physics` rule, `/api/components`, demo runner) and 8d-2 (branch `phase-8d-anatomy`: the `/anatomy` page), both in ADR-0015. Next: Phase 9 (improve). Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 9-1 done (branch `phase-9-review`: senior review in `docs/review.md`, dependency audit,
+  secrets scan, 10 fixes). Next: Phase 9-2 (detection fixes, new training runs, retrain, e2e, before/after). Phase 8d done: 8d-1 (branch `phase-8d-catalogue`: catalogue, `telemetry_physics` rule, `/api/components`, demo runner) and 8d-2 (branch `phase-8d-anatomy`: the `/anatomy` page), both in ADR-0015. Next: Phase 9 (improve). Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-05
 
 ## Phase checklist
@@ -23,11 +24,11 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
 | 8c | Graph, alerts, agent panel, replay | ✅ Implemented — mock data: Playwright 42/42, Lighthouse 99/100 (ADR-0013). Real backend: Playwright 6/6 against the backend + Redis as local processes (ADR-0014). PCAP download with a real MinIO to check on the developer machine |
 | 8d | Drone Anatomy & Attack Surface | ✅ Implemented — catalogue, physics rule, components API, demo runner, `/anatomy` page (ADR-0015). Mock data: Playwright 49/49 (7 new), Lighthouse `/anatomy` 91 perf / 100 a11y. A real demo run and 60 fps on a real GPU to check on the developer machine |
-| 9 | Improve | ☐ |
+| 9 | Improve | 🔶 9-1 done: review (`docs/review.md`), `pip-audit` 37 → 0, secrets scan in pre-commit/CI, 10 fixes with tests. 9-2 (detection) next |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0015.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, `docs/review.md`, ADR-0001…0015.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -1051,6 +1052,62 @@ Stacked on 8d-1. Follows `docs/drone-anatomy.md` §7 and the approved plan (proc
 - 60 fps at L0/L1 on a real GPU (headless Chromium uses software WebGL here).
 - "Run demo" against a real backend with `DEMO_MODE=true` (compose gap in ADR-0015).
 
+## Phase 9-1 — Senior review, audits and the top 10 fixes (2026-12-05, branch `phase-9-review`)
+Review of the whole codebase at `b6dbd31`, ranked by severity with `file:line`: **`docs/review.md`**. It contains
+5 High, 8 Medium and 10 Low findings, plus a list of areas checked and found sound.
+
+### Audits
+- `pip-audit`: 37 advisories in pyjwt 2.10.1, starlette 0.49.3, setuptools 79 and pyarrow 21 → **0**.
+  Upgraded to pyjwt 2.15.1, fastapi 0.165.2 + starlette 1.10.0, pyarrow 23.0.1, and `setuptools>=84.1` to build.
+  FastAPI 0.165 nests included routers, so the permission-matrix test now flattens them with `iter_route_contexts`.
+- `npm audit`: 0 vulnerabilities.
+- Secrets: `detect-secrets` found 32 hits, all placeholders or test values. They are recorded in
+  `.secrets.baseline` (`is_secret: false`), and the hook now runs in pre-commit, and so in CI. Git history: only
+  the fake key in an agent test.
+
+### Fixes: the top 10 plus the secrets hook (each with tests)
+| Review ID | Fix |
+|---|---|
+| S-1 (High) | The attack sender is pinned to the address the localhost guard checked, so DNS rebinding cannot redirect a packet |
+| S-4 | `ATTACK_ALLOWED_CIDR` accepts only loopback or a Docker bridge network; LAN ranges are refused |
+| S-2 (High) | The dependency upgrades above |
+| B-1 (High) | The backend consumers (re)create their group inside the retry loop, so they recover from a Redis restart (`NOGROUP`) or from starting before Redis |
+| B-2 (High) | A batch the database keeps refusing is split entry by entry, and a bad row is dead-lettered; nothing is dead-lettered during an outage |
+| B-4 | `/ws/live` survives Redis being down when the backend starts |
+| S-3 | Logout closes the session's live sockets at once; revoked sessions and inactive users are closed within `WS_SESSION_CHECK_S` (10 s) |
+| B-3 (High) | ML inference keeps unsent alerts across a Redis failure, and never feeds a re-read message to the engine twice |
+| S-5 | Every web page sends anti-framing (clickjacking) and hardening headers |
+| S-6 | Failed logins are also limited per e-mail from any address (`RATE_LIMIT_LOGIN_ACCOUNT_PER_MIN`, default 10) |
+| S-8 | Secrets scan in pre-commit and CI (above) |
+
+New settings: `WS_SESSION_CHECK_S=10` and `RATE_LIMIT_LOGIN_ACCOUNT_PER_MIN=10`. Both are in `.env.example` and
+compose. New metric: `backend_stream_entries_dead_lettered_total`.
+
+Not fixed in 9-1: the detection findings D-1 to D-3, which are Phase 9-2 work, and the Low findings marked *Open*
+or *Accepted* in `docs/review.md` §2. Among those, U-1 (case-sensitive e-mail login) needs a data migration.
+
+### Results (cloud container)
+- Lint is clean for every service: common, sensor, attacks, ml, backend, e2e and web (eslint, tsc, prettier).
+  `check:generated` and `check-docs` pass.
+- Tests:
+
+  | Suite | Result |
+  |---|---|
+  | common | 177 passed |
+  | sensor | 66 passed |
+  | attacks | 122 passed (12 new) |
+  | ml | 105 passed (1 new) |
+  | e2e package | 30 passed |
+  | backend | 324 passed, 1 skipped (TimescaleDB-only); coverage 94.7 % (10 new) |
+  | web unit | 162 passed |
+  | Playwright (mock build) | 52/52 (3 new, security headers) |
+
+- `pip-audit`: no known vulnerabilities. `npm audit`: 0. `detect-secrets-hook` over the tracked files: clean
+  against the baseline.
+- The full-loop integration test caught one regression during the work: the agent's alert trigger did not accept
+  the consumers' new `isolate` argument. It is fixed and tested (`fix(agent)` commit).
+- Not run here: `make e2e`. Phase 9-1 does not change detection behaviour; the full e2e run comes with 9-2.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -1082,4 +1139,8 @@ Stacked on 8d-1. Follows `docs/drone-anatomy.md` §7 and the approved plan (proc
 14. ~~Phase 8c-1 — the pages on mock data~~ — done (see above). Push `phase-8c-pages` and open its PR on top of #12.
 15. ~~Phase 8c-2 — the pages on the real backend~~ — done (see above). On your machine: a PCAP download with
     `docker compose up` (MinIO), and the live UI through the compose web container.
-16. Phase 8d — Drone Anatomy (`/anatomy`, spec in `docs/drone-anatomy.md`): plan first.
+16. ~~Phase 8d — Drone Anatomy~~ — done (see above).
+17. Phase 9-2 (approved plan): a fast-path rule for replay plus a `first_malicious` label point; the `spoofed_sysid`
+    typing fix; the 3 physics residuals as features; new training runs for the hard cases, with the held-out test
+    runs untouched; thresholds tuned on the validation split; ADR-0016 (block a sustained flood after approval)
+    plus eval cases; a full `make e2e`; a before/after table in `docs/evaluation.md`.
