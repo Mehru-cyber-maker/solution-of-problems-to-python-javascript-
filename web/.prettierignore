@@ -12,3 +12,4 @@ public/models/
 playwright-report/
 test-results/
 lighthouse-report/
+src/content/components.json
