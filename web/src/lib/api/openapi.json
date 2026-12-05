@@ -1478,6 +1478,11 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "refresh_in_cookie": {
+            "default": false,
+            "title": "Refresh In Cookie",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1960,15 +1965,19 @@
         "additionalProperties": false,
         "properties": {
           "refresh_token": {
-            "maxLength": 256,
-            "minLength": 16,
-            "title": "Refresh Token",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
           }
         },
-        "required": [
-          "refresh_token"
-        ],
         "title": "RefreshIn",
         "type": "object"
       },
@@ -2322,8 +2331,15 @@
             "type": "integer"
           },
           "refresh_token": {
-            "title": "Refresh Token",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
           },
           "token_type": {
             "const": "bearer",
@@ -3882,11 +3898,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RefreshIn"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {

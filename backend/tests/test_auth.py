@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import json
 
+import httpx
 import jwt
 import pytest
 
@@ -224,3 +225,104 @@ async def test_create_user_hashes_and_audits(api: Api, users: Users, pg) -> None
     )
     assert dup.status_code == 409
     assert await pg.fetchval("SELECT count(*) FROM audit_log WHERE action='user.create'") == 1
+
+
+# ── refresh token as an httpOnly cookie (ADR-0014) ──────────────────────────────
+def _cookie(r: httpx.Response) -> tuple[str, str]:
+    """The Set-Cookie header for the refresh cookie and its value ('' when it is cleared)."""
+    headers = [h for h in r.headers.get_list("set-cookie") if h.startswith("sentinel_refresh=")]
+    assert len(headers) == 1, r.headers.get_list("set-cookie")
+    header = headers[0]
+    value = header.split(";", 1)[0].split("=", 1)[1].strip('"')
+    return header, value
+
+
+async def _cookie_login(api: Api, email: str) -> tuple[dict[str, object], str]:
+    r = await api.client.post(
+        "/api/auth/login", json={"email": email, "password": PASSWORD, "refresh_in_cookie": True}
+    )
+    assert r.status_code == 200, r.text
+    header, value = _cookie(r)
+    attrs = {a.strip().lower() for a in header.split(";")[1:]}
+    assert {"httponly", "secure", "samesite=strict", "path=/api/auth"} <= attrs
+    assert f"max-age={7 * 24 * 3600}" in attrs
+    return r.json(), value
+
+
+async def _cookie_refresh(api: Api, value: str, origin: str | None = None) -> httpx.Response:
+    # Sent by hand: the test client's base URL is http, where a cookie jar drops Secure cookies.
+    headers = {"Cookie": f"sentinel_refresh={value}"}
+    if origin is not None:
+        headers["Origin"] = origin
+    return await api.client.post("/api/auth/refresh", headers=headers)
+
+
+async def test_cookie_login_keeps_the_refresh_token_out_of_the_body(api: Api, users: Users) -> None:
+    body, value = await _cookie_login(api, users.analyst_email)
+    assert body["refresh_token"] is None
+    assert len(value) >= 16
+    h = {"Authorization": f"Bearer {body['access_token']}"}
+    assert (await api.client.get("/api/auth/me", headers=h)).status_code == 200
+
+
+async def test_cookie_refresh_rotates_and_reuse_revokes(api: Api, users: Users, pg) -> None:  # type: ignore[no-untyped-def]
+    _body, first = await _cookie_login(api, users.analyst_email)
+    r = await _cookie_refresh(api, first, origin=api.state.cfg.cors_origin)
+    assert r.status_code == 200, r.text
+    assert r.json()["refresh_token"] is None
+    _header, second = _cookie(r)
+    assert second not in ("", first)
+
+    # The rotated cookie presented again is reuse: 401, the session is revoked, the cookie cleared.
+    r = await _cookie_refresh(api, first)
+    assert r.status_code == 401
+    header, value = _cookie(r)
+    assert value == ""
+    assert "max-age=0" in header.lower()
+    assert (await _cookie_refresh(api, second)).status_code == 401
+    actions = [r["action"] for r in await pg.fetch("SELECT action FROM audit_log ORDER BY id")]
+    assert actions == ["auth.login", "auth.refresh_reuse"]
+
+
+async def test_cookie_refresh_without_a_cookie_or_from_another_origin_is_refused(
+    api: Api, users: Users
+) -> None:
+    r = await api.client.post("/api/auth/refresh")
+    assert r.status_code == 401
+    assert r.json() == {"detail": "invalid credentials"}
+    _body, value = await _cookie_login(api, users.analyst_email)
+    r = await _cookie_refresh(api, value, origin="http://evil.example")
+    assert r.status_code == 403
+    # Refused before the token was used: it still works from the web origin.
+    assert (await _cookie_refresh(api, value, origin=api.state.cfg.cors_origin)).status_code == 200
+
+
+async def test_body_token_wins_over_the_cookie(api: Api, users: Users) -> None:
+    tokens = await api.login(users.analyst_email)
+    r = await api.client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": tokens["refresh_token"]},
+        headers={"Cookie": "sentinel_refresh=" + "x" * 40},
+    )
+    assert r.status_code == 200
+    assert r.json()["refresh_token"] is not None
+    assert "sentinel_refresh=" not in r.headers.get("set-cookie", "")
+
+
+async def test_logout_clears_the_cookie(api: Api, users: Users) -> None:
+    body, value = await _cookie_login(api, users.analyst_email)
+    r = await api.client.post(
+        "/api/auth/logout", headers={"Authorization": f"Bearer {body['access_token']}"}
+    )
+    assert r.status_code == 204
+    header, cleared = _cookie(r)
+    assert cleared == ""
+    assert "max-age=0" in header.lower()
+    assert (await _cookie_refresh(api, value)).status_code == 401
+
+
+def test_refresh_cookie_secure_can_be_turned_off_for_plain_http_hosts() -> None:
+    env = {"DATABASE_URL": "postgresql+asyncpg://u@h/db", "JWT_SECRET": SECRET}
+    assert BackendConfig.from_env(env).refresh_cookie_secure is True
+    off = BackendConfig.from_env(env | {"REFRESH_COOKIE_SECURE": "false"})
+    assert off.refresh_cookie_secure is False

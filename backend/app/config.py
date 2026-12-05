@@ -44,6 +44,9 @@ class BackendConfig:
     jwt_access_ttl_min: int = 15
     jwt_refresh_ttl_days: int = 7
     cors_origin: str = "http://localhost:3000"
+    # Refresh token cookie for the web UI (ADR-0014): httpOnly, SameSite=Strict, path /api/auth.
+    # Secure by default; browsers accept Secure cookies from http://localhost.
+    refresh_cookie_secure: bool = True
     approval_ttl_min: int = 15
     block_ttl_min: int = 60
     timescale: TimescaleMode = TimescaleMode.REQUIRED
@@ -96,6 +99,7 @@ class BackendConfig:
             jwt_access_ttl_min=int(get("JWT_ACCESS_TTL_MIN", "15")),
             jwt_refresh_ttl_days=int(get("JWT_REFRESH_TTL_DAYS", "7")),
             cors_origin=get("CORS_ORIGIN", "http://localhost:3000"),
+            refresh_cookie_secure=_bool(get("REFRESH_COOKIE_SECURE", "true")),
             approval_ttl_min=int(get("APPROVAL_TTL_MIN", "15")),
             block_ttl_min=int(get("BLOCK_TTL_MIN", "60")),
             timescale=TimescaleMode(get("DB_TIMESCALE", "required").strip().lower()),
