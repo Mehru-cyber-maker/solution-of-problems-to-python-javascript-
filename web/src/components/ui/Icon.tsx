@@ -20,6 +20,8 @@ const PATHS = {
   warning: "M12 3l9 16H3zM12 10v4M12 17h.01",
   dot: "M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
   pause: "M8 5v14M16 5v14",
+  play: "M8 5l11 7-11 7z",
+  reset: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4",
   plug: "M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5",
   user: "M12 8m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6",
   arrow: "M5 12h14M13 6l6 6-6 6",

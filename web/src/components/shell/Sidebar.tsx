@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { navFor } from "@/lib/auth/roles";
+import { isBuilt, navFor } from "@/lib/auth/roles";
 import type { Role } from "@/lib/auth/types";
 
 import { Icon } from "../ui/Icon";
@@ -32,7 +32,7 @@ export function SidebarNav({ role, onNavigate }: { role: Role; onNavigate?: () =
               className={active ? "text-normal" : "text-ink-subtle group-hover:text-ink-muted"}
             />
             <span className="flex-1">{item.label}</span>
-            {item.phase !== "8a" ? (
+            {!isBuilt(item) ? (
               <span
                 className="rounded-full border border-line px-1.5 text-[11px] text-ink-subtle"
                 title={`Arrives in Phase ${item.phase}`}

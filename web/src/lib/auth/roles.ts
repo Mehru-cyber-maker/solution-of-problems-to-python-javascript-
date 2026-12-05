@@ -11,6 +11,11 @@ export interface NavItem {
   description: string;
 }
 
+/** Phases whose pages are built; the others still show a placeholder and a phase badge in the sidebar. */
+export const BUILT_PHASES: readonly NavItem["phase"][] = ["8a", "8b"];
+
+export const isBuilt = (item: Pick<NavItem, "phase">) => BUILT_PHASES.includes(item.phase);
+
 const ALL: readonly Role[] = ["admin", "analyst"];
 
 /** Every signed-in page (FR-51). The landing page and /login are public. */
