@@ -60,16 +60,17 @@ components:
         mavlink_messages: [COMMAND_LONG (76)]
         detection:
           features: [duplicate_frame_count, seq_repeat_count, unsigned_command_count, endpoints_per_sysid_max]
-          rules: [sysid_two_endpoints]
+          rules: [replayed_command, sysid_two_endpoints]
           models: [xgboost]
           summary: >-
             Captured ground-station frames (COMMAND_LONG with MAV_CMD_DO_SET_MODE, 176) are sent again byte for
             byte, at 10x speed, from another endpoint: identical frames inside one window, repeated sequence
-            numbers, and the ground station's sys_id on two endpoints. Replayed drone telemetry would also show
-            time_boot_regressions.
+            numbers, and the ground station's sys_id on two endpoints. The fast-path rule replayed_command
+            alerts at the first repeated command frame from a foreign endpoint. Replayed drone telemetry would
+            also show time_boot_regressions.
         mitigations:
           - { layer: prevent, text: "MAVLink 2 signing: its 48-bit timestamp rejects replayed frames" }
-          - { layer: detect, text: "Sentinel duplicate-frame and clock-regression features, rule sysid_two_endpoints", active: true }
+          - { layer: detect, text: "Sentinel duplicate-frame and clock-regression features, rules replayed_command and sysid_two_endpoints", active: true }
           - { layer: respond, text: Human-approved block of the replaying endpoint, active: true }
         references: [MAVLink 2 message signing specification]
       - threat_id: T-FC-03

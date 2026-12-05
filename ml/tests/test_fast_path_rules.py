@@ -79,8 +79,10 @@ def test_impersonating_a_drone_is_typed_by_what_the_intruder_sends() -> None:
         out["gps"] += gps.check(msg(t + 0.05, sys_id=1, port=EVIL, msg_type="GLOBAL_POSITION_INT"))
         out["tel"] += tel.check(msg(t + 0.05, sys_id=1, port=EVIL, msg_type="BATTERY_STATUS"))
         frame = "fd1c" + "00" * 20 + f"{k:02x}"  # the intruder sends each frame twice
-        out["rep"] += rep.check(msg(t + 0.05, sys_id=1, port=EVIL, raw_hex=frame))
-        out["rep"] += rep.check(msg(t + 0.07, sys_id=1, port=EVIL, raw_hex=frame))
+        for dt in (0.05, 0.07):  # (a repeated HEARTBEAT would not count: constant payload)
+            out["rep"] += rep.check(
+                msg(t + dt, sys_id=1, port=EVIL, msg_type="ATTITUDE", raw_hex=frame)
+            )
     assert out["gps"][0].attack_type == AttackType.GPS_TAMPERING
     assert out["tel"][0].attack_type == AttackType.TELEMETRY_TAMPERING
     assert out["rep"][0].attack_type == AttackType.REPLAY

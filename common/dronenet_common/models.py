@@ -207,6 +207,7 @@ class RuleSwitches(Contract):
     unknown_sysid_command: Bool
     sysid_two_endpoints: Bool
     telemetry_physics: Bool = True  # ADR-0015; optional so older snapshots stay valid
+    replayed_command: Bool = True  # ADR-0017; optional so older snapshots stay valid
 
 
 class DetectionSettings(VersionedContract):

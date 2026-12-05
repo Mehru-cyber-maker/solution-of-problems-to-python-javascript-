@@ -393,6 +393,10 @@ export interface DetectionSettings {
      * Physically inconsistent telemetry (baro vs GPS altitude, attitude vs body rates, battery discharge vs throttle); ADR-0015. Optional: absent = on.
      */
     telemetry_physics?: boolean;
+    /**
+     * A command frame byte-identical to one already seen on the link, re-sent from a foreign endpoint; ADR-0017. Optional: absent = on.
+     */
+    replayed_command?: boolean;
   };
 }
 /**
