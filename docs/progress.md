@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 1 — Workspace setup (implemented on branch `phase-1-scaffold`; 2 checks need your machine)
+- **Current phase:** Phase 2 — Requirements (done on branch `phase-2-requirements`, based on `phase-1-scaffold`)
 - **Last updated:** 2026-12-03
 
 ## Phase checklist
@@ -11,7 +11,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 |---|---|---|
 | 0 | Environment check | ⚠️ Partial — cloud container checked; PX4 SITL + Docker must be verified on the developer machine |
 | 1 | Workspace setup | ✅ Implemented — `docker compose up` health + first CI run still to verify |
-| 2 | Requirements | ☐ |
+| 2 | Requirements | ✅ `docs/requirements.md` — 65 FR, 34 NFR, 17 metrics, all traced |
 | 3a | Sensor (MAVLink proxy) | ☐ |
 | 3b | Attack simulator | ☐ |
 | 3c | Dataset and ML | ☐ |
@@ -93,8 +93,26 @@ models are strict for numbers/booleans; services don't declare `dronenet-common`
 (dependency-confusion guard). Web: vitest 4 (vitest 5 needs Node ≥ 22), Vite pinned to 7 via `overrides`,
 TypeScript 5.9 and ESLint 9 (eslint-config-next compatibility).
 
+## Phase 2 — Requirements (2026-12-03, branch `phase-2-requirements`)
+Owner decisions: **3 simulated drones**; **balanced** targets (macro-F1 ≥ 0.90, safety-critical recall ≥ 0.95,
+≤ 1 false alarm/h, p95 latency < 500 ms); **MoSCoW** priorities; full system **local**, plus an optional public
+**mock-data** UI for the examiner.
+
+`docs/requirements.md`: problem, objectives, scope/out-of-scope, roles, 9 classes with detection signals,
+FR-1…FR-65 and NFR-1…NFR-34 (each with priority), 15 user stories with acceptance criteria, 17 success metrics
+with numeric targets, STRIDE threat model of Sentinel itself (14 threats), assumptions, 10 risks, traceability
+matrix (every FR/NFR → owner phase → planned test → story/metric), glossary.
+
+| Acceptance criterion | Result |
+|---|---|
+| every FR/NFR has an ID, an owner phase and a planned test | ✅ checked automatically by `scripts/check_requirements.py` (`make check-docs`, CI job `docs`) |
+| metrics have numeric targets | ✅ (same checker) |
+
+Also changed: `docker-compose.yml` now publishes every port on 127.0.0.1 only (NFR-17 — Phase 1 exposed them on all
+interfaces). Open item: design load assumes ≤ 250 msg/s per drone (A5) — measure in Phase 3a and update §7.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0: PX4 SITL heartbeat check (commands above).
 3. Push `phase-1-scaffold` to GitHub, check CI is green, open the Phase 1 PR.
-4. Then Phase 2 — Requirements (`docs/requirements.md`).
+4. Review `docs/requirements.md` (especially the targets in §9 and the Won't list in §3.2), then Phase 3a — Sensor.

@@ -61,6 +61,13 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose --env-file .env.example config --quiet
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Requirements traceability (every FR/NFR has a phase and a test)
+        run: python3 scripts/check_requirements.py
+
   pre-commit:
     runs-on: ubuntu-latest
     steps:
