@@ -12,6 +12,11 @@ before the 1 s window fills (FR-24):
 (b) ``sysid_two_endpoints`` - one sys_id seen on a link from two endpoints *interleaved*: at least
     two endpoint switches within ``window_s``. A legitimate change of endpoint switches once and
     stays; an impersonator keeps alternating with the real sender.
+(c) ``telemetry_physics`` - a drone's telemetry contradicts itself (ADR-0015,
+    :mod:`dronenet_common.physics`): VFR_HUD altitude vs. GLOBAL_POSITION_INT altitude, a roll or
+    pitch change the reported body rates do not explain, or a pack voltage moving faster than the
+    throttle explains. Of the two messages compared, the one from an endpoint that is not a known
+    drone or GCS is the suspect (else the newer one); a frame seen before (a replay) is skipped.
 
 The attack type of a fast-path alert is a first guess from the messages involved (a PARAM_SET is
 ``param_tampering``, a repeated frame is ``replay``, a GPS message under a drone's sys_id is
@@ -20,12 +25,21 @@ The attack type of a fast-path alert is a first guess from the messages involved
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from dronenet_common import AttackType
 from dronenet_common.features import COMMAND_TYPES, WINDOW_S
+from dronenet_common.physics import (
+    DEFAULT_LIMITS,
+    PhysicsLimits,
+    attitude_rate_residual,
+    baro_gps_alt_residual,
+    battery_discharge_residual,
+    battery_millivolts,
+)
 from ml.io import Msg
 
 GPS_MESSAGES = frozenset({"GLOBAL_POSITION_INT", "GPS_RAW_INT", "GPS2_RAW", "GPS_INPUT"})
@@ -111,7 +125,7 @@ def command_attack_type(msg_type: str) -> AttackType:
     return AttackType.COMMAND_INJECTION
 
 
-RULE_NAMES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints")
+RULE_NAMES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints", "telemetry_physics")
 
 
 class FastPathRules:
@@ -131,6 +145,7 @@ class FastPathRules:
         cooldown_s: float = 10.0,
         max_evidence: int = 20,
         frame_memory_s: float = 30.0,
+        limits: PhysicsLimits = DEFAULT_LIMITS,
     ) -> None:
         self.known_sys_ids = known_sys_ids
         self.known_endpoints = known_endpoints
@@ -145,6 +160,9 @@ class FastPathRules:
         self._recent: dict[tuple[int, tuple[str, int]], deque[Msg]] = {}
         self._frames: dict[int, dict[str, float]] = {}  # link -> raw frame -> first seen
         self._fired: dict[tuple[int, tuple[str, int], str], float] = {}
+        self.limits = limits
+        # (drone_id, sys_id, slot) -> the last message of that kind (slot = msg type, or "gpi_alt")
+        self._last_phys: dict[tuple[int, int, str], Msg] = {}
         self.enabled: dict[str, bool] = dict.fromkeys(RULE_NAMES, True)
 
     # state helpers
@@ -179,7 +197,7 @@ class FastPathRules:
 
     def check(self, m: Msg) -> list[RuleHit]:
         hits: list[RuleHit] = []
-        self._is_repeat(m)  # records the frame for replay detection
+        repeat = self._is_repeat(m)  # also records the frame for replay detection
         recent = self._remember(m)
 
         # (a) unknown sys_id sending a command
@@ -224,7 +242,87 @@ class FastPathRules:
                             evidence[-self.max_evidence :],
                         )
                     )
+
+        # (c) physically inconsistent telemetry (a replayed frame is old, not inconsistent)
+        if not repeat and m.sys_id in self.drone_sys_ids:
+            hit = self._physics(m)
+            if hit is not None:
+                hits.append(hit)
         return hits
+
+    # (c) telemetry_physics
+    def _physics(self, m: Msg) -> RuleHit | None:
+        """Compare ``m`` with the drone's previous related message; a hit if physics disagrees."""
+        lim = self.limits
+        key = (m.drone_id, m.sys_id)
+        other: Msg | None = None
+        bad = False
+        if m.msg_type == "ATTITUDE":
+            other = self._last_phys.get((*key, "ATTITUDE"))
+            if other is not None and 0 < m.ts - other.ts <= lim.max_dt_s:
+                r = attitude_rate_residual(other.payload, m.payload, m.ts - other.ts)
+                bad = r is not None and r > lim.attitude_rad
+        elif m.msg_type in ("VFR_HUD", "GLOBAL_POSITION_INT"):
+            is_vfr = m.msg_type == "VFR_HUD"
+            other = self._last_phys.get((*key, "GLOBAL_POSITION_INT" if is_vfr else "VFR_HUD"))
+            if other is not None and abs(m.ts - other.ts) <= lim.max_dt_s:
+                vfr, gpi = (m, other) if is_vfr else (other, m)
+                v, g = vfr.payload.get("alt"), gpi.payload.get("alt")
+                rel = gpi.payload.get("relative_alt")
+                if _finite(v) and _finite(g):
+                    r = baro_gps_alt_residual(
+                        float(v), float(g), float(rel) if _finite(rel) else None
+                    )
+                    bad = r > lim.baro_gps_alt_m
+        elif m.msg_type in ("SYS_STATUS", "BATTERY_STATUS"):
+            other = self._last_phys.get((*key, m.msg_type))
+            cur = battery_millivolts(m.msg_type, m.payload)
+            prev = None if other is None else battery_millivolts(other.msg_type, other.payload)
+            if (
+                other is not None
+                and cur is not None
+                and prev is not None
+                and 0 <= m.ts - other.ts <= lim.battery_max_dt_s
+            ):
+                hud = self._last_phys.get((*key, "VFR_HUD"))
+                throttle = hud.payload.get("throttle") if hud is not None else None
+                dt = m.ts - other.ts
+                r = battery_discharge_residual(
+                    prev, cur, dt, float(throttle) if _finite(throttle) else None, lim
+                )
+                bad = r > lim.battery_mv_per_s
+        else:
+            return None
+        self._last_phys[(*key, m.msg_type)] = m
+        if not bad or other is None or not self.enabled["telemetry_physics"]:
+            return None
+        culprit = self._suspect(m, other)
+        if self._cooldown(m.drone_id, culprit.endpoint, "telemetry_physics", m.ts):
+            return None
+        evidence = list(self._recent.get((m.drone_id, culprit.endpoint), ()))
+        if culprit not in evidence:
+            evidence.append(culprit)
+        attack = (
+            AttackType.GPS_TAMPERING
+            if culprit.msg_type == "GLOBAL_POSITION_INT"
+            else AttackType.TELEMETRY_TAMPERING
+        )
+        return RuleHit(
+            "telemetry_physics",
+            attack,
+            m.ts,
+            m.drone_id,
+            culprit.endpoint,
+            evidence[-self.max_evidence :],
+        )
+
+    def _suspect(self, m: Msg, other: Msg) -> Msg:
+        """Of two contradicting messages: the one from an unknown endpoint, else the newer."""
+        m_known = m.endpoint in self.known_endpoints
+        o_known = other.endpoint in self.known_endpoints
+        if m_known and not o_known:
+            return other
+        return m
 
     def _intruder(self, m: Msg, other: tuple[str, int]) -> tuple[str, int]:
         a_known, b_known = (
@@ -251,3 +349,7 @@ class FastPathRules:
             if types & TELEMETRY_MESSAGES:
                 return AttackType.TELEMETRY_TAMPERING
         return AttackType.SPOOFED_SYSID
+
+
+def _finite(v: object) -> bool:
+    return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
