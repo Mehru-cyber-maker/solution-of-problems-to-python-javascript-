@@ -7,6 +7,7 @@
 #   make e2e     full-stack evaluation (Phase 7, ~40 min)   make e2e-quick   smoke version (~8 min)
 #   make demo    scripted demo (Phase 10; ARGS="--auto", "--pace 8", "--stack compose")
 #   make demo-reset   clean up after an interrupted demo   make demo-smoke   unattended demo (CI)
+#   make demo-video   record the fallback video (mock data)
 
 PY_SERVICES := common sensor attacks ml backend e2e
 SERVICES    := $(PY_SERVICES) web
@@ -18,7 +19,7 @@ PYTHON     ?= $(VENV)/bin/python
 export PYTHON
 
 .PHONY: help setup setup-py setup-web lint test fmt up down logs ps config check-docs api-client \
-        e2e e2e-quick demo demo-reset demo-smoke clean \
+        e2e e2e-quick demo demo-reset demo-smoke demo-video clean \
         $(addprefix lint-,$(SERVICES)) $(addprefix test-,$(SERVICES)) $(addprefix fmt-,$(SERVICES))
 
 help:
@@ -85,6 +86,10 @@ demo:
 
 demo-reset:
 	scripts/demo.sh --reset $(ARGS)
+
+# Plan B of docs/demo-fallback.md: a captioned walkthrough on mock data -> web/demo-video/sentinel-demo.webm
+demo-video:
+	$(MAKE) -C web demo-video
 
 # The demo without a presenter, with short phases; fails if any step does not happen (CI).
 demo-smoke:

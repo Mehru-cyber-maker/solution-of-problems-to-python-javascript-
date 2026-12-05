@@ -101,7 +101,7 @@ def ms(seconds: float) -> str:
 class DemoStack(LocalStack):
     """The Phase 7 local stack on fixed, documented ports so the live web UI can connect."""
 
-    web_origin: str = "http://localhost:3000"
+    web_origin: str = "http://127.0.0.1:3000"
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -182,7 +182,7 @@ class Demo:
     probe_s: float = 4.0
     approval_timeout_s: float = 600.0
     pace_s: float = 0.0
-    web_url: str = "http://localhost:3000"
+    web_url: str = "http://127.0.0.1:3000"
     play_peers: bool = True  # local stack: the harness plays the drones and the GCS
     stdin: TextIO | None = None
     api: Api = field(init=False)
@@ -365,7 +365,8 @@ class Demo:
 
             how = poll(decided, "the presenter's approval", self.approval_timeout_s, every=0.5)
             n.fact(f"approved ({how})")
-        decided_at = time.time()
+        # The backend's own decision time: in UI mode this script only notices the approval later.
+        decided_at = float(self.get(f"/api/approvals/{aid}").get("decided_at") or time.time())
         self.result["approval"] = {"how": how}
         return decided_at
 
@@ -396,7 +397,7 @@ class Demo:
             every=0.1,
         )
         applied_s = time.time() - decided_at
-        n.fact(f"approval -> mav:control published: {ms(max(published, 0))}")
+        n.fact(f"approval -> mav:control published: {ms(max(published, 0.0))}")
         n.fact(f"approval -> sensor applied it: {ms(applied_s)} (polled every 100 ms)")
         self.result["block"] = {"control_id": str(c.control_id), "applied_ms": applied_s * 1000}
 
@@ -548,7 +549,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     p.add_argument("--hold", action="store_true", help="keep the stack up until Ctrl-C at the end")
     p.add_argument("--backend-port", type=int, default=8000, help="local stack backend port")
-    p.add_argument("--web-url", default="http://localhost:3000", help="the web UI (live mode)")
+    p.add_argument("--web-url", default="http://127.0.0.1:3000", help="the web UI (live mode)")
     p.add_argument("--result", type=Path, default=None, help="write the measured steps as JSON")
     a = p.parse_args(argv)
     for name in ("normal_s", "attack_s", "probe_s"):

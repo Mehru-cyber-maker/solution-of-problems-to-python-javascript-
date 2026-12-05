@@ -102,6 +102,7 @@ def _demo(**kw: Any) -> d.Demo:
 
 def test_auto_approves_through_the_api_with_a_reason(monkeypatch: pytest.MonkeyPatch) -> None:
     demo = _demo(auto=True)
+    monkeypatch.setattr(demo, "get", lambda path, **_: {"decided_at": 1.0})
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(demo.api, "approve", lambda aid, reason: calls.append((aid, reason)))
     demo.approve({"id": "a-1"})
@@ -112,7 +113,9 @@ def test_auto_approves_through_the_api_with_a_reason(monkeypatch: pytest.MonkeyP
 def test_presenter_mode_waits_for_the_web_ui(monkeypatch: pytest.MonkeyPatch) -> None:
     demo = _demo(stdin=None)  # no terminal: only the web UI can approve
     statuses = iter(["pending", "pending", "approved"])
-    monkeypatch.setattr(demo, "get", lambda path, **_: {"status": next(statuses)})
+    monkeypatch.setattr(
+        demo, "get", lambda path, **_: {"status": next(statuses, "approved"), "decided_at": 1.0}
+    )
     monkeypatch.setattr(demo.api, "approve", lambda *_: pytest.fail("must not approve itself"))
     monkeypatch.setattr(d.time, "sleep", lambda _s: None)
     demo.approve({"id": "a-2"})
@@ -130,6 +133,7 @@ def test_enter_approves_with_the_typed_reason(monkeypatch: pytest.MonkeyPatch) -
     demo = _demo()
     pressed = SimpleNamespace(pressed=True, line="checked the evidence packets\n")
     monkeypatch.setattr(d, "Presenter", lambda _stdin: pressed)
+    monkeypatch.setattr(demo, "get", lambda path, **_: {"decided_at": 1.0})
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(demo.api, "approve", lambda aid, reason: calls.append((aid, reason)))
     demo.approve({"id": "a-4"})

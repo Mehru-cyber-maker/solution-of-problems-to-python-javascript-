@@ -1,9 +1,10 @@
-.PHONY: install lint test fmt build build-live check-generated e2e e2e-live lighthouse serve
+.PHONY: install lint test fmt build build-live check-generated e2e e2e-live lighthouse serve demo-video demo-web
 
 export NEXT_TELEMETRY_DISABLED := 1
 E2E_PORT ?= 3100
 # Real-stack e2e (Phase 8c-2): web UI, backend and the stack driver's ready endpoint.
 E2E_LIVE_PORT ?= 3300
+E2E_VIDEO_PORT ?= 3200
 E2E_LIVE_API_PORT ?= 18080
 E2E_LIVE_STATE_PORT ?= 18081
 PYTHON ?= python
@@ -55,3 +56,16 @@ e2e-live: build-live
 # the reports go to lighthouse-report/.
 lighthouse: build
 	CHROME_PATH="$(CHROME_PATH)" node scripts/lighthouse.mjs --serve $(E2E_PORT)
+
+# Demo-day fallback video (Phase 10, docs/demo-fallback.md plan B): a captioned walkthrough on mock data, recorded
+# by Playwright to demo-video/sentinel-demo.webm (not committed).
+demo-video: build
+	E2E_VIDEO_PORT=$(E2E_VIDEO_PORT) npx playwright test -c playwright.video.config.ts --trace off
+	@echo "video: $(CURDIR)/demo-video/sentinel-demo.webm"
+
+# The live web UI for `make demo` (local stack: backend on 127.0.0.1:8000): a live-mode build in .next-live, served on
+# 127.0.0.1:3000. Use the same host name for both, or the refresh cookie is cross-site.
+DEMO_API_PORT ?= 8000
+demo-web:
+	$(MAKE) build-live E2E_LIVE_API_PORT=$(DEMO_API_PORT)
+	NEXT_DIST_DIR=.next-live node scripts/serve-standalone.mjs 3000
