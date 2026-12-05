@@ -129,6 +129,7 @@ jobs:
           path: |
             web/playwright-report/
             web/lighthouse-report/
+            web/test-results/airspace-perf.json
           if-no-files-found: ignore
 
   compose:

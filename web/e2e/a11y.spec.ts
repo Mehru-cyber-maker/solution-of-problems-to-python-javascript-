@@ -31,6 +31,19 @@ test("every signed-in page has no WCAG AA violations", async ({ page }) => {
   }
 });
 
+test("the airspace with feed rows, a flagged attacker and the packet inspector open", async ({
+  page,
+}) => {
+  await signIn(page, ADMIN, "/airspace");
+  await expect(page.getByTestId("node-list").locator('li[data-flagged="true"]')).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByTestId("pause").click();
+  await page.getByTestId("feed-list").locator("button[data-msg-ref]").first().click();
+  await expect(page.getByTestId("packet-inspector")).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+});
+
 test("keyboard only: skip link, sign-in and navigation", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("E-mail").focus();
