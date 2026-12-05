@@ -12,7 +12,7 @@ import uuid
 from typing import Any
 
 import httpx
-from fastapi.routing import APIRoute, APIWebSocketRoute
+from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 
 from tests.conftest import Api, Users
 
@@ -95,11 +95,13 @@ QUERY = {
 
 
 def _routes(app: Any) -> list[tuple[str, str, APIRoute]]:
+    # FastAPI >= 0.16x keeps included routers nested; iter_route_contexts flattens them and gives
+    # each route's effective path (prefixes included) and its own dependencies (router ones too).
     out = []
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
-                out.append((method, route.path, route))
+    for ctx in iter_route_contexts(app.router.routes):
+        if isinstance(ctx.route, APIRoute):
+            for method in sorted(ctx.route.methods - {"HEAD", "OPTIONS"}):
+                out.append((method, ctx.path, ctx.route))
     return out
 
 
@@ -120,8 +122,12 @@ async def test_every_route_has_a_declared_policy(api: Api) -> None:
     assert routes == set(
         POLICY
     ), f"unclassified: {sorted(routes - set(POLICY))}; stale: {sorted(set(POLICY) - routes)}"
-    ws = {r.path for r in api.app.routes if isinstance(r, APIWebSocketRoute)}
-    assert ws <= set(WS_POLICY)
+    ws = {
+        c.path
+        for c in iter_route_contexts(api.app.router.routes)
+        if isinstance(c.route, APIWebSocketRoute)
+    }
+    assert ws == set(WS_POLICY)
 
 
 async def test_role_dependencies_match_the_policy(api: Api) -> None:
