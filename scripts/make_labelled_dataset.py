@@ -20,8 +20,9 @@ container, CI) this script stands in for PX4 + QGroundControl + the proxy:
   seeds as the live runner) on that traffic and write the matching ``mav:labels`` entries;
 * after them, ``--hard-sessions N`` training-only sessions per hard-case family (ADR-0018):
   continuous-session spoofing, replay variants, replays of frames really sent in the session,
-  manoeuvring normal flight, and busy-GCS normal traffic (mission uploads, commands, restarts). The manifest marks them ``train_only``; the split never tests on them,
-  and every original session stays byte-identical.
+  manoeuvring normal flight, and busy-GCS normal traffic (mission uploads, commands, restarts).
+  The manifest marks them ``train_only``; the split never tests on them, and every original
+  session stays byte-identical.
 
 Every datagram is decoded by the sensor's own Decoder, so message lines are what
 ``scripts/record_fixture.py`` records from Redis. Output (``--out DIR``):
@@ -753,7 +754,11 @@ def hard_case(
             Datagram(start + pk.offset_s, target, pk.role is Role.AS_GCS, (HOST, port), pk.data)
             for pk in generate(eff, rng_for(seed, 0, eff.attack_type.value))
         ]
-        return session, simulate(session, attack, opts), _labels(sid, start, start + eff.duration_s, eff)
+        return (
+            session,
+            simulate(session, attack, opts),
+            _labels(sid, start, start + eff.duration_s, eff),
+        )
 
     # replay_session_frames: two passes. Pass 1 is the session as it would be; the replay re-sends
     # frames from it, and pass 2 is the same session (same seeds) with the replay overlaid, so the
@@ -775,14 +780,18 @@ def hard_case(
     parser.robust_parsing = True
     first = [d for d in simulate(session, [], opts) if d.drone == target and d.t < start - 1.0]
     commands = [
-        d for d in first if d.to_drone and d.src == (HOST, GCS_PORT)
-        and _frame_type(parser, d.data) in COMMAND_MSGS
+        d
+        for d in first
+        if d.to_drone and d.src == (HOST, GCS_PORT) and _frame_type(parser, d.data) in COMMAND_MSGS
     ]
     if k % 2 == 0 and commands:
         source, picked, sys_id = "gcs_commands", commands[-r.randint(1, 6) :], GCS_SYS
     else:
         recent = [
-            d for d in first if not d.to_drone and d.t >= start - 25.0
+            d
+            for d in first
+            if not d.to_drone
+            and d.t >= start - 25.0
             and _frame_type(parser, d.data) in TELEMETRY_MSGS
         ]
         a = r.randrange(max(1, len(recent) - 40))
@@ -791,8 +800,13 @@ def hard_case(
         raise RuntimeError(f"{sid}: nothing to replay before {start:.1f}")
     rate = r.choice((1.0, 2.0, 5.0, 10.0, 25.0))
     attack = [
-        Datagram(start + off, target, picked[i % len(picked)].to_drone, (HOST, port),
-                 picked[i % len(picked)].data)
+        Datagram(
+            start + off,
+            target,
+            picked[i % len(picked)].to_drone,
+            (HOST, port),
+            picked[i % len(picked)].data,
+        )
         for i, off in enumerate(schedule(rate, duration, r, jitter=0.1))
     ]
     eff = LabelSource(
@@ -840,6 +854,7 @@ def build(opts: Options) -> tuple[list[str], list[str], dict[str, Any]]:
             data = streams.encode_entry(lbl)[streams.DATA_FIELD]
             labels.append(f'{{"id":"{label_ids.next(lbl.ts)}","label":{data}}}')
         sessions.append(session)
+
     t = T0
     for kind, item in order:
         if kind == "normal":
