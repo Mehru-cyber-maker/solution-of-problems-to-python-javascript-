@@ -334,8 +334,12 @@ def render(res: dict[str, Any], report_path: Path) -> str:
     return "\n".join(lines)
 
 
-# Sections other generators own; kept when this report is rewritten (the e2e run, ADR-0010).
-PRESERVED_BLOCKS: tuple[tuple[str, str], ...] = (("<!-- e2e:begin -->", "<!-- e2e:end -->"),)
+# Sections this generator does not own, kept when the report is rewritten: the e2e run (ADR-0010)
+# and the hand-written Phase 9-2 before/after comparison.
+PRESERVED_BLOCKS: tuple[tuple[str, str], ...] = (
+    ("<!-- e2e:begin -->", "<!-- e2e:end -->"),
+    ("<!-- before-after:begin -->", "<!-- before-after:end -->"),
+)
 
 
 def preserve_blocks(new: str, old: str) -> str:
