@@ -155,3 +155,91 @@ async def test_running_app_persists_streams_in_the_background(  # type: ignore[n
             await api.client.get(f"/api/alerts/{alert['alert_id']}/evidence", headers=h)
         ).json()
         assert [e["id"] for e in evidence] == [msgs[0][0]]
+
+
+async def _until(predicate, timeout: float = 5.0) -> None:  # type: ignore[no-untyped-def]
+    async with asyncio.timeout(timeout):
+        while not await predicate():
+            await asyncio.sleep(0.02)
+
+
+async def test_a_redis_restart_that_lost_the_group_heals_by_itself(  # type: ignore[no-untyped-def]
+    api: Api, redis, pg
+) -> None:
+    """NOGROUP after a Redis restart without its data: the group is recreated, nothing stalls."""
+    api.state.redis = redis
+    api.state.cfg = with_cfg(api.state.cfg, consumer_block_ms=20)
+    msgs = fixture_messages(20)
+    consumer = StreamConsumer(api.state, streams.MESSAGES, MavMessage, persist_messages)
+    task = asyncio.create_task(consumer.run())
+    try:
+        for sid, m in msgs[:10]:
+            await xadd(redis, streams.MESSAGES, m, sid)
+
+        async def count(n: int):  # type: ignore[no-untyped-def]
+            async def ok() -> bool:
+                return bool(await pg.fetchval("SELECT count(*) FROM messages") == n)
+
+            return ok
+
+        await _until(await count(10))
+        await redis.flushdb()  # the restart: streams and groups are gone
+        for sid, m in msgs[10:]:
+            await xadd(redis, streams.MESSAGES, m, sid)
+        await _until(await count(20))
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
+async def test_an_entry_the_database_keeps_refusing_is_dead_lettered(  # type: ignore[no-untyped-def]
+    api: Api, redis, pg
+) -> None:
+    """A poison row must not stall the stream: after POISON_AFTER tries it is isolated, dropped."""
+    api.state.redis = redis
+    msgs = fixture_messages(6)
+    for sid, m in msgs:
+        await xadd(redis, streams.MESSAGES, m, sid)
+    poison = msgs[2][0]
+
+    async def picky(db, entries):  # type: ignore[no-untyped-def]
+        if any(sid == poison for sid, _ in entries):
+            raise ValueError("value out of range for the column")
+        await persist_messages(db, entries)
+
+    consumer = StreamConsumer(api.state, streams.MESSAGES, MavMessage, picky)
+    await consumer.ensure_group()
+    for attempt in range(3):  # POISON_AFTER failed tries of the whole batch (first: delivery)
+        with pytest.raises(ValueError, match="out of range"):
+            await consumer.run_once(pending=attempt > 0)
+    assert await consumer.run_once(pending=True, isolate=True) == 6
+    assert await pg.fetchval("SELECT count(*) FROM messages") == 5
+    assert (await redis.xpending(streams.MESSAGES, "backend"))["pending"] == 0
+    metrics = api.state.metrics.render().decode()
+    assert 'backend_stream_entries_dead_lettered_total{stream="mav:messages"} 1.0' in metrics
+
+
+async def test_nothing_is_dead_lettered_while_the_database_is_down(  # type: ignore[no-untyped-def]
+    api: Api, redis, pg, monkeypatch
+) -> None:
+    api.state.redis = redis
+    for sid, m in fixture_messages(4):
+        await xadd(redis, streams.MESSAGES, m, sid)
+
+    async def down(db, entries):  # type: ignore[no-untyped-def]
+        raise ConnectionError("database unreachable")
+
+    consumer = StreamConsumer(api.state, streams.MESSAGES, MavMessage, down)
+
+    async def database_down() -> bool:
+        return False
+
+    monkeypatch.setattr(consumer, "_database_up", database_down)
+    await consumer.ensure_group()
+    with pytest.raises(ConnectionError):
+        await consumer.run_once()
+    with pytest.raises(ConnectionError):
+        await consumer.run_once(pending=True, isolate=True)
+    assert (await redis.xpending(streams.MESSAGES, "backend"))["pending"] == 4
+    assert "dead_lettered_total{" not in api.state.metrics.render().decode()

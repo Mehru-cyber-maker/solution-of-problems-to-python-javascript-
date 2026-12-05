@@ -260,6 +260,8 @@ async def logout(principal: CurrentUser, request: Request, db: Db, state: State)
         ip=client_ip(request),
     )
     await db.commit()
+    if state.hub is not None:  # this session's live sockets stop now, not when the token expires
+        state.hub.close_sessions({str(principal.session_id)}, "logged out")
     out = Response(status_code=status.HTTP_204_NO_CONTENT)
     _clear_refresh_cookie(out, state)
     return out

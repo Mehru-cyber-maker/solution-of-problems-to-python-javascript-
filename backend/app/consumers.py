@@ -8,7 +8,13 @@ At-least-once and idempotent (NFR-10):
 - writes are idempotent: messages and agent steps ``ON CONFLICT DO NOTHING`` on their IDs, alerts
   are upserted by ``alert_id`` and merge evidence (ADR-0004: ML re-publishes a growing alert);
 - an entry that violates its contract is logged, counted and acknowledged (a poison entry must not
-  block the stream); a database error leaves the batch pending and retries with backoff.
+  block the stream); a database error leaves the batch pending and retries with backoff;
+- a batch that keeps failing (``POISON_AFTER`` tries) is retried one entry at a time; an entry
+  that still fails while the database answers is dead-lettered (logged with its stream ID, counted,
+  acknowledged), so one bad row can never stall persistence. While the database is down nothing is
+  dead-lettered: the batch just waits;
+- the consumer group is (re)created inside the retry loop, so a backend that starts before Redis,
+  or a Redis restart that lost the group (``NOGROUP``), heals by itself.
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ Entry = tuple[str, Any]  # (stream id, decoded contract)
 Handler = Callable[[AsyncSession, Sequence[Entry]], Awaitable[None]]
 
 MAX_BACKOFF_S = 5.0
+POISON_AFTER = 3  # failed tries of one pending batch before it is split entry by entry
 
 
 def _sid(raw: bytes | str) -> str:
@@ -67,26 +74,63 @@ class StreamConsumer:
                 raise
 
     async def run(self) -> None:
-        await self.ensure_group()
+        need_group = True
         pending = True
+        failures = 0
         backoff = 0.2
         while True:
             try:
-                n = await self.run_once(pending=pending)
+                if need_group:
+                    await self.ensure_group()
+                    need_group = False
+                n = await self.run_once(pending=pending, isolate=failures >= POISON_AFTER)
                 if pending and n == 0:
                     pending = False  # own backlog drained: switch to new entries
+                failures = 0
                 backoff = 0.2
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as exc:
                 self.state.metrics.consumer_errors.labels(self.stream).inc()
                 log.exception("consumer batch failed; will retry", extra={"stream": self.stream})
+                if "NOGROUP" in str(exc):  # Redis restarted without its data: recreate the group
+                    need_group = True
                 pending = True  # the failed batch is still pending for this consumer
+                failures += 1
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, MAX_BACKOFF_S)
 
-    async def run_once(self, *, pending: bool = False) -> int:
-        """Read, persist and ack one batch; returns the number of entries handled."""
+    async def _database_up(self) -> bool:
+        try:
+            async with self.state.sessions() as db:
+                await db.execute(text("SELECT 1"))
+        except Exception:
+            return False
+        return True
+
+    async def _persist_one_by_one(self, valid: list[Entry]) -> list[Entry]:
+        """Write each entry in its own transaction; the entries that were dead-lettered."""
+        dead: list[Entry] = []
+        for entry in valid:
+            try:
+                async with self.state.sessions() as db, db.begin():
+                    await self.handler(db, [entry])
+            except Exception as exc:
+                if not await self._database_up():
+                    raise  # an outage, not a bad entry: keep everything pending
+                dead.append(entry)
+                self.state.metrics.dead_lettered.labels(self.stream).inc()
+                log.error(
+                    "dead-lettering an entry the database keeps refusing",
+                    extra={"stream": self.stream, "stream_id": entry[0], "error": str(exc)[:300]},
+                )
+        return dead
+
+    async def run_once(self, *, pending: bool = False, isolate: bool = False) -> int:
+        """Read, persist and ack one batch; returns the number of entries handled.
+
+        ``isolate`` writes the entries one by one and dead-letters any the database refuses.
+        """
         cfg = self.state.cfg
         resp = await self.state.redis.xreadgroup(
             self.group,
@@ -109,7 +153,10 @@ class StreamConsumer:
                     extra={"stream": self.stream, "stream_id": sid, "error": str(exc)[:300]},
                 )
         start = time.perf_counter()
-        if valid:
+        if valid and isolate:
+            dead = {sid for sid, _ in await self._persist_one_by_one(valid)}
+            valid = [e for e in valid if e[0] not in dead]
+        elif valid:
             async with self.state.sessions() as db, db.begin():
                 await self.handler(db, valid)
         elapsed = time.perf_counter() - start

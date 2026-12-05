@@ -63,6 +63,7 @@ class BackendConfig:
     ws_batch_ms: int = 100
     ws_max_messages_per_batch: int = 1000
     ws_max_backlog: int = 10_000  # alerts + agent steps a slow client may owe before it is closed
+    ws_session_check_s: float = 10.0  # how often live sockets re-check their login session
     # MinIO (PCAP downloads via pre-signed URLs only, FR-36).
     minio_endpoint: str = "http://localhost:9000"
     minio_public_endpoint: str = ""  # host the browser reaches; defaults to minio_endpoint
@@ -117,6 +118,7 @@ class BackendConfig:
             ws_enabled=_bool(get("BACKEND_WS", "true")),
             ws_batch_ms=int(get("WS_BATCH_MS", "100")),
             ws_max_messages_per_batch=int(get("WS_MAX_MESSAGES_PER_BATCH", "1000")),
+            ws_session_check_s=float(get("WS_SESSION_CHECK_S", "10")),
             minio_endpoint=get("MINIO_ENDPOINT", "http://localhost:9000"),
             minio_public_endpoint=get("MINIO_PUBLIC_ENDPOINT"),
             minio_access_key=get("MINIO_ACCESS_KEY") or get("MINIO_ROOT_USER"),
@@ -154,6 +156,8 @@ class BackendConfig:
             raise ConfigError("JWT_REFRESH_TTL_DAYS must be at least 1")
         if not 10 <= self.ws_batch_ms <= 1000:
             raise ConfigError("WS_BATCH_MS must be 10..1000")
+        if not 1 <= self.ws_session_check_s <= 300:
+            raise ConfigError("WS_SESSION_CHECK_S must be 1..300 seconds")
         if self.minio_presign_ttl_s < 1 or self.minio_presign_ttl_s > 3600:
             raise ConfigError("MINIO_PRESIGN_TTL_S must be 1..3600 seconds (short-lived URLs)")
         if not 0.5 <= self.sweep_interval_s <= 60:

@@ -18,7 +18,10 @@ one tick are dropped (newest kept) and reported the same way.
 
 Authentication (ADR-0006): the access token travels in the WebSocket subprotocol list
 (``["dronenet.v1", "bearer.<jwt>"]``), not in the URL, so it never lands in access logs. The
-socket is closed with 4401 when the token expires; the client reconnects with a fresh one.
+socket is closed with 4401 when the token expires; the client reconnects with a fresh one. It is
+also closed with 4401 as soon as its login session ends: at once on logout (same process), and
+within ``WS_SESSION_CHECK_S`` when the session is revoked otherwise (refresh-token reuse) or the
+user is deactivated, so a revoked session never keeps watching until its token runs out.
 """
 
 from __future__ import annotations
@@ -31,7 +34,10 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
+from sqlalchemy import or_, select
 
+from app.db.models import Session as LoginSession
+from app.db.models import User
 from app.deps import AppState, principal_from_token
 from app.security import TokenError, decode_access_token
 from dronenet_common import AgentStep, Alert, MavMessage, streams
@@ -52,6 +58,7 @@ class LiveClient:
     ws: Any
     user_id: str
     expires_at: float
+    session_id: str = ""
     seq: int = 0
     dropped: int = 0
     busy: bool = False
@@ -77,10 +84,11 @@ class LiveHub:
         return [
             asyncio.create_task(self._reader(), name="live:reader"),
             asyncio.create_task(self._ticker(), name="live:ticker"),
+            asyncio.create_task(self._session_checker(), name="live:sessions"),
         ]
 
-    def join(self, ws: Any, user_id: str, expires_at: float) -> LiveClient:
-        client = LiveClient(ws=ws, user_id=user_id, expires_at=expires_at)
+    def join(self, ws: Any, user_id: str, expires_at: float, session_id: str = "") -> LiveClient:
+        client = LiveClient(ws=ws, user_id=user_id, expires_at=expires_at, session_id=session_id)
         client.sender = asyncio.create_task(self._send_loop(client), name="live:sender")
         self.clients.add(client)
         self.state.metrics.ws_clients.set(len(self.clients))
@@ -92,16 +100,70 @@ class LiveHub:
             client.sender.cancel()
         self.state.metrics.ws_clients.set(len(self.clients))
 
+    # ── session revocation ───────────────────────────────────────────────────────
+    def close_sessions(self, session_ids: set[str], reason: str = "session ended") -> int:
+        """Close every socket of these login sessions with 4401; how many were closed."""
+        n = 0
+        for c in list(self.clients):
+            if not c.closing and c.session_id in session_ids:
+                self._close(c, CLOSE_UNAUTHORIZED, reason, "session_revoked")
+                n += 1
+        return n
+
+    async def check_sessions(self) -> int:
+        """Close the sockets whose session was revoked or whose user was deactivated."""
+        ids = {c.session_id for c in self.clients if c.session_id and not c.closing}
+        if not ids:
+            return 0
+        async with self.state.sessions() as db:
+            dead = (
+                await db.execute(
+                    select(LoginSession.id)
+                    .join(User, User.id == LoginSession.user_id)
+                    .where(
+                        LoginSession.id.in_(ids),
+                        or_(LoginSession.revoked_at.is_not(None), User.is_active.is_(False)),
+                    )
+                )
+            ).scalars()
+            gone = {str(i) for i in dead}
+            # A session row that no longer exists is gone too.
+            present = {
+                str(i)
+                for i in (
+                    await db.execute(select(LoginSession.id).where(LoginSession.id.in_(ids)))
+                ).scalars()
+            }
+        return self.close_sessions(gone | (ids - present), "session revoked")
+
+    async def _session_checker(self) -> None:
+        while True:
+            await asyncio.sleep(self.state.cfg.ws_session_check_s)
+            try:
+                await self.check_sessions()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # the database is down: the token expiry still bounds the socket
+                log.warning("live session check failed; retrying", exc_info=True)
+
     # ── input ────────────────────────────────────────────────────────────────────
-    async def _reader(self) -> None:
+    async def _tail_from(self) -> dict[str, str]:
+        """The newest ID of each stream: the live feed starts there (no history)."""
         redis = self.state.redis
+        ids = {}
         for stream in (streams.MESSAGES, streams.ALERTS, streams.AGENT_STEPS):
             info = await redis.xinfo_stream(stream) if await redis.exists(stream) else None
             last = info.get("last-generated-id") if info else None
-            self.last_ids[stream] = (last.decode() if isinstance(last, bytes) else last) or "0-0"
+            ids[stream] = (last.decode() if isinstance(last, bytes) else last) or "0-0"
+        return ids
+
+    async def _reader(self) -> None:
+        redis = self.state.redis
         backoff = 0.2
         while True:
             try:
+                if not self.last_ids:  # first start, possibly before Redis is up: retried below
+                    self.last_ids = await self._tail_from()
                 resp = await redis.xread(self.last_ids, count=READ_COUNT, block=READ_BLOCK_MS)
                 backoff = 0.2
             except asyncio.CancelledError:
@@ -240,7 +302,9 @@ async def ws_live(websocket: WebSocket) -> None:
         await websocket.close(code=CLOSE_TRY_AGAIN, reason="live feed disabled")
         return
     await websocket.accept(subprotocol=SUBPROTOCOL)
-    client = hub.join(websocket, str(principal.user_id), claims.expires_at)
+    client = hub.join(
+        websocket, str(principal.user_id), claims.expires_at, str(principal.session_id)
+    )
     try:
         while True:
             message = await websocket.receive()

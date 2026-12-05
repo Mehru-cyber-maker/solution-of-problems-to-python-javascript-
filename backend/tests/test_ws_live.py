@@ -229,3 +229,91 @@ async def test_live_feed_refuses_missing_or_invalid_tokens(  # type: ignore[no-u
         with pytest.raises((InvalidStatus, ConnectionClosed)):
             async with websockets.connect(f"ws://{base}/ws/live", subprotocols=protocols) as ws:
                 await ws.recv()
+
+
+async def test_the_reader_starts_even_when_redis_is_down_at_first() -> None:
+    """The tail position is read inside the retry loop: a backend started first still streams."""
+
+    class FlakyRedis:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.read = asyncio.Event()
+
+        async def exists(self, _stream: str) -> int:
+            self.calls += 1
+            if self.calls <= 2:
+                raise ConnectionError("redis is still starting")
+            return 0
+
+        async def xread(self, _ids: dict[str, str], **_kw: Any) -> list[Any]:
+            self.read.set()
+            await asyncio.sleep(0.01)
+            return []
+
+    state = HubState()
+    state.redis = FlakyRedis()  # type: ignore[attr-defined]
+    hub = LiveHub(state)  # type: ignore[arg-type]
+    task = asyncio.create_task(hub._reader())
+    try:
+        async with asyncio.timeout(5):
+            await state.redis.read.wait()  # type: ignore[attr-defined]
+        assert hub.last_ids == {
+            s: "0-0" for s in (streams.MESSAGES, streams.ALERTS, streams.AGENT_STEPS)
+        }
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
+async def test_close_sessions_closes_only_that_sessions_sockets() -> None:
+    hub = LiveHub(HubState())  # type: ignore[arg-type]
+    mine, other = FakeWs(), FakeWs()
+    hub.join(mine, "u", expires_at=1e12, session_id="s1")
+    hub.join(other, "u", expires_at=1e12, session_id="s2")
+    assert hub.close_sessions({"s1"}, "logged out") == 1
+    await _settle()
+    assert mine.closed == (CLOSE_UNAUTHORIZED, "logged out")
+    assert other.closed is None
+
+
+async def _expect_unauthorized_close(ws: Any, within: float) -> None:
+    async def drain() -> None:
+        while True:
+            await ws.recv()
+
+    async with asyncio.timeout(within):
+        with pytest.raises(ConnectionClosed) as closed:
+            await drain()
+    assert closed.value.rcvd is not None
+    assert closed.value.rcvd.code == CLOSE_UNAUTHORIZED
+
+
+async def test_logout_closes_the_live_socket_at_once(cfg, redis_url, users: Users) -> None:  # type: ignore[no-untyped-def]
+    async with running_server(_app(cfg, redis_url)) as base:
+        token = await _token(base, users.analyst_email)
+        async with websockets.connect(
+            f"ws://{base}/ws/live", subprotocols=["dronenet.v1", f"bearer.{token}"]
+        ) as ws:
+            await ws.recv()
+            async with httpx.AsyncClient(base_url=f"http://{base}") as c:
+                r = await c.post("/api/auth/logout", headers={"Authorization": f"Bearer {token}"})
+                assert r.status_code == 204
+            await _expect_unauthorized_close(ws, within=2)
+
+
+async def test_a_session_revoked_elsewhere_loses_its_socket_within_the_check_interval(  # type: ignore[no-untyped-def]
+    cfg, redis_url, users: Users, pg
+) -> None:
+    """Refresh-token reuse or deactivation revokes the session in the database: the socket goes."""
+    app = _app(with_cfg(cfg, ws_session_check_s=1.0), redis_url)
+    async with running_server(app) as base:
+        token = await _token(base, users.analyst_email)
+        async with websockets.connect(
+            f"ws://{base}/ws/live", subprotocols=["dronenet.v1", f"bearer.{token}"]
+        ) as ws:
+            await ws.recv()
+            await pg.execute(
+                "UPDATE sessions SET revoked_at = now(), revoked_reason = 'refresh_reuse'"
+            )
+            await _expect_unauthorized_close(ws, within=4)

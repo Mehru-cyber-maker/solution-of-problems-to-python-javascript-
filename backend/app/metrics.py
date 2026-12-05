@@ -32,6 +32,12 @@ class Metrics:
         self.consumer_errors = Counter(
             "backend_consumer_errors", "Consumer batch failures (retried)", ["stream"], registry=r
         )
+        self.dead_lettered = Counter(
+            "backend_stream_entries_dead_lettered",
+            "Entries acknowledged without being stored: the database kept refusing them",
+            ["stream"],
+            registry=r,
+        )
         self.persist_latency = Histogram(
             "backend_persist_seconds",
             "Batch write latency per stream",
