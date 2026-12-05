@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { UNREACHABLE, createHttpApi, detailText } from "./http";
+import { UNREACHABLE, createHttpApi, detailText, fromGateway } from "./http";
 import { ApiError } from "./sentinel";
 
 type Handler = (req: Request) => Response | Promise<Response>;
@@ -95,7 +95,9 @@ describe("HTTP SentinelApi", () => {
     let mode: "down" | "gateway" | "up" = "down";
     const { client, reach } = api(() => {
       if (mode === "down") throw new TypeError("Failed to fetch");
-      return mode === "gateway" ? json(502, { detail: "bad gateway" }) : json(200, []);
+      return mode === "gateway"
+        ? new Response("<html>502 Bad Gateway</html>", { status: 502 })
+        : json(200, []);
     });
     await expect(client.listPcaps()).rejects.toMatchObject({ status: 0, detail: UNREACHABLE });
     mode = "gateway";
@@ -103,5 +105,16 @@ describe("HTTP SentinelApi", () => {
     mode = "up";
     expect(await client.listPcaps()).toEqual([]);
     expect(reach).toEqual([false, true]);
+  });
+
+  it("does not report the backend's own 503 (no PCAP storage) as unreachable", async () => {
+    const { client, reach } = api(() => json(503, { detail: "PCAP storage not configured" }));
+    await expect(client.listPcaps()).rejects.toMatchObject({
+      status: 503,
+      detail: "PCAP storage not configured",
+    });
+    expect(reach).toEqual([]);
+    expect(fromGateway(504, "gateway timeout")).toBe(true);
+    expect(fromGateway(500, "boom")).toBe(false);
   });
 });

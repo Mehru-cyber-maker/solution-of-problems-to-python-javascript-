@@ -2,7 +2,8 @@
  * `SentinelApi` against the FastAPI backend (live mode, ADR-0013/0014). Every call carries the in-memory access
  * token; a 401 triggers one refresh from the httpOnly cookie and one retry. Errors become `ApiError` with the
  * server's `detail` text, so pages show the backend's own words (four-eyes, expired approval, ...). A network
- * failure is `ApiError(0, ...)` and is reported to `onReachable(false)` for the offline banner.
+ * failure is `ApiError(0, ...)` and, like a gateway error, is reported to `onReachable(false)` for the offline
+ * banner.
  */
 import type { AgentStep } from "@/lib/contracts/types";
 
@@ -45,6 +46,16 @@ export function detailText(body: unknown, status: number): string {
   return `HTTP ${status}`;
 }
 
+/**
+ * A gateway in front of a stopped backend answers 502-504 with its own page: that counts as unreachable. The
+ * backend's own 503s ("PCAP storage not configured", "the agent is not running") carry FastAPI's `detail` and
+ * mean the backend is up, so they must not raise the offline banner.
+ */
+export function fromGateway(status: number, body: unknown): boolean {
+  if (status < 502 || status > 504) return false;
+  return !(body && typeof body === "object" && "detail" in body);
+}
+
 interface Result<T> {
   data?: T;
   error?: unknown;
@@ -77,8 +88,7 @@ export function createHttpApi(options: HttpApiOptions): SentinelApi {
       throw new ApiError(0, UNREACHABLE);
     }
     const { status } = result.response;
-    // A gateway in front of a stopped backend answers 502-504: that is "unreachable" too.
-    setReachable(status < 502 || status > 504);
+    setReachable(!fromGateway(status, result.error));
     if (result.error !== undefined || result.data === undefined) {
       throw new ApiError(status, detailText(result.error, status));
     }

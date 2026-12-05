@@ -401,12 +401,17 @@ function PcapList({ api }: { api: SentinelApi }) {
       <h3 className="text-xs font-medium uppercase tracking-wide text-ink-subtle">
         Packet captures
       </h3>
+      {pcaps.error ? (
+        <p className="text-ink-muted" data-testid="pcap-error">
+          Captures could not be listed: {pcaps.error.message}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-malicious">
           {error}
         </p>
       ) : null}
-      <ul className="mt-1 flex flex-wrap gap-2">
+      <ul className="mt-1 flex flex-wrap gap-2" data-testid="pcap-list">
         {(pcaps.data ?? []).map((p) => (
           <li key={p.object_name}>
             <button
