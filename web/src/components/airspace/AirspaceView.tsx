@@ -87,7 +87,20 @@ function NodeList({ nodes }: { nodes: AirNode[] }) {
   );
 }
 
-export function AirspaceView() {
+/**
+ * The airspace scene with its feed. Used live (`/airspace`) and by the forensics replay, which passes its own
+ * title and drives pause from its replay controls (`paused`).
+ */
+export function AirspaceView({
+  title = "Live airspace",
+  paused: controlledPaused,
+  className = "lg:h-[calc(100dvh-7.5rem)]",
+}: {
+  title?: string;
+  /** When set, the caller controls pause (the internal button is hidden). */
+  paused?: boolean;
+  className?: string;
+} = {}) {
   const store = useLiveStore();
   const subscribe = useFeedSubscription();
   const { load, inWorker } = useFeedInfo();
@@ -149,6 +162,13 @@ export function AirspaceView() {
     };
   }, [engine, mock]);
 
+  const controlled = controlledPaused !== undefined;
+  useEffect(() => {
+    if (!controlled) return;
+    if (controlledPaused) engine.clock.pause();
+    else engine.clock.resume();
+  }, [controlled, controlledPaused, engine]);
+
   const togglePause = useCallback(() => {
     if (engine.clock.paused) {
       engine.clock.resume();
@@ -178,14 +198,16 @@ export function AirspaceView() {
   const sampled = info ? Math.min(info.normal, info.malicious) < 0.999 : false;
 
   return (
-    <div className="mx-auto flex max-w-[1440px] flex-col gap-4 lg:grid lg:h-[calc(100dvh-7.5rem)] lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div
+      className={`mx-auto flex w-full max-w-[1440px] flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] ${className}`}
+    >
       <section
         aria-labelledby="scene-title"
         className="glass relative flex min-h-0 flex-col overflow-hidden"
       >
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line p-3">
           <h2 id="scene-title" className="font-display text-lg font-semibold">
-            Live airspace
+            {title}
           </h2>
           <ul className="flex items-center gap-3 text-xs text-ink-muted" aria-label="Legend">
             <li className="inline-flex items-center gap-1.5">
@@ -218,16 +240,18 @@ export function AirspaceView() {
                 <Icon name="reset" width={16} height={16} /> Reset view
               </button>
             ) : null}
-            <button
-              type="button"
-              className="btn"
-              aria-pressed={paused}
-              onClick={togglePause}
-              data-testid="pause"
-            >
-              <Icon name={paused ? "play" : "pause"} width={16} height={16} />
-              {paused ? "Resume" : "Pause"}
-            </button>
+            {controlled ? null : (
+              <button
+                type="button"
+                className="btn"
+                aria-pressed={paused}
+                onClick={togglePause}
+                data-testid="pause"
+              >
+                <Icon name={paused ? "play" : "pause"} width={16} height={16} />
+                {paused ? "Resume" : "Pause"}
+              </button>
+            )}
           </div>
         </header>
 
@@ -281,7 +305,7 @@ export function AirspaceView() {
         messages={shown}
         isBad={isBad}
         drones={drones}
-        paused={paused}
+        paused={controlled ? controlledPaused : paused}
         onSelect={setSelected}
         selectedId={selected?.id ?? null}
       />

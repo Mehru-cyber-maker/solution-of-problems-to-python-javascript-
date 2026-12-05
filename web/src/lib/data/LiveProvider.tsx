@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useStore } from "zustand";
 
 import { createPipelineFeed, type Feed, type FeedBatch } from "@/lib/airspace/feed";
@@ -78,6 +86,26 @@ export function LiveProvider({
   const inWorker = !injected && workerSupported && !workerFailed;
   const signedIn = auth.session !== null;
 
+  // One timeline for the feed and the mock backend: it starts HISTORY_MS before sign-in, so the backend has a
+  // past to serve, and the feed starts reading at sign-in (ADR-0013). A layout effect, so the backend is
+  // attached before any page's (child) effect sends its first request.
+  const timeline = useRef<{ epochMs: number; fromMs: number } | null>(null);
+  const user = auth.session?.user ?? null;
+  useLayoutEffect(() => {
+    if (!user) return;
+    const fromMs = Date.now();
+    const epochMs = fromMs - HISTORY_MS;
+    timeline.current = { epochMs, fromMs };
+    relay.reset();
+    mockServer?.attach({ epochMs, link: relay, user });
+    return () => {
+      relay.reset();
+      mockServer?.detach();
+    };
+    // Attach once per sign-in (the user object is replaced on every token refresh).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, mockServer, relay]);
+
   useEffect(() => {
     if (!signedIn) return;
     // Read here, not during render: after signing in, this layout first renders before the address bar
@@ -85,13 +113,8 @@ export function LiveProvider({
     const load = syntheticLoad();
     const { ingestBatch, setConnection, reset } = store.getState();
     reset();
-    // One timeline for the feed and the mock backend: it starts HISTORY_MS before now, so the backend has a
-    // past to serve, and the feed starts reading at now (ADR-0013).
-    const fromMs = Date.now();
-    const epochMs = fromMs - HISTORY_MS;
-    relay.reset();
-    if (mockServer && auth.session)
-      mockServer.attach({ epochMs, link: relay, user: auth.session.user });
+    const fromMs = timeline.current?.fromMs ?? Date.now();
+    const epochMs = timeline.current?.epochMs ?? fromMs - HISTORY_MS;
     const handlers = {
       onBatch: (batch: FeedBatch) => {
         const t0 = performance.now();
@@ -142,14 +165,10 @@ export function LiveProvider({
       stop = feed.start(handlers);
       relay.connect(feed.mock);
     }
-    return () => {
-      stop();
-      relay.reset();
-      mockServer?.detach();
-    };
+    return () => stop();
     // auth callbacks are stable for a session; restart only when signing in or out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, injected, store, listeners, mockServer, relay]);
+  }, [signedIn, injected, store, listeners, relay]);
 
   const [subscribe] = useState(() => (fn: BatchListener) => {
     listeners.add(fn);
