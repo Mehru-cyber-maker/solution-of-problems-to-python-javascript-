@@ -89,6 +89,17 @@ def test_run_and_normal_groups(frame) -> None:  # type: ignore[no-untyped-def]
     assert later.group.nunique() == 1
 
 
+def test_groups_inside_a_train_only_span_are_marked_as_a_whole(frame) -> None:  # type: ignore[no-untyped-def]
+    assert not frame.train_only.any()  # no spans: nothing is training-only
+    # A span that covers only part of the second block still marks that whole group (ADR-0018).
+    marked = build_windows(
+        _traffic(), _labels(), MINI_CFG.feature_context(), train_only_spans=[(T + 21, T + 22)]
+    )
+    later = marked.window_end > T + 15
+    assert marked.loc[later, "train_only"].all()
+    assert not marked.loc[~later, "train_only"].any()
+
+
 def test_frame_has_metadata_then_every_feature(frame) -> None:  # type: ignore[no-untyped-def]
     assert list(frame.columns[-len(FEATURE_NAMES) :]) == list(FEATURE_NAMES)
     assert list(frame.label.cat.categories) == list(CLASSES)

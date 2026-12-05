@@ -17,7 +17,11 @@ container, CI) this script stands in for PX4 + QGroundControl + the proxy:
 * a passive monitoring tool sometimes joins: its own sys_id from an unregistered endpoint, read-only
   (HEARTBEAT, PARAM_REQUEST_READ), never commands;
 * attack runs overlay the exact packets of ``attacks.dataset.build_scenarios`` (same generators and
-  seeds as the live runner) on that traffic and write the matching ``mav:labels`` entries.
+  seeds as the live runner) on that traffic and write the matching ``mav:labels`` entries;
+* after them, ``--hard-sessions N`` training-only sessions per hard-case family (ADR-0018):
+  continuous-session spoofing, replay variants, replays of frames really sent in the session, and
+  manoeuvring normal flight. The manifest marks them ``train_only``; the split never tests on them,
+  and every original session stays byte-identical.
 
 Every datagram is decoded by the sensor's own Decoder, so message lines are what
 ``scripts/record_fixture.py`` records from Redis. Output (``--out DIR``):
@@ -26,7 +30,7 @@ and ``manifest.json`` (parameters, sessions, sha256 of both files, ``"synthetic"
 The output is byte-for-byte deterministic for the same arguments.
 
 Usage:
-    python scripts/make_labelled_dataset.py --out data/synth                 # 120 runs + 84 normal
+    python scripts/make_labelled_dataset.py --out data/synth   # 120 runs + 84 normal + 48 hard
     python scripts/make_labelled_dataset.py --mini --out fixtures/synth_mini # small test fixture
 """
 
@@ -51,10 +55,11 @@ from attacks.config import AttackConfig, Role
 from attacks.dataset import build_scenarios, dataset_hash
 from attacks.frames import Encoder, schedule
 from attacks.generators import generate, resolve_phase
-from dronenet_common import Direction, Label, LabelPhase, streams
+from attacks.scenarios import AttackerSpec, PhaseSpec
+from dronenet_common import AttackType, Direction, Label, LabelPhase, streams
 from sensor.decode import Decoder, RawPacket
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2  # 2: training-only hard-case sessions (ADR-0018); originals unchanged
 T0 = 1_764_756_000.0  # 2025-12-03T10:00:00Z
 NS = uuid.UUID("6f1d6b0e-6a8e-4f7e-9a51-3d5c2b7e0c11")  # uuid5 namespace: deterministic IDs
 HOST = "127.0.0.1"
@@ -111,6 +116,8 @@ class Options:
     p_param_set: float = 0.25
     p_gcs_restart: float = 0.2
     p_monitor: float = 0.3
+    # ADR-0018: sessions per hard-case family, training only (0 = the original matrix only)
+    hard_sessions: int = 0
 
 
 def rng_for(*parts: object) -> random.Random:
@@ -147,6 +154,105 @@ class Flight:
     def tb_ms(self, t: float) -> int:
         return int((self.boot_s + t) * 1000)
 
+    # What telemetry reports besides position. A circle at constant speed: small attitude wobble
+    # without reported rates, no climb, a slow linear battery drain.
+    def attitude(self, t: float) -> tuple[float, float, float, float, float]:
+        """(roll, pitch, rollspeed, pitchspeed, yawspeed)."""
+        return 0.02 * math.sin(3 * t), 0.02 * math.cos(2 * t), 0.0, 0.0, 0.0
+
+    def climb(self, t: float) -> float:
+        return 0.0
+
+    def throttle(self, t: float, groundspeed: float) -> int:
+        return 45 + int(groundspeed * 2)
+
+    def battery(self, t: float) -> tuple[int, int, int]:
+        """(remaining %, pack mV for SYS_STATUS, cell mV for BATTERY_STATUS)."""
+        pct = max(5, int(self.battery0 - 0.02 * t))
+        return pct, 11_000 + pct * 16, 3_700 + pct * 5
+
+
+class ManoeuvreFlight(Flight):
+    """Phase 9-2 hard negative (ADR-0018): a flight that accelerates, turns and climbs.
+
+    Segments of 4-20 s each pick a target speed (0-15 m/s), turn rate and climb rate; acceleration
+    is limited (3 m/s^2) and smoothed, so the vehicle is physically plausible. Everything it reports
+    is derived from one integrated state: position from velocity, attitude from acceleration (pitch
+    from the along-track part, roll from the centripetal part) with the matching body rates, and
+    battery sag from the throttle. GPS, physics and baseline signals stay inside real limits, while
+    speed, acceleration, attitude and voltage vary far more than the steady circle's.
+    """
+
+    DT = 0.02
+
+    def __init__(self, drone: int, rng: random.Random, duration: float) -> None:
+        super().__init__(drone, rng)
+        n = int((duration + 2.0) / self.DT) + 2
+        v, psi, h, a_f, r_f = rng.uniform(0.0, 8.0), rng.uniform(0, 2 * math.pi), self.alt, 0.0, 0.0
+        north = east = used = 0.0
+        self._s: list[tuple[float, ...]] = []
+        seg_end, target_v, turn, climb = 0.0, v, 0.0, 0.0
+        for i in range(n):
+            t = i * self.DT
+            if t >= seg_end:
+                seg_end = t + rng.uniform(4.0, 20.0)
+                target_v = rng.choice((0.0, rng.uniform(2.0, 15.0), rng.uniform(5.0, 15.0)))
+                turn = rng.choice((0.0, rng.uniform(-0.35, 0.35)))
+                climb = rng.choice((0.0, 0.0, rng.uniform(-2.0, 2.0)))
+            if (h <= 8.0 and climb < 0) or (h >= 120.0 and climb > 0):
+                climb = 0.0
+            a_cmd = max(-3.0, min(3.0, (target_v - v) / 1.5))
+            a_f += (a_cmd - a_f) * min(1.0, self.DT / 0.5)  # smoothed: no attitude steps
+            v = max(0.0, v + a_f * self.DT)
+            r_f += ((turn if v > 0.5 else 0.0) - r_f) * min(1.0, self.DT / 1.0)  # roll in gently
+            r = r_f
+            pitch = -math.atan2(a_f, 9.81)
+            roll = math.atan2(v * r, 9.81)
+            thr = min(100.0, max(20.0, 40 + 3 * v + 8 * climb + 6 * abs(a_f)))
+            used += thr / 50.0 * 0.02 * self.DT  # % of capacity, ~0.02 %/s at cruise
+            self._s.append((north, east, h, v, psi, r, climb, roll, pitch, thr, used))
+            north += v * math.cos(psi) * self.DT
+            east += v * math.sin(psi) * self.DT
+            psi += r * self.DT
+            h += climb * self.DT
+
+    def _at(self, t: float) -> tuple[float, ...]:
+        i = min(len(self._s) - 2, max(0, int(t / self.DT)))
+        a, b = self._s[i], self._s[i + 1]
+        w = min(1.0, max(0.0, t / self.DT - i))
+        return tuple(x + (y - x) * w for x, y in zip(a, b, strict=True))
+
+    def state(self, t: float) -> dict[str, float]:
+        north, east, h, v, psi, *_ = self._at(t)
+        lat = self.lat0 + math.degrees(north / EARTH_R)
+        lon = self.lon0 + math.degrees(east / (EARTH_R * math.cos(math.radians(self.lat0))))
+        return {
+            "lat": lat,
+            "lon": lon,
+            "vn": v * math.cos(psi),
+            "ve": v * math.sin(psi),
+            "yaw": math.atan2(math.sin(psi), math.cos(psi)),
+            "alt": h,
+        }
+
+    def attitude(self, t: float) -> tuple[float, float, float, float, float]:
+        *_, r, _climb, roll, pitch, _thr, _used = self._at(t)
+        d = 0.05  # rates are the derivative of the reported angles (what a gyro would measure)
+        roll2, pitch2 = self._at(t + d)[7:9]
+        return roll, pitch, (roll2 - roll) / d, (pitch2 - pitch) / d, r
+
+    def climb(self, t: float) -> float:
+        return self._at(t)[6]
+
+    def throttle(self, t: float, groundspeed: float) -> int:
+        return int(self._at(t)[9])
+
+    def battery(self, t: float) -> tuple[int, int, int]:
+        thr, used = self._at(t)[9:11]
+        pct = max(5, int(self.battery0 - used))
+        sag = int(6 * thr)  # mV of load sag; changes no faster than the throttle allows
+        return pct, 11_000 + pct * 16 - sag, 3_700 + pct * 5 - sag // 4
+
 
 def telemetry(f: Flight, duration: float, rng: random.Random) -> list[tuple[float, BuildFn]]:
     """PX4-like telemetry specs (relative time, encoder call) for one drone."""
@@ -157,8 +263,8 @@ def telemetry(f: Flight, duration: float, rng: random.Random) -> list[tuple[floa
 
     def att(t: float) -> BuildFn:
         s = f.state(t)
-        roll, pitch = 0.02 * math.sin(3 * t), 0.02 * math.cos(2 * t)
-        return lambda m: m.attitude_encode(f.tb_ms(t), roll, pitch, s["yaw"], 0.0, 0.0, 0.0)
+        roll, pitch, rs, ps, ys = f.attitude(t)
+        return lambda m: m.attitude_encode(f.tb_ms(t), roll, pitch, s["yaw"], rs, ps, ys)
 
     def gpi(t: float) -> BuildFn:
         s = f.state(t)
@@ -171,7 +277,7 @@ def telemetry(f: Flight, duration: float, rng: random.Random) -> list[tuple[floa
             int(s["alt"] * 1000),
             int(s["vn"] * 100),
             int(s["ve"] * 100),
-            0,
+            int(-f.climb(t) * 100),  # vz: down is positive
             hdg,
         )
 
@@ -199,19 +305,16 @@ def telemetry(f: Flight, duration: float, rng: random.Random) -> list[tuple[floa
         s = f.state(t)
         gs = math.hypot(s["vn"], s["ve"])
         hdg = int(math.degrees(s["yaw"])) % 360
-        return lambda m: m.vfr_hud_encode(gs, gs, hdg, 45 + int(gs * 2), s["alt"], 0.0)
-
-    def battery_pct(t: float) -> int:
-        return max(5, int(f.battery0 - 0.02 * t))
+        thr, climb = f.throttle(t, gs), f.climb(t)
+        return lambda m: m.vfr_hud_encode(gs, gs, hdg, thr, s["alt"], climb)
 
     def sys_status(t: float) -> BuildFn:
-        pct = battery_pct(t)
-        mv = 11_000 + pct * 16
+        pct, mv, _cell = f.battery(t)
         return lambda m: m.sys_status_encode(0, 0, 0, 250, mv, 1400, pct, 0, 0, 0, 0, 0, 0)
 
     def battery(t: float) -> BuildFn:
-        pct = battery_pct(t)
-        cells = [3_700 + pct * 5] * 4 + [65535] * 6
+        pct, _mv, cell = f.battery(t)
+        cells = [cell] * 4 + [65535] * 6
         return lambda m: m.battery_status_encode(0, 0, 0, 2500, cells, 1400, -1, -1, pct)
 
     for rate, fn in ((1.0, hb), (10.0, att), (5.0, gpi), (5.0, gps), (4.0, vfr)):
@@ -320,9 +423,10 @@ def drone_datagrams(
     incoming: list[Datagram],
     opts: Options,
     rng: random.Random,
+    manoeuvre: bool = False,
 ) -> list[Datagram]:
     """All frames the drone itself sends (telemetry + replies), one encoder so seq is continuous."""
-    flight = Flight(drone, rng)
+    flight = ManoeuvreFlight(drone, rng, duration) if manoeuvre else Flight(drone, rng)
     specs = telemetry(flight, duration, rng) + responses(incoming, drone, base, opts, rng)
     specs.sort(key=lambda s: s[0])
     enc = Encoder(drone, 1)
@@ -461,6 +565,11 @@ class Session:
     target: int | None = None
     attacker: dict[str, Any] | None = None
     episodes: list[str] = field(default_factory=list)
+    # ADR-0018: hard-case sessions (appended after the original matrix) are for training only;
+    # the split never puts them in the test set.
+    train_only: bool = False
+    hard_case: str | None = None
+    manoeuvre: bool = False
 
 
 def simulate(session: Session, attack: list[Datagram], opts: Options) -> list[Datagram]:
@@ -470,7 +579,11 @@ def simulate(session: Session, attack: list[Datagram], opts: Options) -> list[Da
     out = list(gcs) + list(attack)
     for drone in range(1, opts.drones + 1):
         incoming = [d for d in to_drone if d.drone == drone]
-        out.extend(drone_datagrams(drone, session.base, session.duration, incoming, opts, rng))
+        out.extend(
+            drone_datagrams(
+                drone, session.base, session.duration, incoming, opts, rng, session.manoeuvre
+            )
+        )
     out.sort(key=lambda d: (d.t, d.drone, d.src))
     return out
 
@@ -514,6 +627,167 @@ class StreamIds:
         return f"{self.ms}-{self.seq}"
 
 
+# ── training-only hard cases (Phase 9-2, ADR-0018) ─────────────────────────────────────────────
+HARD_FAMILIES = ("spoof_continuous", "replay_variant", "replay_session_frames", "manoeuvre")
+COMMAND_MSGS = frozenset(
+    {"COMMAND_LONG", "COMMAND_INT", "SET_MODE", "PARAM_SET", "MISSION_COUNT", "MISSION_ITEM_INT"}
+)
+TELEMETRY_MSGS = frozenset({"GLOBAL_POSITION_INT", "ATTITUDE", "VFR_HUD", "SYS_STATUS"})
+
+
+@dataclass(frozen=True)
+class LabelSource:
+    """What :func:`label` needs from an attack phase, for replays this script builds itself."""
+
+    attack_type: AttackType
+    target_sys_id: int
+    attacker: dict[str, Any]
+    params: dict[str, Any]
+
+    def label_attacker(self) -> dict[str, Any]:
+        return self.attacker
+
+    def label_params(self) -> dict[str, Any]:
+        return self.params
+
+
+def _labels(scenario_id: str, start: float, end: float, eff: Any) -> list[Label]:
+    run_id = uuid.uuid5(NS, scenario_id)
+    return [
+        label(run_id, scenario_id, 0, LabelPhase.START, start - 0.001, eff),
+        label(run_id, scenario_id, 0, LabelPhase.END, end, eff),
+    ]
+
+
+def _frame_type(parser: Any, data: bytes) -> str:
+    msgs = parser.parse_buffer(data) or []
+    return msgs[0].get_type() if msgs else ""
+
+
+def hard_case(
+    family: str, k: int, t: float, opts: Options, cfg: AttackConfig
+) -> tuple[Session, list[Datagram], list[Label]]:
+    """One training-only session of ``family`` starting at ``t`` (deterministic in ``k``).
+
+    - ``spoof_continuous``: a spoofer inside a long, busy session (GCS restarts, downloads,
+      monitors), posing as the GCS, as the link's own drone, or as another drone; 1-4 Hz, 20-40 s.
+    - ``replay_variant``: the simulator's COMMAND_LONG replay with other counts, speeds and rates.
+    - ``replay_session_frames``: frames really sent earlier in the session - the GCS's commands,
+      or the drone's own telemetry - re-sent from a foreign endpoint.
+    - ``manoeuvre``: normal flight that accelerates, turns and climbs (no attack).
+    """
+    r = rng_for("hard", family, k)
+    seed = 100 + k
+    target = 1 + k % opts.drones
+    port = 14800 + HARD_FAMILIES.index(family) * 40 + k % 40
+    sid = f"hc-{family.replace('_', '-')}-{k}"
+    if family == "manoeuvre":
+        session = Session(
+            "normal",
+            t,
+            opts.normal_s,
+            seed=1000 + k,
+            train_only=True,
+            hard_case=family,
+            manoeuvre=True,
+        )
+        return session, simulate(session, [], opts), []
+
+    prelude = r.uniform(20.0, 60.0) if family == "spoof_continuous" else r.uniform(10.0, 40.0)
+    if family in ("spoof_continuous", "replay_variant"):
+        if family == "spoof_continuous":
+            mode = k % 3
+            other = 1 + (target % opts.drones)
+            spoof = (GCS_SYS, target, other)[mode]
+            phase = PhaseSpec(
+                attack_type=AttackType.SPOOFED_SYSID,
+                duration_s=r.uniform(20.0, 40.0),
+                target_sys_id=target,
+                attacker=AttackerSpec(sys_id=40 + mode, port=port),
+                role=Role.AS_DRONE if mode == 1 else Role.AS_GCS,
+                rate_hz=(1.0, 2.0, 4.0)[(k // 3) % 3],
+                params={"spoof_sys_id": spoof, "source_comp_id": GCS_COMP if mode == 0 else 1},
+            )
+        else:
+            phase = PhaseSpec(
+                attack_type=AttackType.REPLAY,
+                duration_s=r.uniform(10.0, 20.0),
+                target_sys_id=target,
+                attacker=AttackerSpec(sys_id=43, port=port),
+                rate_hz=(2.0, 5.0, 10.0)[k % 3],
+                params={"count": (3, 5, 12)[k % 3], "speedup": (1.0, 3.0, 20.0)[(k // 3) % 3]},
+            )
+        eff = resolve_phase(phase, cfg, HOST)
+        session = Session(
+            "attack",
+            t,
+            prelude + eff.duration_s + opts.tail_s,
+            seed=seed,
+            scenario_id=sid,
+            attack_type=eff.attack_type.value,
+            target=target,
+            attacker=eff.label_attacker(),
+            train_only=True,
+            hard_case=family,
+            manoeuvre=k % 2 == 1,
+        )
+        start = t + prelude
+        attack = [
+            Datagram(start + pk.offset_s, target, pk.role is Role.AS_GCS, (HOST, port), pk.data)
+            for pk in generate(eff, rng_for(seed, 0, eff.attack_type.value))
+        ]
+        return session, simulate(session, attack, opts), _labels(sid, start, start + eff.duration_s, eff)
+
+    # replay_session_frames: two passes. Pass 1 is the session as it would be; the replay re-sends
+    # frames from it, and pass 2 is the same session (same seeds) with the replay overlaid, so the
+    # drone also answers replayed commands.
+    duration = r.uniform(8.0, 20.0)
+    session = Session(
+        "attack",
+        t,
+        prelude + duration + opts.tail_s,
+        seed=seed,
+        scenario_id=sid,
+        attack_type=AttackType.REPLAY.value,
+        target=target,
+        train_only=True,
+        hard_case=family,
+    )
+    start = t + prelude
+    parser = mavlink.MAVLink(None)
+    parser.robust_parsing = True
+    first = [d for d in simulate(session, [], opts) if d.drone == target and d.t < start - 1.0]
+    commands = [
+        d for d in first if d.to_drone and d.src == (HOST, GCS_PORT)
+        and _frame_type(parser, d.data) in COMMAND_MSGS
+    ]
+    if k % 2 == 0 and commands:
+        source, picked, sys_id = "gcs_commands", commands[-r.randint(1, 6) :], GCS_SYS
+    else:
+        recent = [
+            d for d in first if not d.to_drone and d.t >= start - 25.0
+            and _frame_type(parser, d.data) in TELEMETRY_MSGS
+        ]
+        a = r.randrange(max(1, len(recent) - 40))
+        source, picked, sys_id = "drone_telemetry", recent[a : a + r.randint(5, 40)], target
+    if not picked:
+        raise RuntimeError(f"{sid}: nothing to replay before {start:.1f}")
+    rate = r.choice((1.0, 2.0, 5.0, 10.0, 25.0))
+    attack = [
+        Datagram(start + off, target, picked[i % len(picked)].to_drone, (HOST, port),
+                 picked[i % len(picked)].data)
+        for i, off in enumerate(schedule(rate, duration, r, jitter=0.1))
+    ]
+    eff = LabelSource(
+        AttackType.REPLAY,
+        target,
+        {"ip": HOST, "port": port, "sys_id": sys_id},
+        {"source": source, "frames": len(picked), "rate_hz": rate},
+    )
+    session.attacker = eff.attacker
+    return session, simulate(session, attack, opts), _labels(sid, start, start + duration, eff)
+
+
 def build(opts: Options) -> tuple[list[str], list[str], dict[str, Any]]:
     cfg = AttackConfig(drones=opts.drones)
     scenarios = build_scenarios(
@@ -536,6 +810,19 @@ def build(opts: Options) -> tuple[list[str], list[str], dict[str, Any]]:
     messages: list[str] = []
     labels: list[str] = []
     sessions: list[Session] = []
+
+    def emit(session: Session, datagrams: list[Datagram], pending_labels: list[Label]) -> None:
+        for d in datagrams:
+            direction = Direction.GCS_TO_DRONE if d.to_drone else Direction.DRONE_TO_GCS
+            dst = (HOST, DRONE_BASE_PORT + d.drone - 1) if d.to_drone else (HOST, GCS_PORT)
+            pkt = RawPacket(d.data, d.t, d.t, d.drone, d.src, dst, direction)
+            for msg in decoder.decode(pkt):
+                data = streams.encode_entry(msg)[streams.DATA_FIELD]
+                messages.append(f'{{"id":"{msg_ids.next(msg.ts)}","msg":{data}}}')
+        for lbl in pending_labels:
+            data = streams.encode_entry(lbl)[streams.DATA_FIELD]
+            labels.append(f'{{"id":"{label_ids.next(lbl.ts)}","label":{data}}}')
+        sessions.append(session)
     t = T0
     for kind, item in order:
         if kind == "normal":
@@ -584,18 +871,16 @@ def build(opts: Options) -> tuple[list[str], list[str], dict[str, Any]]:
                     eff,
                 ),
             ]
-        for d in simulate(session, attack, opts):
-            direction = Direction.GCS_TO_DRONE if d.to_drone else Direction.DRONE_TO_GCS
-            dst = (HOST, DRONE_BASE_PORT + d.drone - 1) if d.to_drone else (HOST, GCS_PORT)
-            pkt = RawPacket(d.data, d.t, d.t, d.drone, d.src, dst, direction)
-            for msg in decoder.decode(pkt):
-                data = streams.encode_entry(msg)[streams.DATA_FIELD]
-                messages.append(f'{{"id":"{msg_ids.next(msg.ts)}","msg":{data}}}')
-        for lbl in pending_labels:
-            data = streams.encode_entry(lbl)[streams.DATA_FIELD]
-            labels.append(f'{{"id":"{label_ids.next(lbl.ts)}","label":{data}}}')
-        sessions.append(session)
+        emit(session, simulate(session, attack, opts), pending_labels)
         t += session.duration + opts.gap_s
+
+    # ADR-0018: training-only hard cases, after every original session, so the original sessions
+    # (and the held-out test runs among them) are byte-identical to a build without them.
+    for k in range(opts.hard_sessions):
+        for family in HARD_FAMILIES:
+            session, datagrams, pending_labels = hard_case(family, k, t, opts, cfg)
+            emit(session, datagrams, pending_labels)
+            t += session.duration + opts.gap_s
 
     manifest = {
         "synthetic": True,
@@ -605,6 +890,7 @@ def build(opts: Options) -> tuple[list[str], list[str], dict[str, Any]]:
         "scenario_matrix_hash": dataset_hash(scenarios),
         "n_attack_runs": len(scenarios),
         "n_normal_sessions": opts.normal_sessions,
+        "n_hard_sessions": sum(s.train_only for s in sessions),
         "n_messages": len(messages),
         "n_labels": len(labels),
         "known_endpoints": [[HOST, GCS_PORT]]
@@ -649,17 +935,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--normal-sessions", type=int, default=84)
     ap.add_argument("--normal-seconds", type=float, default=180.0)
     ap.add_argument("--mini", action="store_true", help="small fixture for tests (2 drones)")
+    ap.add_argument(
+        "--hard-sessions",
+        type=int,
+        default=None,
+        help="training-only sessions per hard-case family (ADR-0018; default 12, --mini: 0)",
+    )
     args = ap.parse_args(argv)
     default_seeds = "1,2,3" if args.mini else "1,2,3,4,5"
     seeds = [int(s) for s in (args.seeds or default_seeds).split(",") if s.strip()]
     if args.mini:
         opts = Options(seeds=seeds, **MINI)  # type: ignore[arg-type]
+        opts.hard_sessions = args.hard_sessions or 0
     else:
         opts = Options(
             drones=args.drones,
             seeds=seeds,
             normal_sessions=args.normal_sessions,
             normal_s=args.normal_seconds,
+            hard_sessions=12 if args.hard_sessions is None else args.hard_sessions,
         )
     messages, labels, manifest = build(opts)
     write(args.out, messages, labels, manifest)

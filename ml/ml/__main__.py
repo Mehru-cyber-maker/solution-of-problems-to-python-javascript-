@@ -41,6 +41,7 @@ def _cmd_build_dataset(args: argparse.Namespace, cfg: MlConfig) -> int:
         source = {"kind": "redis", "synthetic": False}
     else:
         msgs, labels = load_messages(args.messages), load_labels(args.labels)
+        spans: list[tuple[float, float]] = []
         source = {
             "kind": "files",
             "messages": Path(args.messages).name,
@@ -54,7 +55,13 @@ def _cmd_build_dataset(args: argparse.Namespace, cfg: MlConfig) -> int:
             source["synthetic"] = bool(m.get("synthetic", False))
             source["generator"] = m.get("generator")
             source["scenario_matrix_hash"] = m.get("scenario_matrix_hash")
-    ds = build_dataset(msgs, labels, cfg.feature_context(), source=source)
+            # ADR-0018: hard-case sessions are for training only (+1 s for late responses).
+            spans = [
+                (s["base"], s["base"] + s["duration"] + 1.0)
+                for s in m.get("sessions", [])
+                if s.get("train_only")
+            ]
+    ds = build_dataset(msgs, labels, cfg.feature_context(), source=source, train_only_spans=spans)
     save_dataset(ds, args.out)
     if args.card:
         Path(args.card).parent.mkdir(parents=True, exist_ok=True)
