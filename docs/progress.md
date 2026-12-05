@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 3b — Attack simulator (done on branch `phase-3b-attacks`, based on `phase-3a-sensor`)
+- **Current phase:** Phase 3c — Dataset and ML (done on branch `phase-3c-dataset-ml`, based on `phase-3b-attacks`)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -14,7 +14,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 2 | Requirements | ✅ `docs/requirements.md` — 65 FR, 34 NFR, 17 metrics, all traced |
 | 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
 | 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
-| 3c | Dataset and ML | ☐ |
+| 3c | Dataset and ML | ✅ Implemented on **synthetic** data (ADR-0004) — retrain/re-evaluate on recorded PX4 SITL traffic on the developer machine; fast-path rule (b) latency target not met |
 | 4 | Backend and tools | ☐ |
 | 5 | Sentinel agent | ☐ |
 | 6 | Settings and guardrails | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0003.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0005.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -208,10 +208,64 @@ refused; forced live; Ctrl-C during the wait), `test_config.py` (`ports_in_use` 
 `test_cli.py`. **93 passed**, 94 % coverage, lint clean. Still to confirm on the developer machine with real
 PX4 + QGC: `python -m attacks run scenarios/command_injection.yaml` logs `normal prelude: live`.
 
+## Phase 3c — Dataset and ML (2026-12-03, branch `phase-3c-dataset-ml`)
+Owner decisions (approved with the plan): **synthetic dataset from the 3b generators** (no PX4 here);
+**rule baseline + Isolation Forest + XGBoost** (no autoencoder). Further decisions recorded as ADRs:
+ADR-0004 (synthetic data, endpoint-aware labelling, run-level split, decision policy, alert upsert semantics) and
+ADR-0005 (**Accepted 2026-12-04**: features v2 with unknown-sender parameter/mission write counts,
+and XGBoost's built-in TreeSHAP instead of the `shap` package, which cannot read XGBoost 3.1 models).
+
+Built:
+- `common/`: features v2 (21 features, `FEATURES_VERSION = 2`); `WindowResult.messages` (evidence for alerts).
+- `scripts/make_labelled_dataset.py`: plays the 3b generators + normal flight (GCS activity, benign monitors) for
+  3 drones and decodes every frame with the sensor's decoder; 120 attack runs (8 types × 3 parameter sets ×
+  5 seeds) + 12.6 drone-hours normal; `--mini` regenerates `fixtures/synth_mini` (1.4 MB, byte-identical).
+- `ml/` (package `ml`): dataset builder (files or Redis streams → windows, endpoint-aware labels, dataset hash,
+  `docs/dataset_card.md`), run-level/time split with purge and leakage check, rule baseline, fast-path rules,
+  XGBoost (balanced weights, sigmoid calibration) + Isolation Forest, thresholds from the calibration split
+  (env override), SHAP top features, evaluation + `docs/evaluation.md` generator with figures, MLflow logging and
+  registry (`sentinel-classifier@serving`), model bundle with sha256 check, inference service (consumer group
+  `ml`, sliding windows, fast path, 10 s dedup/upsert, `affected_components`, `/healthz` `/readyz` `/metrics` on
+  9102), compose service (profile `ml`), `ml/model_card.md`, README.
+- Removed: `shap` dependency (ADR-0005), placeholder `ml/tests/test_skeleton.py`.
+
+| Acceptance criterion | Result |
+|---|---|
+| Metrics on held-out runs only | ✅ test = seeds 4–5 (48 attack runs) + latest 25 % of normal flight (2.98 drone-hours); `assert_no_leakage` rejects row splits (`test_split.py`) |
+| M-1 macro-F1 ≥ 0.90 | ✅ 0.993 (rule baseline 0.425, M-6 ✅) |
+| M-2 recall ≥ 0.95 (command / param / mission) | ✅ 0.988 / 1.000 / 1.000 |
+| M-3 lowest per-class F1 ≥ 0.80 | ✅ 0.973 |
+| M-4 ≤ 1 false alarm per hour of normal flight | ✅ 0 (95 % upper bound 1.0) |
+| M-5 detection latency p95 < 500 ms / p99 < 1 s (data time) | ✅ 101 ms / 101 ms (fast path + models) |
+| M-5 fast-path p95 < 200 ms | ⚠️ rule (a) 1 ms ✅; rule (b) 979 ms ❌ — needs the impersonated sender to transmit again (GCS heartbeat 1 Hz); the window models still catch those runs at 101 ms p95 |
+| NFR-4 inference p95 < 30 ms per window | ✅ p50 0.52 ms, p95 2.44 ms, p99 2.59 ms (`ml/bench_results/inference_latency.json`) |
+| Alert contract test passes | ✅ `test_inference_engine.py`, `test_service.py` validate every alert against `contracts/` |
+| Train/serve parity (one feature implementation) | ✅ `test_train_serve_parity` compares every engine window with the dataset builder |
+| MLflow: params, dataset hash, features, metrics, artifacts, registry | ✅ `test_mlflow_logging.py`; full run `080e22d804c2440ca4a8cd69f679e27a`, model `xgb-2026-12-03-7912` |
+| `model_card.md` kept | ✅ `ml/model_card.md` |
+| `make lint` + `make test` | ✅ lint clean (ml, common, scripts); ml 80 passed + bench, common 120 passed (99 % coverage) |
+
+Honest caveats:
+- **Synthetic data.** Attacks and detector were written by the same author; numbers show the method works, not
+  real-flight performance. Phase 7 re-runs the evaluation on recorded PX4 SITL traffic.
+- **Unseen attack types** (leave-one-type-out) are caught mostly by XGBoost as another type, not by the Isolation
+  Forest: command_injection 0.55, flooding 0.73, spoofed_sysid 0.65 of windows alerted; others ≈ 1. The Isolation
+  Forest alone has ROC-AUC 0.98 but recall 0.06 at a threshold that keeps false alarms ≤ 1/h.
+- **Parameter-set holdout** macro-F1 0.85 / 0.97 / 0.98 — parameter set 0 generalises less well.
+- The ADR-0005 v2 feature change was made after looking at test results (recorded in the ADR).
+- Not run here: the service against a live Redis with the real sensor, `docker build -f ml/Dockerfile .`,
+  `docker compose --profile ml up`, MLflow server in compose (tests use a local SQLite store).
+- The Phase 3b prelude/port issue noted here earlier is fixed (2026-12-04, see the Phase 3b follow-up): live
+  runs against real SITL now use `--prelude live`/`auto`. The synthetic harness is unaffected (it does not use
+  the runner).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
-2. Finish Phase 0 (PX4 heartbeat), then the Phase 3a checks above: 3 PX4 instances → `mavlink stop -u 18570+i` →
-   `python -m sensor` → `scripts/gcs_fly.py` / QGroundControl → `scripts/record_fixture.py`. Instructions in
-   `sensor/README.md`.
-3. Push the phase branches to GitHub, check CI, open one PR per phase.
-4. Phase 3c — Dataset and ML (build the dataset from `mav:messages` + `mav:labels`, train the baseline + models).
+2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
+   `attacks/README.md`).
+3. Record real traffic (`python -m attacks dataset` with the sensor up; the prelude is real SITL traffic,
+   `normal prelude: live` in the log), build the dataset with
+   `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
+   and compare with the synthetic numbers (`ml/README.md`).
+4. Push the phase branches to GitHub, check CI, open one PR per phase.
+5. Phase 4 — Backend and tools (consumes `mav:alerts`; upsert alerts by `alert_id`, ADR-0004).

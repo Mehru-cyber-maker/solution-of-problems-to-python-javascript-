@@ -81,7 +81,8 @@ scripts/              # demo.sh, seed data, record_fixture.py
 
 ## Tech stack (do not swap without asking)
 - Python 3.11, pymavlink, scapy, redis-py, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2
-- scikit-learn, xgboost, shap, pandas, (PyTorch only for the autoencoder), MLflow for experiment tracking
+- scikit-learn, xgboost (SHAP values from its built-in TreeSHAP, `pred_contribs`; not the `shap` package — ADR-0005),
+  pandas, (PyTorch only for the autoencoder), MLflow for experiment tracking
 - LangGraph + Anthropic API (model configurable via env, default `claude-opus-5-5`; Ollama as an offline fallback)
 - PostgreSQL 16 + TimescaleDB + pgvector, Redis 7, MinIO
 - Next.js 14+, TypeScript strict, Tailwind, @react-three/fiber, @react-three/drei, @react-three/postprocessing, GSAP, Zustand

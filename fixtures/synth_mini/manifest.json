@@ -1,0 +1,656 @@
+{
+  "synthetic": true,
+  "generator": "scripts/make_labelled_dataset.py",
+  "generator_version": 1,
+  "options": {
+    "drones": 2,
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "param_sets": [
+      0
+    ],
+    "normal_sessions": 6,
+    "normal_s": 20.0,
+    "prelude_s": 2.0,
+    "attack_s": 6.0,
+    "tail_s": 2.0,
+    "gap_s": 5.0,
+    "n_params": 150,
+    "param_rate_hz": 250.0,
+    "p_param_download": 0.3,
+    "p_mission_upload": 0.3,
+    "p_commands": 0.5,
+    "p_param_set": 0.25,
+    "p_gcs_restart": 0.2,
+    "p_monitor": 0.3
+  },
+  "scenario_matrix_hash": "c7376f461d80b811ffc3e5c2dfed27e1f4a6d59a5755ef7c9f02bec3f3b74142",
+  "n_attack_runs": 24,
+  "n_normal_sessions": 6,
+  "n_messages": 26765,
+  "n_labels": 48,
+  "known_endpoints": [
+    [
+      "127.0.0.1",
+      14550
+    ],
+    [
+      "127.0.0.1",
+      14580
+    ],
+    [
+      "127.0.0.1",
+      14581
+    ]
+  ],
+  "known_sys_ids": [
+    1,
+    2,
+    255
+  ],
+  "sessions": [
+    {
+      "kind": "attack",
+      "base": 1764756000.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-command_injection-0-1",
+      "attack_type": "command_injection",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14900,
+        "sys_id": 40
+      },
+      "episodes": [
+        "gcs_restart@2.1s",
+        "param_download(d1,after_restart)",
+        "commands(d1)",
+        "param_download(d2,after_restart)",
+        "mission_upload(d2,n=16)@2.1s",
+        "param_set(d2,NAV_DLL_ACT)@8.3s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756015.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-command_injection-0-2",
+      "attack_type": "command_injection",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14901,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=16)@0.8s",
+        "commands(d1)",
+        "param_set(d1,MIS_TAKEOFF_ALT)@8.3s",
+        "param_download(d2)@4.1s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756030.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-command_injection-0-3",
+      "attack_type": "command_injection",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14902,
+        "sys_id": 40
+      },
+      "episodes": [
+        "commands(d1)",
+        "param_set(d1,MIS_TAKEOFF_ALT)@8.9s",
+        "monitor(sys=250,port=46538,links=[2])@2.4s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756045.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-replay-0-1",
+      "attack_type": "replay",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14909,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=4)@2.1s",
+        "commands(d1)",
+        "mission_upload(d2,n=10)@2.5s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756060.0,
+      "duration": 20.0,
+      "seed": 0,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": [
+        "param_download(d1)@13.9s",
+        "commands(d1)",
+        "monitor(sys=200,port=40541,links=[2])@4.4s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756085.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-replay-0-2",
+      "attack_type": "replay",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14910,
+        "sys_id": 40
+      },
+      "episodes": [
+        "commands(d1)",
+        "param_set(d1,NAV_DLL_ACT)@5.5s",
+        "param_download(d2)@6.0s",
+        "param_set(d2,GF_ACTION)@7.1s",
+        "monitor(sys=245,port=53701,links=[2])@3.7s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756100.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-replay-0-3",
+      "attack_type": "replay",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14911,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d2)@2.3s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756115.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-flooding-0-1",
+      "attack_type": "flooding",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14918,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=5)@1.6s",
+        "commands(d1)",
+        "param_download(d2)@6.6s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756130.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-flooding-0-2",
+      "attack_type": "flooding",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14919,
+        "sys_id": 40
+      },
+      "episodes": [
+        "gcs_restart@2.1s",
+        "param_download(d2,after_restart)",
+        "commands(d2)",
+        "monitor(sys=254,port=55195,links=[2])@4.1s"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756145.0,
+      "duration": 20.0,
+      "seed": 1,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": [
+        "param_download(d2)@1.5s",
+        "mission_upload(d2,n=8)@15.5s",
+        "monitor(sys=250,port=57002,links=[1])@9.7s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756170.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-flooding-0-3",
+      "attack_type": "flooding",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14920,
+        "sys_id": 40
+      },
+      "episodes": [
+        "commands(d1)",
+        "param_set(d1,MPC_Z_VEL_MAX_UP)@3.4s",
+        "param_download(d2)@4.1s",
+        "commands(d2)",
+        "monitor(sys=245,port=44407,links=[2])@3.7s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756185.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-spoofed_sysid-0-1",
+      "attack_type": "spoofed_sysid",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14927,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@1.4s",
+        "commands(d1)",
+        "param_set(d1,NAV_RCL_ACT)@4.1s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756200.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-spoofed_sysid-0-2",
+      "attack_type": "spoofed_sysid",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14928,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@5.3s",
+        "commands(d1)",
+        "mission_upload(d2,n=14)@2.6s",
+        "param_set(d2,COM_LOW_BAT_ACT)@8.4s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756215.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-spoofed_sysid-0-3",
+      "attack_type": "spoofed_sysid",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14929,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_set(d1,GF_ACTION)@8.9s",
+        "mission_upload(d2,n=9)@1.1s",
+        "commands(d2)",
+        "monitor(sys=250,port=41880,links=[1])@0.6s"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756230.0,
+      "duration": 20.0,
+      "seed": 2,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": [
+        "gcs_restart@10.9s",
+        "commands(d1)",
+        "param_download(d2,after_restart)",
+        "commands(d2)",
+        "param_set(d2,RTL_RETURN_ALT)@8.1s",
+        "monitor(sys=250,port=41977,links=[1])@4.3s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756255.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-gps_tampering-0-1",
+      "attack_type": "gps_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14936,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=5)@3.0s",
+        "mission_upload(d2,n=11)@6.6s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756270.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-gps_tampering-0-2",
+      "attack_type": "gps_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14937,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@3.5s",
+        "mission_upload(d1,n=4)@6.3s",
+        "commands(d1)",
+        "param_set(d1,COM_LOW_BAT_ACT)@2.7s",
+        "commands(d2)",
+        "monitor(sys=250,port=49220,links=[1, 2])@1.0s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756285.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-gps_tampering-0-3",
+      "attack_type": "gps_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14938,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=6)@3.1s",
+        "param_download(d2)@5.0s",
+        "commands(d2)",
+        "monitor(sys=250,port=55693,links=[2])@3.1s"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756300.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-param_tampering-0-1",
+      "attack_type": "param_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14945,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@6.5s",
+        "commands(d1)",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756315.0,
+      "duration": 20.0,
+      "seed": 3,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": [
+        "commands(d1)",
+        "param_download(d2)@2.9s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756340.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-param_tampering-0-2",
+      "attack_type": "param_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14946,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=5)@2.0s",
+        "commands(d1)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756355.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-param_tampering-0-3",
+      "attack_type": "param_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14947,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@3.2s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756370.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-mission_tampering-0-1",
+      "attack_type": "mission_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14954,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@4.7s",
+        "commands(d1)",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756385.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-mission_tampering-0-2",
+      "attack_type": "mission_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14955,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@2.3s",
+        "param_set(d1,RTL_RETURN_ALT)@7.2s",
+        "mission_upload(d2,n=7)@4.7s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756400.0,
+      "duration": 20.0,
+      "seed": 4,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": []
+    },
+    {
+      "kind": "attack",
+      "base": 1764756425.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-mission_tampering-0-3",
+      "attack_type": "mission_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14956,
+        "sys_id": 40
+      },
+      "episodes": [
+        "commands(d1)",
+        "param_set(d1,MIS_TAKEOFF_ALT)@1.8s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756440.0,
+      "duration": 10.0,
+      "seed": 1,
+      "scenario_id": "ds-telemetry_tampering-0-1",
+      "attack_type": "telemetry_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14963,
+        "sys_id": 40
+      },
+      "episodes": [
+        "mission_upload(d1,n=10)@3.0s",
+        "commands(d1)",
+        "param_set(d1,GF_ACTION)@8.0s",
+        "mission_upload(d2,n=14)@2.7s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756455.0,
+      "duration": 10.0,
+      "seed": 2,
+      "scenario_id": "ds-telemetry_tampering-0-2",
+      "attack_type": "telemetry_tampering",
+      "param_set": 0,
+      "target": 1,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14964,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_download(d1)@3.3s",
+        "mission_upload(d1,n=11)@3.4s",
+        "commands(d1)",
+        "param_set(d1,MPC_XY_VEL_MAX)@3.5s",
+        "param_download(d2)@1.0s",
+        "mission_upload(d2,n=6)@3.7s",
+        "commands(d2)"
+      ]
+    },
+    {
+      "kind": "attack",
+      "base": 1764756470.0,
+      "duration": 10.0,
+      "seed": 3,
+      "scenario_id": "ds-telemetry_tampering-0-3",
+      "attack_type": "telemetry_tampering",
+      "param_set": 0,
+      "target": 2,
+      "attacker": {
+        "ip": "127.0.0.1",
+        "port": 14965,
+        "sys_id": 40
+      },
+      "episodes": [
+        "param_set(d1,COM_LOW_BAT_ACT)@5.8s",
+        "commands(d2)",
+        "monitor(sys=200,port=53963,links=[1])@1.6s"
+      ]
+    },
+    {
+      "kind": "normal",
+      "base": 1764756485.0,
+      "duration": 20.0,
+      "seed": 5,
+      "scenario_id": null,
+      "attack_type": null,
+      "param_set": null,
+      "target": null,
+      "attacker": null,
+      "episodes": [
+        "gcs_restart@7.2s",
+        "param_download(d1)@8.2s",
+        "commands(d1)"
+      ]
+    }
+  ],
+  "sha256": {
+    "messages.jsonl.gz": "bb94a1b9f13097931aae3801a588e3422150e1ffd1e9ccb92defa27d8ec5892f",
+    "labels.jsonl": "c80a1006de22d2ba4e29b9d5f9e769acbf5a9e822ff191a85eb09dc51bd5df4d"
+  }
+}

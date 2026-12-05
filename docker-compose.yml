@@ -1,5 +1,5 @@
 # DroneNet Sentinel — infrastructure (Phase 1).
-# Application services (ml, backend, web) are added in their phases. The sensor has its own profile:
+# Application services (backend, web) are added in their phases. The sensor and ml have their own profiles:
 #   docker compose --profile sensor up -d   (Linux: host networking, PX4 SITL on the same host)
 # PX4 SITL runs on the host: see CLAUDE.md "Commands".
 # Ports are published on 127.0.0.1 only (requirement NFR-17): nothing is reachable from the LAN.
@@ -161,6 +161,50 @@ services:
         - python
         - -c
         - "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ['SENSOR_METRICS_PORT'], timeout=3)"
+
+  # Inference service (Phase 3c): mav:messages -> mav:alerts. Needs a trained bundle first:
+  #   make -C ml data dataset train     (writes ./models/current), then
+  #   docker compose --profile ml up -d
+  # or serve the registered model instead: ML_MODEL_URI=models:/sentinel-classifier@serving.
+  ml:
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    profiles: ["ml"]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://redis:6379/0
+      ML_MODEL_DIR: ${ML_MODEL_DIR:-/app/models/current}
+      ML_MODEL_URI: ${ML_MODEL_URI:-}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      ML_XGB_THRESHOLD: ${ML_XGB_THRESHOLD:-}
+      ML_IFOREST_THRESHOLD: ${ML_IFOREST_THRESHOLD:-}
+      ML_METRICS_HOST: 0.0.0.0
+      ML_METRICS_PORT: ${ML_METRICS_PORT:-9102}
+      # The legitimate system, as the sensor sees it (same variables as the sensor).
+      SENSOR_DRONES: ${SENSOR_DRONES:-3}
+      SENSOR_DRONE_HOST: ${SENSOR_DRONE_HOST:-127.0.0.1}
+      SENSOR_DRONE_BASE_PORT: ${SENSOR_DRONE_BASE_PORT:-14580}
+      SENSOR_GCS_HOST: ${SENSOR_GCS_HOST:-127.0.0.1}
+      SENSOR_GCS_PORT: ${SENSOR_GCS_PORT:-14550}
+      SENSOR_GCS_SYS_IDS: ${SENSOR_GCS_SYS_IDS:-255}
+      STREAM_MAXLEN_DEFAULT: ${STREAM_MAXLEN_DEFAULT:-100000}
+    ports:
+      - "127.0.0.1:${ML_METRICS_PORT:-9102}:${ML_METRICS_PORT:-9102}"
+    volumes:
+      - ./models:/app/models:ro
+    healthcheck:
+      <<: *hc
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ['ML_METRICS_PORT'], timeout=3)"
+    networks: [sentinel]
 
   # Optional offline LLM fallback for the agent: docker compose --profile ollama up -d
   ollama:

@@ -58,7 +58,7 @@ and the MAVLink stack. Every command ends here.
 |---|---|---|---|---|---|---|---|
 | T-FC-01 | Unauthenticated command injection: force-disarm or mode change from an unknown sender | I / B | `command_injection` | yes | `python -m attacks run scenarios/command_injection.yaml` → `COMMAND_LONG (76)` with `MAV_CMD_COMPONENT_ARM_DISARM (400)`, param2 = 21196 (force), from sys_id 42 | `unknown_sys_id_count`, `unsigned_command_count`, `command_ratio`, `endpoints_per_sysid` → fast-path rule + XGBoost | MAVLink 2 signing; proxy allow-list of GCS endpoints; Sentinel block after approval |
 | T-FC-02 | Replay of previously valid commands | II / B | `replay` | yes | `scenarios/replay.yaml` (captured frames re-sent at original and 10× timing) | `seq_repeats`, `duplicate_payload_hash_count`, `time_boot_ms` regression → rule + XGBoost | signing with timestamps (replay window); sequence checks |
-| T-FC-03 | Parameter tampering: disable failsafes (`NAV_DLL_ACT`, `NAV_RCL_ACT`, `COM_LOW_BAT_ACT`, `GF_ACTION` → 0) | I / C | `param_tampering` | yes | `scenarios/param_tampering.yaml` → `PARAM_SET (23)` from a non-GCS endpoint | safety-critical param written by unknown endpoint or while airborne → rule; change log diff | signing; param write allow-list; read-back audit after flight |
+| T-FC-03 | Parameter tampering: disable failsafes (`NAV_DLL_ACT`, `NAV_RCL_ACT`, `COM_LOW_BAT_ACT`, `GF_ACTION` → 0) | I / C | `param_tampering` | yes | `scenarios/param_tampering.yaml` → `PARAM_SET (23)` from a non-GCS endpoint | safety-critical param written by unknown endpoint or while airborne → rule; `unknown_param_write_count` → XGBoost (features v2, ADR-0005); change log diff | signing; param write allow-list; read-back audit after flight |
 | T-FC-04 | Malicious firmware / bootloader implant | I / E | — | **documented_only** | — | firmware hash/version change in `AUTOPILOT_VERSION (148)` vs. approved baseline | signed firmware, secure boot, supply-chain control |
 
 ### 3.2 GNSS receiver & GPS mast — `cmp_gnss`
@@ -132,7 +132,7 @@ and the MAVLink stack. Every command ends here.
 ### 3.12 Mission & geofence (logical, in FC memory) — `cmp_mission`
 | ID | Threat | Sev/Lik | attack_type | Simulated? | Demo | Detection | Mitigation |
 |---|---|---|---|---|---|---|---|
-| T-MIS-01 | Waypoint tampering: mission re-uploaded mid-flight (`MISSION_COUNT (44)` + `MISSION_ITEM_INT (73)`) | I / C | `mission_tampering` | yes | `scenarios/mission_tampering.yaml` | mission upload while airborne from a non-GCS endpoint; diff vs. approved mission hash → rule | signing; mission lock in flight; approved-mission hash check |
+| T-MIS-01 | Waypoint tampering: mission re-uploaded mid-flight (`MISSION_COUNT (44)` + `MISSION_ITEM_INT (73)`) | I / C | `mission_tampering` | yes | `scenarios/mission_tampering.yaml` | mission upload while airborne from a non-GCS endpoint; diff vs. approved mission hash → rule; `unknown_mission_write_count` → XGBoost (features v2, ADR-0005) | signing; mission lock in flight; approved-mission hash check |
 | T-MIS-02 | Geofence disabled via `PARAM_SET (23)` on `GF_ACTION` | I / C | `param_tampering` | yes | `scenarios/geofence_disable.yaml` | see T-FC-03 | see T-FC-03 |
 
 ---

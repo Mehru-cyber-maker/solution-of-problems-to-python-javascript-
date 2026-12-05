@@ -1,0 +1,25 @@
+{
+  "source": "models/current + data/synth",
+  "model_version": "xgb-2026-12-03-7912",
+  "messages": 67081,
+  "msg_per_s_per_link": 186.3,
+  "windows_scored": 2736,
+  "alerting_windows": 308,
+  "per_window_ms": {
+    "p50": 0.522,
+    "p95": 2.442,
+    "p99": 2.594,
+    "max": 3.796
+  },
+  "per_message_ms": {
+    "p50": 0.002,
+    "p95": 0.0042,
+    "p99": 4.1848
+  },
+  "target": "NFR-4: per-window p95 < 30 ms",
+  "machine": {
+    "python": "3.11.18",
+    "cpu_count": 4,
+    "platform": "Linux-6.18.44-fc-v1157-x86_64-with-glibc2.39"
+  }
+}
