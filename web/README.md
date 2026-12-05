@@ -1,11 +1,12 @@
 # Web — DroneNet Sentinel 3D dashboard
 
-**Status:** Phase 8a (foundation) and Phase 8b (Live airspace) done. 8a: design system, app shell with sign-in
-and roles, mock and live data sources, render-mode check with 2D fallback, dev FPS overlay, the landing page with
-the exploding drone. 8b: `/airspace` — drones placed from telemetry, curved links, packets as instanced particles
-(cyan spheres / red octahedra; circles / triangles in 2D), a packet inspector, a virtualised feed with filters
-and pause, the feed parsed in a Web Worker (ADR-0012). Page content arrives in 8c (graph, alerts, agent panel,
-replay, reports) and 8d (Drone Anatomy); until then those pages show what they will contain.
+**Status:** Phase 8a (foundation), 8b (Live airspace) and 8c-1 (the dashboard pages on mock data) done. 8a: design
+system, app shell with sign-in and roles, mock and live data sources, render-mode check with 2D fallback, dev FPS
+overlay, the landing page with the exploding drone. 8b: `/airspace` — drones placed from telemetry, curved links,
+packets as instanced particles (cyan spheres / red octahedra; circles / triangles in 2D), a packet inspector, a
+virtualised feed with filters and pause, the feed parsed in a Web Worker (ADR-0012). 8c-1: `/graph`, `/alerts`
+with the agent panel and approvals, `/forensics` replay and `/reports` with PDF export, on an in-browser mock
+backend (ADR-0013). In live mode these four pages wait for 8c-2 (the REST client); `/anatomy` arrives in 8d.
 
 ## Purpose
 
@@ -54,14 +55,33 @@ Useful switches:
   wait until the stats say "drawing 1 in …", read the FPS overlay for a minute, and record median and low in
   `docs/progress.md`. CI has no GPU, so `e2e/perf.spec.ts` gates the CPU side only.
 
+## Dashboard pages (Phase 8c-1, ADR-0013)
+
+- **One API interface:** pages call `SentinelApi` (`src/lib/api/sentinel.ts`), typed with the backend's OpenAPI
+  types. In mock mode `MockServer` (`src/lib/data/mock/server.ts`) answers it in the browser with the backend's
+  rules (admin only, reasons, four-eyes, expiry); its responses are checked against `openapi.json` in tests.
+  Mock state lives in the tab and resets on reload.
+- **History and live data agree:** the feed and the mock server share one timeline that starts five minutes
+  before sign-in. Approving a block drops the attacker's packets from then on; the next attack from that sender
+  raises no alert.
+- **Try it:** sign in as admin, open `/alerts?status=awaiting_approval`, pick a command-injection alert,
+  approve the block with a reason, and watch the alert resolve. As analyst you can request a block and chat,
+  but not approve.
+- `/graph?render=2d|3d` — who talks to whom; flagged senders are red with a different shape and a ⚠ label.
+- `/forensics?alert=<id>` — replay the window around an alert at 0.5×–8×, with the agent's steps as they happened.
+- `/reports?id=<id>` — Markdown as text (never HTML), citations open the packet, "Download PDF" builds it in the
+  browser (`@react-pdf/renderer`, loaded on click).
+
 ## Test and lint
 
 ```bash
 make test             # vitest: tokens + contrast, contract types, mock timeline, store, auth, render mode, landing,
-                      #   airspace model, flags, particles + sampling, feed pipeline + worker, virtual list
+                      #   airspace model, flags, particles + sampling, feed pipeline + worker, virtual list,
+                      #   mock server (OpenAPI-checked), alert merging, graph, replay clock, report Markdown
 make lint             # eslint (no `any`) + prettier --check + tsc --noEmit
 make check-generated  # generated files match their generators (see below)
-make e2e              # build (mock) + Playwright: navigation, mock mode, 2D fallback, landing, airspace, perf, axe
+make e2e              # build (mock) + Playwright: navigation, mock mode, 2D fallback, landing, airspace, perf, axe,
+                      #   alerts + approvals, graph, forensics, reports + PDF
 make lighthouse       # build (mock) + Lighthouse on / and /login: performance and accessibility >= 90
 make fmt
 ```
@@ -86,9 +106,13 @@ to use another. Reports land in `playwright-report/` and `lighthouse-report/` (g
 ```
 src/app/              routes: / (landing), /login, (app)/{overview,airspace,graph,alerts,forensics,reports,anatomy}
 src/components/       shell/ (sidebar, top bar, guard), landing/ (drone stage, poster, canvas), overview/,
-                      airspace/ (view, 3D canvas, 2D view, inspector, feed, engine), ui/ (incl. VirtualList), dev/
+                      airspace/ (view, 3D canvas, 2D view, inspector, feed, engine), alerts/, agent/ (timeline,
+                      citations), graph/, forensics/, reports/ (Markdown view, PDF), ui/ (incl. VirtualList), dev/
 src/design/           tokens.ts (mirrors globals.css @theme) + WCAG contrast helpers
-src/lib/data/         DataSource interface, mock/ (timeline, scripted attacks, synthetic load), live.ts (/ws/live), store.ts
+src/lib/api/          SentinelApi interface + generated OpenAPI types
+src/lib/data/         DataSource interface, mock/ (timeline, scripted attacks, synthetic load, mock server, overlay),
+                      live.ts (/ws/live), store.ts
+src/lib/{alerts,graph,forensics,reports}/  page logic (merging, graph state, replay clock, Markdown parser)
 src/lib/airspace/     model (roles, positions, routes), flags, particles + sampling, scene curves, feed + worker
 src/lib/auth/         roles + nav (deny by default), mock and live auth, AuthProvider
 src/lib/gpu/          render-mode decision (2D fallback)
