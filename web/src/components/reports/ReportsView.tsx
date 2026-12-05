@@ -8,6 +8,7 @@ import { useApiData } from "@/lib/hooks/useApiData";
 import { parseMarkdown } from "@/lib/reports/markdown";
 
 import { InspectorHost } from "../agent/Inspect";
+import { ComponentLinks } from "../anatomy/ComponentLinks";
 import { Icon } from "../ui/Icon";
 import { MarkdownView } from "./MarkdownView";
 
@@ -167,6 +168,7 @@ function ReportDetail({ reportId }: { reportId: string }) {
             <Link href={`/forensics?alert=${r.alert_id}`} className="btn">
               <Icon name="forensics" width={16} height={16} /> Replay the attack
             </Link>
+            <AffectedParts alertId={r.alert_id} />
           </>
         ) : null}
         {pdfState === "error" ? (
@@ -177,5 +179,20 @@ function ReportDetail({ reportId }: { reportId: string }) {
       </div>
       <MarkdownView blocks={blocks} />
     </article>
+  );
+}
+
+/** The report's affected components, linked to the Drone Anatomy page. */
+function AffectedParts({ alertId }: { alertId: string }) {
+  const alert = useApiData(`report-alert:${alertId}`, (a) => a.getAlert(alertId));
+  if (!alert.data || alert.data.affected_components.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-sm">
+      <Icon name="anatomy" width={16} height={16} />
+      <ComponentLinks
+        components={alert.data.affected_components}
+        attackType={alert.data.attack_type}
+      />
+    </span>
   );
 }

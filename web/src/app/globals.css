@@ -135,6 +135,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Drone Anatomy: a component under attack pulses (its pin also turns into a warning triangle). */
+@keyframes anatomy-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 92 112 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(255 92 112 / 0);
+  }
+}
+.anatomy-pin-hot {
+  animation: anatomy-pulse 1.6s ease-in-out infinite;
+}
+
 /* CLAUDE.md: honour prefers-reduced-motion everywhere, including third-party transitions. */
 @media (prefers-reduced-motion: reduce) {
   *,
