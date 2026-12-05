@@ -121,14 +121,16 @@ the offline banner, and sign-out clearing the cookie.
 
 ## Generated files
 
-| File                          | Generator                | Source                                                      |
-| ----------------------------- | ------------------------ | ----------------------------------------------------------- |
-| `src/lib/contracts/types.ts`  | `npm run gen:contracts`  | `../contracts/*.schema.json`                                |
-| `public/mock/flight.json`     | `npm run gen:mock`       | `../fixtures` recorded flight                               |
-| `public/models/drone.glb`     | `npm run gen:drone`      | `scripts/build-drone-glb.mjs` (procedural, meshopt, < 1 MB) |
-| `src/content/headline.json`   | `npm run gen:headline`   | the e2e run cited in `../docs/evaluation.md`                |
-| `src/content/components.json` | `npm run gen:components` | `../common/dronenet_common/components.yaml` (ADR-0015)      |
-| `src/lib/api/schema.d.ts`     | `make api-client` (root) | backend OpenAPI                                             |
+| File                                  | Generator                     | Source                                                                    |
+| ------------------------------------- | ----------------------------- | ------------------------------------------------------------------------- |
+| `src/lib/contracts/types.ts`          | `npm run gen:contracts`       | `../contracts/*.schema.json`                                              |
+| `public/mock/flight.json`             | `npm run gen:mock`            | `../fixtures` recorded flight                                             |
+| `public/models/drone.glb`             | `npm run gen:drone`           | `scripts/build-drone-glb.mjs` (procedural, meshopt, < 1 MB)               |
+| `src/content/headline.json`           | `npm run gen:headline`        | the e2e run cited in `../docs/evaluation.md`                              |
+| `src/content/components.json`         | `npm run gen:components`      | `../common/dronenet_common/components.yaml` (ADR-0015)                    |
+| `public/models/anatomy.glb`           | `npm run gen:anatomy`         | `scripts/build-anatomy-glb.mjs` + `components.yaml` (procedural, meshopt) |
+| `src/content/anatomy-evaluation.json` | `npm run gen:anatomy-metrics` | the tables in `../docs/evaluation.md` (mock-mode figures)                 |
+| `src/lib/api/schema.d.ts`             | `make api-client` (root)      | backend OpenAPI                                                           |
 
 ## Layout
 
@@ -136,12 +138,14 @@ the offline banner, and sign-out clearing the cookie.
 src/app/              routes: / (landing), /login, (app)/{overview,airspace,graph,alerts,forensics,reports,anatomy}
 src/components/       shell/ (sidebar, top bar, guard), landing/ (drone stage, poster, canvas), overview/,
                       airspace/ (view, 3D canvas, 2D view, inspector, feed, engine), alerts/, agent/ (timeline,
-                      citations), graph/, forensics/, reports/ (Markdown view, PDF), ui/ (incl. VirtualList), dev/
+                      citations), graph/, forensics/, reports/ (Markdown view, PDF), anatomy/ (view, 3D canvas, 2D schematic,
+                      panel, ghost drone), ui/ (incl. VirtualList), dev/
 src/design/           tokens.ts (mirrors globals.css @theme) + WCAG contrast helpers
 src/lib/api/          SentinelApi interface + generated OpenAPI types
 src/lib/data/         DataSource interface, mock/ (timeline, scripted attacks, synthetic load, mock server, overlay),
                       live.ts (/ws/live), store.ts
 src/lib/{alerts,graph,forensics,reports}/  page logic (merging, graph state, replay clock, Markdown parser)
+src/lib/anatomy/      catalogue, live risk, metrics/SHAP (same rules as the backend), scene maths, ghost track
 src/lib/airspace/     model (roles, positions, routes), flags, particles + sampling, scene curves, feed + worker
 src/lib/auth/         roles + nav (deny by default), mock and live auth, AuthProvider
 src/lib/gpu/          render-mode decision (2D fallback)
