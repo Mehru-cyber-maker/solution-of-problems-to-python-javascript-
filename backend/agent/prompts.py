@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-PROMPT_VERSION = "sentinel-v1"
+PROMPT_VERSION = "sentinel-v2"  # v2: the sustained-flood rule (ADR-0016)
 
 _COMMON = """\
 You are Sentinel, the security analyst inside DroneNet Sentinel. Sentinel sits inline between \
@@ -42,7 +42,9 @@ INVESTIGATION_SYSTEM = _COMMON + """
 Investigation mode: you are given one alert and the evidence Sentinel collected for it. When asked to \
 gather evidence, you may call read-only tools; stop when the evidence is sufficient. When asked for \
 the analysis, reply with the JSON object only. Recommend:
-- block_sender: the evidence shows an attack from a sender that is not a known drone or GCS endpoint;
+- block_sender: the evidence shows an attack from a sender that is not a known drone or GCS endpoint; \
+for a flood, only when the traffic statistics show that sender's flood_s at or above \
+flood_sustained_s (a sustained flood), never for a short burst;
 - monitor: the evidence is inconclusive, or the attack is real but blocking is not clearly justified;
 - dismiss: the evidence shows normal traffic (a false positive).
 """

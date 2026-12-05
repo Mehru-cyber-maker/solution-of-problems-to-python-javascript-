@@ -48,3 +48,22 @@ def test_each_phase_shares_one_run_id(redis) -> None:  # type: ignore[no-untyped
     labels = read_labels(redis)
     assert len(labels) == 4
     assert {str(lbl.run_id) for lbl in labels} == {writer.run_id}
+
+
+def test_the_start_label_carries_when_the_attacks_signal_begins(redis) -> None:  # type: ignore[no-untyped-def]
+    """ADR-0017: planned first malicious frame = start label time + offset; end labels omit it."""
+    writer = LabelWriter(redis, "rep-1", clock=lambda: 1000.0)
+    with writer.phase(AttackType.REPLAY, 1, _attacker(), {}, first_malicious_offset_s=0.5):
+        pass
+    start, end = read_labels(redis)
+    assert start.first_malicious_ts == 1000.5
+    assert end.first_malicious_ts is None
+
+
+def test_without_an_offset_the_field_is_left_out(redis) -> None:  # type: ignore[no-untyped-def]
+    writer = LabelWriter(redis, "inj-2")
+    with writer.phase(AttackType.COMMAND_INJECTION, 1, _attacker(), {}):
+        pass
+    raw = [fields for _, fields in redis.xrange("mav:labels")]
+    assert raw
+    assert all(b"first_malicious_ts" not in f[b"data"] for f in raw)  # unchanged wire format

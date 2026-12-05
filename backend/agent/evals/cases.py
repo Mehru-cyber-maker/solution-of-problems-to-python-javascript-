@@ -31,9 +31,10 @@ ROOT = Path(__file__).resolve().parents[3]
 MINI = ROOT / "fixtures" / "synth_mini"
 CASES_FILE = Path(__file__).with_name("cases.jsonl")
 DECISIONS = ("block_sender", "monitor", "dismiss")
-# Messages a case needs in the database: the 60 s traffic-stats window before the alert, plus a
-# little slack after it (context packets, the alert window).
-BEFORE_S, AFTER_S = 62.0, 2.0
+# Messages a case needs in the database: the 60 s traffic-stats window before the alert, plus
+# slack after it (context packets, the alert window, and a held flooding alert's statistics, which
+# run to alert.ts + AGENT_FLOOD_HOLD_S, ADR-0016).
+BEFORE_S, AFTER_S = 62.0, 6.0
 TAIL_S = 2.0  # an alert up to this long after a run's ``end`` label still belongs to the run
 
 Endpoint = tuple[str, int]

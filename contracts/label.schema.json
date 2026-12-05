@@ -27,6 +27,10 @@
         "sys_id": { "$ref": "defs.schema.json#/$defs/mav_id" }
       }
     },
-    "params": { "$ref": "defs.schema.json#/$defs/json_object" }
+    "params": { "$ref": "defs.schema.json#/$defs/json_object" },
+    "first_malicious_ts": {
+      "description": "start labels only (ADR-0017): planned send time of the first frame that carries the attack's signal, e.g. a replay's first repeated frame (before it, the attack's frames are indistinguishable from fresh ones). Optional; absent or null = the first attack frame, written just after ts.",
+      "anyOf": [{ "$ref": "defs.schema.json#/$defs/ts" }, { "type": "null" }]
+    }
   }
 }

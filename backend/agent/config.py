@@ -8,9 +8,10 @@ login`` profile) itself. The per-run limits in the admin settings (``agent.max_s
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os import environ
 
+from agent.flood import FloodPolicy
 from app.config import ConfigError
 
 # "reference": the offline rule-based analyst (agent/llm/reference_llm.py; e2e and key-less demos).
@@ -47,6 +48,8 @@ class AgentConfig:
     provider_cooldown_s: float = 60.0
     # Optional JSON price overrides: {"model": [input, output, cache_read, cache_write] per MTok}.
     prices_json: str = ""
+    # ADR-0016: only a sustained flood may lead to block_sender (after approval).
+    flood: FloodPolicy = field(default_factory=FloodPolicy)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> AgentConfig:
@@ -76,6 +79,11 @@ class AgentConfig:
             alert_wait_s=float(get("AGENT_ALERT_WAIT_S", "10")),
             provider_cooldown_s=float(get("LLM_PROVIDER_COOLDOWN_S", "60")),
             prices_json=e.get("LLM_PRICES_JSON", "").strip(),
+            flood=FloodPolicy(
+                rate_per_s=float(get("AGENT_FLOOD_RATE_PER_S", "20")),
+                sustained_s=int(get("AGENT_FLOOD_SUSTAINED_S", "3")),
+                hold_s=float(get("AGENT_FLOOD_HOLD_S", "4")),
+            ),
         )
         cfg.validate()
         return cfg
@@ -95,3 +103,7 @@ class AgentConfig:
             raise ConfigError("AGENT_MAX_EXTRA_TOOL_CALLS must be 0..20")
         if not 1 <= self.concurrency <= 16:
             raise ConfigError("AGENT_CONCURRENCY must be 1..16")
+        try:
+            self.flood.validate()
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc

@@ -1,9 +1,10 @@
 """Legitimate traffic: the harness plays PX4 (every drone) and the GCS on their real ports.
 
-Continuous synthetic normal flight (``attacks.normal.normal_flight``, the same generator as the
-training data) is sent from each drone's own port to the proxy's drone side and from the GCS port
-to the proxy's GCS side. The same sockets receive what the proxy forwards, so the harness measures,
-for every legitimate frame:
+Continuous synthetic normal flight (``attacks.normal.normal_flight``, the attack runner's normal
+prelude; the training data comes from ``scripts/make_labelled_dataset.py``) is sent from each
+drone's own port to the proxy's drone side and from the GCS port to the proxy's GCS side. Each
+sender numbers its frames with one sequence counter, as PX4 and a GCS do. The same sockets
+receive what the proxy forwards, so the harness measures, for every legitimate frame:
 
 - whether it arrived (M-8: blocks must never drop legitimate traffic; the proxy fails open);
 - its **proxy transit time** (send -> forwarded copy received), per phase of the run.

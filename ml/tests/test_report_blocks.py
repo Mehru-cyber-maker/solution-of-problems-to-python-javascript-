@@ -19,6 +19,13 @@ def test_block_is_carried_over_when_the_ml_report_is_rewritten() -> None:
     assert new == f"# Evaluation\n\nnew ML numbers\n\n{BLOCK}\n"
 
 
+def test_the_hand_written_before_after_block_is_kept_too() -> None:
+    hand = "<!-- before-after:begin -->\n## Before and after\n<!-- before-after:end -->"
+    old = f"# Evaluation\n\nold\n\n{BLOCK}\n\n{hand}\n"
+    new = preserve_blocks("# Evaluation\n\nnew\n", old)
+    assert new == f"# Evaluation\n\nnew\n\n{BLOCK}\n\n{hand}\n"
+
+
 def test_nothing_to_keep_and_no_double_block() -> None:
     assert preserve_blocks("new\n", "old without markers\n") == "new\n"
     assert preserve_blocks(f"new\n{BLOCK}\n", f"old\n{BLOCK}\n").count("e2e:begin") == 1

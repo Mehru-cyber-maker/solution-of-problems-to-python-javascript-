@@ -1,10 +1,9 @@
 """Physics-consistency checks for drone telemetry (docs/drone-anatomy.md §4, ADR-0015).
 
 Each check compares two things the drone reports that physics ties together, and returns a
-residual: how far apart they are, beyond what normal sensor error explains. Today the residuals
-drive the fast-path rule ``telemetry_physics`` (``ml.rules``). In Phase 9 they become model
-features, in the same retrain as the other detection fixes; until then the model's inputs
-(:data:`dronenet_common.features.FEATURE_NAMES`) are unchanged.
+residual: how far apart they are, beyond what normal sensor error explains. The residuals drive
+the fast-path rule ``telemetry_physics`` (``ml.rules``) and, since features v3 (ADR-0018), are
+also model features (:data:`dronenet_common.features.FEATURE_NAMES`): one implementation for both.
 
 - ``baro_gps_alt_residual`` (m): |VFR_HUD.alt - GLOBAL_POSITION_INT altitude|, in metres.
   MAVLink defines VFR_HUD.alt as above mean sea level, but autopilots and recordings differ (some

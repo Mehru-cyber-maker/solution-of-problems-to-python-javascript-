@@ -29,7 +29,8 @@ from agent.evals.cases import (
 )
 
 LOWERED_XGB, LOWERED_IFOREST = 0.3, 0.5
-SECOND_RUN_TYPES = ("replay", "spoofed_sysid")  # the attack types the model most often confuses
+# The attack types the model most often confuses, and flooding (ADR-0016's sustained-flood rule).
+SECOND_RUN_TYPES = ("replay", "spoofed_sysid", "flooding")
 N_DISMISS = 5
 
 

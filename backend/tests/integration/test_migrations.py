@@ -84,7 +84,7 @@ def test_upgrade_downgrade_upgrade_round_trip(fresh: tuple[str, bool]) -> None:
     url, has_ts = fresh
     migrate.upgrade(url, timescale=_mode(has_ts))
     assert _tables(url) == APP_TABLES | {"alembic_version"}
-    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0004"
+    assert _q(_dsn(url), "SELECT version_num FROM alembic_version")[0][0] == "0005"
     assert _q(_dsn(url), "SELECT 1 FROM pg_views WHERE viewname = 'messages_1m'") or has_ts
     settings = {r["key"] for r in _q(_dsn(url), "SELECT key FROM settings")}
     assert settings == set(REGISTRY)  # every registered setting is seeded, nothing else

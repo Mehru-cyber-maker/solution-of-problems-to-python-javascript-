@@ -12,6 +12,11 @@ near-copies of the same traffic in train and test and inflate every score. Inste
 * calibration (for probability calibration and threshold choice) is held out from training the
   same way: one run per attack type and the latest 20 % of the remaining normal groups.
 
+**Training-only groups** (ADR-0018: hard-case sessions, ``train_only`` true) never enter the test
+set and never change which original groups are tested: the selection above runs on the original
+groups only. Of the training-only groups (by start time), every 5th goes to calibration - which
+is where thresholds are tuned - and the rest to fitting.
+
 **Purge:** a window whose 1 s span starts before its group starts also contains the previous
 group's traffic; those windows are dropped from every part, so no packet is seen on both sides.
 """
@@ -54,6 +59,7 @@ def _group_table(frame: pd.DataFrame) -> pd.DataFrame:
             param_set=("param_set", "first"),
             run_attack_type=("run_attack_type", "first"),
             start=("group_start", "min"),
+            train_only=("train_only", "max"),
         )
         .sort_values("start")
     )
@@ -69,7 +75,11 @@ def run_level_split(
     seed_test_frac: float = 0.3,
     purge: bool = True,
 ) -> Split:
-    g = _group_table(frame)
+    if "train_only" not in frame.columns:  # datasets built before ADR-0018
+        frame = frame.assign(train_only=False)
+    g_all = _group_table(frame)
+    hard = g_all[g_all["train_only"].astype(bool)]
+    g = g_all[~g_all["train_only"].astype(bool)]
     attack = g[g["kind"] == "attack_run"]
     normal = g[g["kind"] == "normal"]
 
@@ -96,8 +106,10 @@ def run_level_split(
     n_norm_calib = round(len(rest) * normal_calib_frac)
     calib_normal = set(rest.index[len(rest) - n_norm_calib :]) if n_norm_calib else set()
 
+    calib_hard = {name for i, name in enumerate(hard.index) if i % 5 == 4}
+
     test_groups = test_attack | test_normal
-    calib_groups = calib_attack | calib_normal
+    calib_groups = calib_attack | calib_normal | calib_hard
     group = frame["group"]
     keep = purge_mask(frame) if purge else np.ones(len(frame), dtype=bool)
     test = group.isin(test_groups).to_numpy() & keep
@@ -107,7 +119,7 @@ def run_level_split(
         "method": "run-level",
         "attack_test": how,
         "n_groups": {
-            "fit": int(len(g) - len(test_groups) - len(calib_groups)),
+            "fit": int(len(g_all) - len(test_groups) - len(calib_groups)),
             "calib": len(calib_groups),
             "test": len(test_groups),
         },
@@ -121,6 +133,7 @@ def run_level_split(
             "test": len(test_normal),
             "fit": len(normal) - len(test_normal) - len(calib_normal),
         },
+        "n_train_only_groups": {"calib": len(calib_hard), "fit": len(hard) - len(calib_hard)},
         "n_windows": {
             "fit": int(fit.sum()),
             "calib": int(calib.sum()),
@@ -143,8 +156,14 @@ def generalisation_split(
     pset = frame["param_set"]
     is_holdout = (pset == holdout_param_set).fillna(False).to_numpy(dtype=bool)
     is_normal_group = (frame["group_kind"] == "normal").to_numpy()
-    fit = base.fit & ~is_holdout
-    calib = base.calib & ~is_holdout
+    # Hard-case attack variants (ADR-0018) carry no parameter set and could resemble the held-out
+    # one, so they stay out here: this split measures variants the classifier never saw.
+    train_only = frame["train_only"] if "train_only" in frame.columns else False
+    is_hard_attack = (
+        pd.Series(train_only, index=frame.index).astype(bool) & ~(frame["group_kind"] == "normal")
+    ).to_numpy()
+    fit = base.fit & ~is_holdout & ~is_hard_attack
+    calib = base.calib & ~is_holdout & ~is_hard_attack
     test = base.test & (is_holdout | is_normal_group)
     info = dict(base.info)
     info.update(

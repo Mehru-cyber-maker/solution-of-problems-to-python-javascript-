@@ -1,6 +1,6 @@
 {
   "source": "docs/evaluation.md",
-  "model_version": "xgb-2026-12-04-9428",
+  "model_version": "xgb-2026-12-05-1ce0",
   "synthetic": true,
   "methods": {
     "policy": {
@@ -13,37 +13,37 @@
           "support": 130093
         },
         "command_injection": {
-          "precision": 0.96,
-          "recall": 0.982,
-          "f1": 0.971,
+          "precision": 0.958,
+          "recall": 0.953,
+          "f1": 0.956,
           "roc_auc": 1,
           "support": 654
         },
         "replay": {
-          "precision": 0.944,
-          "recall": 0.998,
-          "f1": 0.97,
+          "precision": 0.879,
+          "recall": 1,
+          "f1": 0.936,
           "roc_auc": 1,
           "support": 656
         },
         "flooding": {
-          "precision": 0.998,
-          "recall": 0.991,
-          "f1": 0.995,
+          "precision": 0.997,
+          "recall": 0.979,
+          "f1": 0.988,
           "roc_auc": 1,
           "support": 660
         },
         "spoofed_sysid": {
-          "precision": 0.995,
-          "recall": 0.942,
-          "f1": 0.968,
+          "precision": 0.997,
+          "recall": 0.922,
+          "f1": 0.958,
           "roc_auc": 1,
           "support": 642
         },
         "gps_tampering": {
           "precision": 1,
-          "recall": 1,
-          "f1": 1,
+          "recall": 0.992,
+          "f1": 0.996,
           "roc_auc": 1,
           "support": 654
         },
@@ -63,8 +63,8 @@
         },
         "telemetry_tampering": {
           "precision": 1,
-          "recall": 0.988,
-          "f1": 0.994,
+          "recall": 0.977,
+          "f1": 0.989,
           "roc_auc": 1,
           "support": 660
         }
@@ -108,7 +108,7 @@
         "command_injection": {
           "detection_rate": 1,
           "p50_ms": null,
-          "p95_ms": 276
+          "p95_ms": 301
         },
         "replay": {
           "detection_rate": 1,
@@ -143,79 +143,79 @@
         "telemetry_tampering": {
           "detection_rate": 1,
           "p50_ms": null,
-          "p95_ms": 76
+          "p95_ms": 1
         }
       }
     }
   },
   "false_alarms": {
     "policy": {
-      "per_hour": 0
+      "per_hour": 0.34
     }
   },
   "shap_global": {
     "normal": {
-      "unknown_endpoint_count": 4.94,
-      "unknown_sys_id_count": 0.85,
-      "msg_rate": 0.59,
-      "endpoints_per_sysid_max": 0.51,
-      "unsigned_command_count": 0.33
+      "unknown_endpoint_count": 5.25,
+      "unknown_sys_id_count": 1.11,
+      "endpoints_per_sysid_max": 0.6,
+      "msg_rate": 0.42,
+      "unsigned_command_count": 0.34
     },
     "command_injection": {
-      "unknown_sys_id_count": 2.16,
-      "unsigned_command_count": 1.92,
-      "command_ratio": 1.03,
-      "unknown_param_write_count": 0.65,
-      "iat_min": 0.47
+      "unsigned_command_count": 2.27,
+      "unknown_sys_id_count": 1.95,
+      "baro_gps_alt_residual": 1.17,
+      "command_ratio": 0.83,
+      "unknown_param_write_count": 0.54
     },
     "replay": {
-      "unsigned_command_count": 2.06,
-      "duplicate_frame_count": 1.68,
-      "command_ratio": 1.07,
-      "unknown_sys_id_count": 1.02,
-      "endpoints_per_sysid_max": 0.92
+      "endpoints_per_sysid_max": 3.3,
+      "baro_gps_alt_residual": 1.14,
+      "command_ratio": 1.05,
+      "unsigned_command_count": 0.59,
+      "duplicate_frame_count": 0.53
     },
     "flooding": {
-      "unknown_sys_id_count": 3.21,
-      "unknown_endpoint_count": 0.77,
-      "iat_std": 0.57,
-      "size_mean": 0.52,
-      "iat_mean": 0.42
+      "unknown_sys_id_count": 3.62,
+      "unknown_endpoint_count": 0.66,
+      "iat_std": 0.49,
+      "command_ratio": 0.47,
+      "iat_mean": 0.47
     },
     "spoofed_sysid": {
-      "unknown_sys_id_count": 1.64,
-      "size_mean": 1.28,
-      "size_std": 1.05,
-      "unknown_endpoint_count": 1.02,
-      "iat_mean": 0.78
+      "unknown_sys_id_count": 1.88,
+      "unknown_endpoint_count": 1.62,
+      "baro_gps_alt_residual": 0.64,
+      "size_mean": 0.6,
+      "command_ratio": 0.59
     },
     "gps_tampering": {
-      "gps_max_accel": 2.66,
-      "gps_max_residual": 2.12,
-      "endpoints_per_sysid_max": 0.62,
-      "gps_max_speed": 0.48,
-      "time_boot_regressions": 0.16
+      "gps_max_residual": 4.64,
+      "baro_gps_alt_residual": 0.72,
+      "gps_max_speed": 0.6,
+      "gps_max_accel": 0.57,
+      "time_boot_regressions": 0.13
     },
     "param_tampering": {
-      "unknown_param_write_count": 5.34,
-      "unsigned_command_count": 0.55,
-      "unknown_endpoint_count": 0.22,
-      "size_std": 0.2,
-      "size_mean": 0.18
+      "unknown_param_write_count": 4.72,
+      "unknown_sys_id_count": 1.1,
+      "unsigned_command_count": 0.5,
+      "size_std": 0.19,
+      "baro_gps_alt_residual": 0.18
     },
     "mission_tampering": {
-      "unknown_mission_write_count": 4.59,
-      "iat_min": 0.9,
-      "size_std": 0.29,
-      "unknown_sys_id_count": 0.11,
-      "unknown_endpoint_count": 0.06
+      "unknown_mission_write_count": 4.61,
+      "iat_min": 1.04,
+      "unknown_sys_id_count": 0.12,
+      "size_std": 0.08,
+      "unknown_endpoint_count": 0.08
     },
     "telemetry_tampering": {
-      "seq_gap_count": 3.39,
-      "endpoints_per_sysid_max": 1.09,
-      "seq_backwards_count": 0.8,
-      "gps_max_residual": 0.6,
-      "msg_rate": 0.47
+      "seq_gap_count": 3.06,
+      "baro_gps_alt_residual": 0.85,
+      "endpoints_per_sysid_max": 0.79,
+      "gps_max_speed": 0.73,
+      "attitude_rate_residual": 0.63
     }
   }
 }

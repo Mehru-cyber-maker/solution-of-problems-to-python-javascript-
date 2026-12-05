@@ -64,7 +64,8 @@ def msg(
 
 
 def test_feature_names_are_unique_and_complete() -> None:
-    assert len(FEATURE_NAMES) == len(set(FEATURE_NAMES)) == 21  # v2: 19 + 2 write counts
+    # v2: 19 + 2 write counts; v3: + 3 physics residuals (ADR-0018)
+    assert len(FEATURE_NAMES) == len(set(FEATURE_NAMES)) == 24
     assert set(window_features([], CTX, 1)) == set(FEATURE_NAMES)
 
 
@@ -353,3 +354,57 @@ def test_window_contents_are_exact_at_boundaries_far_from_the_start() -> None:
 def test_to_vector_follows_feature_names_order() -> None:
     f = {name: float(i) for i, name in enumerate(FEATURE_NAMES)}
     assert to_vector(f) == [float(i) for i in range(len(FEATURE_NAMES))]
+
+
+# ── v3: physics residuals (ADR-0018) ──────────────────────────────────────────
+def _att(roll: float, rate: float = 0.0) -> dict[str, float]:
+    return {"roll": roll, "pitch": 0.0, "rollspeed": rate, "pitchspeed": 0.0}
+
+
+def _residuals(msgs: list[MavMessage]) -> tuple[float, float, float]:
+    f = window_features(msgs, CTX, 1)
+    return f["baro_gps_alt_residual"], f["attitude_rate_residual"], f["battery_discharge_residual"]
+
+
+def test_consistent_telemetry_has_no_physics_residual() -> None:
+    msgs = [
+        msg(0.1, msg_type="GLOBAL_POSITION_INT", payload={"alt": 520_000, "relative_alt": 20_000}),
+        msg(0.2, msg_type="VFR_HUD", payload={"alt": 20.4, "throttle": 50}),
+        msg(0.3, msg_type="ATTITUDE", payload=_att(0.10, 0.5)),
+        msg(0.4, msg_type="ATTITUDE", payload=_att(0.15, 0.5)),
+        msg(0.5, msg_type="SYS_STATUS", payload={"voltage_battery": 12_300}),
+        msg(0.9, msg_type="SYS_STATUS", payload={"voltage_battery": 12_290}),
+    ]
+    alt, att, bat = _residuals(msgs)
+    assert alt == pytest.approx(0.4)  # closer of AMSL (500 m away) and above-home (0.4 m)
+    assert att == pytest.approx(0.0, abs=1e-9)
+    assert bat == 0.0  # 10 mV/s, inside the throttle allowance
+
+
+def test_injected_telemetry_next_to_real_telemetry_shows_up_as_residuals() -> None:
+    fake = ATTACKER
+    msgs = [
+        msg(0.1, msg_type="GLOBAL_POSITION_INT", payload={"alt": 520_000, "relative_alt": 20_000}),
+        msg(0.2, msg_type="VFR_HUD", payload={"alt": 120.0, "throttle": 10}, src=fake),
+        msg(0.3, msg_type="ATTITUDE", payload=_att(0.0)),
+        msg(0.4, msg_type="ATTITUDE", payload=_att(0.8), src=fake),
+        msg(0.5, msg_type="SYS_STATUS", payload={"voltage_battery": 12_300}),
+        msg(0.6, msg_type="SYS_STATUS", payload={"voltage_battery": 10_300}, src=fake),
+    ]
+    alt, att, bat = _residuals(msgs)
+    assert alt == pytest.approx(100.0)
+    assert att == pytest.approx(0.8)
+    # 2,000 mV over a 1 s floor, minus 50 + 200 * 0.1 mV/s allowed at 10 % throttle
+    assert bat == pytest.approx(2_000 - 70)
+
+
+def test_physics_residuals_read_only_the_drones_own_sys_id_and_skip_far_pairs() -> None:
+    msgs = [
+        msg(0.1, msg_type="GLOBAL_POSITION_INT", payload={"alt": 520_000, "relative_alt": 20_000}),
+        msg(0.2, sys_id=255, msg_type="VFR_HUD", payload={"alt": 120.0}, src=GCS),
+        msg(0.3, msg_type="ATTITUDE", payload={"roll": 0.0, "pitch": 0.0}),  # no rates: skipped
+        msg(0.4, msg_type="ATTITUDE", payload={"roll": 0.8, "pitch": 0.0}),
+        msg(0.5, msg_type="SYS_STATUS", payload={"voltage_battery": 0}),  # 0 = unknown voltage
+        msg(0.6, msg_type="SYS_STATUS", payload={"voltage_battery": 12_300}),
+    ]
+    assert _residuals(msgs) == (0.0, 0.0, 0.0)

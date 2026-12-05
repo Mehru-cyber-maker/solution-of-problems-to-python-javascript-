@@ -63,6 +63,7 @@ META_COLUMNS: tuple[str, ...] = (
     "run_attack_type",
     "seed",
     "param_set",
+    "train_only",
     "drone_id",
     "window_end",
     "n_messages",
@@ -240,9 +241,21 @@ def build_windows(
     labels: Sequence[Label],
     ctx: FeatureContext,
     opts: BuildOptions | None = None,
+    train_only_spans: Sequence[tuple[float, float]] = (),
 ) -> pd.DataFrame:
-    """Labelled windows (one row per drone link per hop) with group metadata and features."""
+    """Labelled windows (one row per drone link per hop) with group metadata and features.
+
+    ``train_only_spans`` (ADR-0018) are capture-time spans of hard-case sessions: every group
+    with a window ending inside one is marked ``train_only``, and the split never tests on it.
+    """
     opts = opts or BuildOptions()
+    spans = sorted(train_only_spans)
+    span_starts = [a for a, _ in spans]
+
+    def in_span(t: float) -> bool:
+        j = bisect.bisect_right(span_starts, t) - 1
+        return j >= 0 and t <= spans[j][1]
+
     intervals = pair_labels(labels)
     runs = _runs(intervals, opts)
     run_starts = [r.start for r in runs]
@@ -275,6 +288,7 @@ def build_windows(
                 "run_attack_type": run.attack_type if run else NORMAL,
                 "seed": run.seed if run else None,
                 "param_set": run.param_set if run else None,
+                "train_only": in_span(t),
                 "drone_id": w.drone_id,
                 "window_end": t,
                 "n_messages": w.n_messages,
@@ -286,6 +300,8 @@ def build_windows(
     frame = pd.DataFrame(rows, columns=[*META_COLUMNS, *FEATURE_NAMES])
     for col in ("seed", "param_set"):
         frame[col] = frame[col].astype("Int64")
+    # A group is train-only as a whole (no group straddles two sessions: sessions are blocks).
+    frame["train_only"] = frame.groupby("group")["train_only"].transform("max").astype(bool)
     frame["label"] = pd.Categorical(frame["label"], categories=CLASSES)
     return frame
 
@@ -329,6 +345,7 @@ def make_card(
         "n_labels": n_labels,
         "n_attack_runs": len(attack_runs),
         "n_normal_groups": len(normal_groups),
+        "n_train_only_groups": int(frame.loc[frame["train_only"], "group"].nunique()),
         "seeds": sorted(int(s) for s in frame["seed"].dropna().unique()),
         "param_sets": sorted(int(p) for p in frame["param_set"].dropna().unique()),
         "windows_per_class": {c: int(per_class.get(c, 0)) for c in CLASSES},
@@ -351,9 +368,10 @@ def build_dataset(
     *,
     opts: BuildOptions | None = None,
     source: dict[str, Any] | None = None,
+    train_only_spans: Sequence[tuple[float, float]] = (),
 ) -> Dataset:
     opts = opts or BuildOptions()
-    frame = build_windows(msgs, labels, ctx, opts)
+    frame = build_windows(msgs, labels, ctx, opts, train_only_spans)
     card = make_card(
         frame,
         ctx=ctx,
@@ -381,6 +399,8 @@ def load_dataset(path: str | Path) -> Dataset:
     p = Path(path)
     frame = pd.read_parquet(p)
     frame["label"] = pd.Categorical(frame["label"].astype(str), categories=CLASSES)
+    if "train_only" not in frame.columns:  # datasets built before ADR-0018
+        frame.insert(META_COLUMNS.index("train_only"), "train_only", False)
     card = json.loads(card_path(p).read_text(encoding="utf-8")) if card_path(p).exists() else {}
     return Dataset(frame, card)
 
@@ -406,6 +426,7 @@ def card_markdown(card: dict[str, Any]) -> str:
         f"parameter sets {card['param_sets']}) |",
         f"| Normal-only groups | {card['n_normal_groups']} "
         f"({card['normal_only_drone_hours']} drone-hours) |",
+        f"| Training-only hard-case groups (ADR-0018) | {card.get('n_train_only_groups', 0)} |",
         f"| Drones | {card['drones']} |",
         "",
         "## Windows per class",

@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert
 
 from agent.config import AgentConfig
+from agent.flood import FLOODING
 from agent.llm import build_llm
 from agent.llm.base import LlmClient
 from agent.llm.guard import Scrubber
@@ -73,7 +74,7 @@ class AgentService:
         self.state = state
         self.cfg = cfg or AgentConfig.from_env()
         self.store = DbAgentStore(state.sessions, state.clock)
-        self.tools: Any = tools or DbToolBackend(state)
+        self.tools: Any = tools or DbToolBackend(state, flood=self.cfg.flood)
         self.llm = build_llm(self.cfg) if llm is _DEFAULT else llm
         self.sink = sink or FallbackStepSink(LazyRedisStepSink(state), DbStepSink(state.sessions))
         self.agent = SentinelAgent(
@@ -96,7 +97,9 @@ class AgentService:
             self._sem = asyncio.Semaphore(self.cfg.concurrency)
         return self._sem
 
-    async def _run(self, **kwargs: Any) -> RunOutcome | None:
+    async def _run(self, *, delay_s: float = 0.0, **kwargs: Any) -> RunOutcome | None:
+        if delay_s > 0:  # ADR-0016: a held flooding alert; detection itself was not delayed
+            await asyncio.sleep(delay_s)
         async with self.sem:
             try:
                 return await self.agent.investigate(**kwargs)
@@ -114,9 +117,11 @@ class AgentService:
         requested_by: str,
         run_id: uuid.UUID,
         run_exists: bool = True,
+        delay_s: float = 0.0,
     ) -> asyncio.Task[RunOutcome | None]:
         task = asyncio.create_task(
             self._run(
+                delay_s=delay_s,
                 alert_id=alert_id,
                 trigger=trigger,
                 requested_by=requested_by,
@@ -170,9 +175,10 @@ class AlertTrigger(StreamConsumer):
     def __init__(self, service: AgentService) -> None:
         super().__init__(service.state, streams.ALERTS, Alert, self._handle, group=TRIGGER_GROUP)
         self.service = service
-        # alert_id -> run_id of the runs inserted during this run_once; only those whose entry was
-        # committed are started (a rolled-back batch or a dead-lettered entry starts nothing).
-        self._new: dict[uuid.UUID, uuid.UUID] = {}
+        # alert_id -> (run_id, attack type) of the runs inserted during this run_once; only those
+        # whose entry was committed are started (a rolled-back batch or a dead-lettered entry
+        # starts nothing).
+        self._new: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
 
     async def _handle(self, db: Any, entries: Sequence[Entry]) -> None:
         store = self.service.store
@@ -202,16 +208,22 @@ class AlertTrigger(StreamConsumer):
                 .returning(AgentRun.run_id)
             )
             if row.first() is not None:
-                self._new[a.alert_id] = run_id
+                self._new[a.alert_id] = (run_id, a.attack_type.value)
 
     async def run_once(self, *, pending: bool = False, isolate: bool = False) -> int:
         self._new = {}
         n = await super().run_once(pending=pending, isolate=isolate)
         new, self._new = self._new, {}
         committed = {alert.alert_id for _sid, alert in self.committed}
-        for alert_id, run_id in new.items():
+        flood = self.service.cfg.flood
+        for alert_id, (run_id, attack_type) in new.items():
             if alert_id in committed:  # committed and acknowledged: start the run
                 self.service.spawn_investigation(
-                    alert_id, trigger="auto", requested_by=AUTO_ACTOR, run_id=run_id
+                    alert_id,
+                    trigger="auto",
+                    requested_by=AUTO_ACTOR,
+                    run_id=run_id,
+                    # ADR-0016: wait to see whether a flood is sustained before deciding on it
+                    delay_s=flood.hold_s if attack_type == FLOODING else 0.0,
                 )
         return n

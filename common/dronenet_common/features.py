@@ -40,6 +40,20 @@ Definitions (n = messages in the window):
 - ``gps_max_accel``: max |speed change| / dt (m/s²) between consecutive implied speeds
 - ``gps_max_residual``: max distance (m) between the actual displacement and the displacement
   predicted from the first fix's velocity (vx north, vy east, cm/s) * dt
+- ``baro_gps_alt_residual`` (v3): max over the drone's messages, in time order, of
+  :func:`~dronenet_common.physics.baro_gps_alt_residual` between each VFR_HUD / GLOBAL_POSITION_INT
+  and the latest message of the other kind, if at most ``max_dt_s`` apart (m)
+- ``attitude_rate_residual`` (v3): max of :func:`~dronenet_common.physics.attitude_rate_residual`
+  over consecutive ATTITUDE messages of the drone (0 < dt <= ``max_dt_s``; rad)
+- ``battery_discharge_residual`` (v3): max of
+  :func:`~dronenet_common.physics.battery_discharge_residual` over consecutive battery reports of
+  one type (SYS_STATUS or BATTERY_STATUS) of the drone, 0 <= dt <= ``battery_max_dt_s``, with the
+  throttle of the latest VFR_HUD before the later report (mV/s)
+
+The three v3 features are the residuals of the fast-path rule ``telemetry_physics`` (ADR-0015), as
+window maxima, so the classifier learns them too (ADR-0018). They read only the drone's own sys_id,
+like the GPS features. "Consecutive" includes frames from any endpoint: an injected message next to
+a real one is exactly the contradiction they measure.
 
 Distances use a local equirectangular projection (accurate to < 0.1% for fixes < 10 km apart).
 """
@@ -54,10 +68,20 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any, Protocol
 
+from dronenet_common.physics import (
+    DEFAULT_LIMITS,
+    attitude_rate_residual,
+    baro_gps_alt_residual,
+    battery_discharge_residual,
+    battery_millivolts,
+)
+
 # v2 (ADR-0005): + unknown_param_write_count, unknown_mission_write_count ("param write / mission
 # upload from an unknown endpoint" in CLAUDE.md's attack -> signal table; v1 could not tell a
 # PARAM_SET from a COMMAND_LONG, nor who sent it).
-FEATURES_VERSION = 2
+# v3 (ADR-0018): + the three physics residuals (baro vs GPS altitude, attitude vs body rates,
+# battery discharge vs throttle), until then only a fast-path rule.
+FEATURES_VERSION = 3
 WINDOW_S = 1.0
 HOPS_PER_S = 10  # window ends are k / HOPS_PER_S for integer k (ADR-0009)
 HOP_S = 1 / HOPS_PER_S
@@ -109,6 +133,9 @@ FEATURE_NAMES: tuple[str, ...] = (
     "gps_max_speed",
     "gps_max_accel",
     "gps_max_residual",
+    "baro_gps_alt_residual",
+    "attitude_rate_residual",
+    "battery_discharge_residual",
 )
 
 
@@ -218,6 +245,58 @@ def _gps_features(msgs: Sequence[MessageLike], drone_id: int) -> tuple[float, fl
     return max_speed, max_accel, max_residual
 
 
+def _finite(v: object) -> float | None:
+    if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
+        return None
+    return float(v)
+
+
+def _physics_features(msgs: Sequence[MessageLike], drone_id: int) -> tuple[float, float, float]:
+    """(baro_gps_alt, attitude_rate, battery_discharge) residual maxima (module docstring)."""
+    lim = DEFAULT_LIMITS
+    alt = att = bat = 0.0
+    last: dict[str, MessageLike] = {}
+    for m in msgs:
+        if m.sys_id != drone_id:
+            continue
+        t = m.msg_type
+        if t in ("VFR_HUD", "GLOBAL_POSITION_INT"):
+            other = last.get("GLOBAL_POSITION_INT" if t == "VFR_HUD" else "VFR_HUD")
+            if other is not None and m.ts - other.ts <= lim.max_dt_s:
+                vfr, gpi = (m, other) if t == "VFR_HUD" else (other, m)
+                v, g = _finite(vfr.payload.get("alt")), _finite(gpi.payload.get("alt"))
+                if v is not None and g is not None:
+                    alt = max(
+                        alt,
+                        baro_gps_alt_residual(v, g, _finite(gpi.payload.get("relative_alt"))),
+                    )
+        elif t == "ATTITUDE":
+            prev = last.get(t)
+            if prev is not None and 0 < m.ts - prev.ts <= lim.max_dt_s:
+                r = attitude_rate_residual(prev.payload, m.payload, m.ts - prev.ts)
+                if r is not None:
+                    att = max(att, r)
+        elif t in ("SYS_STATUS", "BATTERY_STATUS"):
+            prev = last.get(t)
+            cur_mv = battery_millivolts(t, m.payload)
+            prev_mv = None if prev is None else battery_millivolts(t, prev.payload)
+            if (
+                prev is not None
+                and cur_mv is not None
+                and prev_mv is not None
+                and 0 <= m.ts - prev.ts <= lim.battery_max_dt_s
+            ):
+                hud = last.get("VFR_HUD")
+                throttle = None if hud is None else _finite(hud.payload.get("throttle"))
+                bat = max(
+                    bat, battery_discharge_residual(prev_mv, cur_mv, m.ts - prev.ts, throttle, lim)
+                )
+        else:
+            continue
+        last[t] = m
+    return alt, att, bat
+
+
 def window_features(
     msgs: Sequence[MessageLike], ctx: FeatureContext, drone_id: int
 ) -> dict[str, float]:
@@ -269,6 +348,11 @@ def window_features(
     out["gps_max_speed"], out["gps_max_accel"], out["gps_max_residual"] = _gps_features(
         msgs, drone_id
     )
+    (
+        out["baro_gps_alt_residual"],
+        out["attitude_rate_residual"],
+        out["battery_discharge_residual"],
+    ) = _physics_features(msgs, drone_id)
     return out
 
 

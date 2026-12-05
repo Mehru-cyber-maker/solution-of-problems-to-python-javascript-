@@ -17,10 +17,17 @@ before the 1 s window fills (FR-24):
     pitch change the reported body rates do not explain, or a pack voltage moving faster than the
     throttle explains. Of the two messages compared, the one from an endpoint that is not a known
     drone or GCS is the suspect (else the newer one); a frame seen before (a replay) is skipped.
+(d) ``replayed_command`` - a command-type frame byte-identical to one already seen on the link
+    (within ``frame_memory_s``), sent from an endpoint that is not a known drone or GCS (ADR-0017).
+    A sender's own retry carries a new sequence number, so its bytes differ; identical bytes from a
+    foreign endpoint are a captured frame sent again. Typed ``replay`` at the first repeat; the
+    evidence cites the original frame and the repeats.
 
 The attack type of a fast-path alert is a first guess from the messages involved (a PARAM_SET is
 ``param_tampering``, a repeated frame is ``replay``, a GPS message under a drone's sys_id is
-``gps_tampering``, ...); the classifier refines it.
+``gps_tampering``, ...); the classifier refines it. A repeated HEARTBEAT is not replay evidence: its
+payload is constant, so a fresh HEARTBEAT from an impersonator matches an old legitimate one
+whenever the two senders' sequence numbers coincide (Phase 9-2, review finding D-1).
 """
 
 from __future__ import annotations
@@ -58,6 +65,9 @@ TELEMETRY_MESSAGES = frozenset(
     }
 )
 PARAM_WRITE = frozenset({"PARAM_SET"})
+# Messages whose payload does not change from frame to frame: byte-identical copies arise without
+# any replay (same sys/comp, same seq after a wrap), so they are never evidence of one.
+CONSTANT_PAYLOAD = frozenset({"HEARTBEAT"})
 MISSION_WRITE = frozenset(
     {
         "MISSION_COUNT",
@@ -125,7 +135,12 @@ def command_attack_type(msg_type: str) -> AttackType:
     return AttackType.COMMAND_INJECTION
 
 
-RULE_NAMES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints", "telemetry_physics")
+RULE_NAMES: tuple[str, ...] = (
+    "unknown_sysid_command",
+    "sysid_two_endpoints",
+    "telemetry_physics",
+    "replayed_command",
+)
 
 
 class FastPathRules:
@@ -159,6 +174,8 @@ class FastPathRules:
         self._switches: dict[tuple[int, int], deque[float]] = {}
         self._recent: dict[tuple[int, tuple[str, int]], deque[Msg]] = {}
         self._frames: dict[int, dict[str, float]] = {}  # link -> raw frame -> first seen
+        # link -> raw command frame -> its first copy (commands are rare: small, bounded by time)
+        self._commands: dict[int, dict[str, Msg]] = {}
         self._fired: dict[tuple[int, tuple[str, int], str], float] = {}
         self.limits = limits
         # (drone_id, sys_id, slot) -> the last message of that kind (slot = msg type, or "gpi_alt")
@@ -178,7 +195,7 @@ class FastPathRules:
             return False
         seen = self._frames.setdefault(m.drone_id, {})
         first = seen.get(m.raw_hex)
-        if first is None:
+        if first is None or m.ts - first > self.frame_memory_s:  # new, or forgotten: (re)record
             seen[m.raw_hex] = m.ts
             if len(seen) > 50_000:  # bound memory: forget frames older than frame_memory_s
                 cutoff = m.ts - self.frame_memory_s
@@ -186,6 +203,18 @@ class FastPathRules:
                     del seen[k]
             return False
         return m.ts - first <= self.frame_memory_s
+
+    def _first_command(self, m: Msg) -> Msg | None:
+        """The earlier copy of command frame ``m`` on this link, if any (else ``m`` is recorded)."""
+        if not m.raw_hex or m.msg_type not in COMMAND_TYPES:
+            return None
+        seen = self._commands.setdefault(m.drone_id, {})
+        for k in [k for k, v in seen.items() if v.ts < m.ts - self.frame_memory_s]:
+            del seen[k]
+        first = seen.get(m.raw_hex)
+        if first is None:
+            seen[m.raw_hex] = m
+        return first
 
     def _cooldown(self, drone: int, ep: tuple[str, int], rule: str, ts: float) -> bool:
         key = (drone, ep, rule)
@@ -198,6 +227,7 @@ class FastPathRules:
     def check(self, m: Msg) -> list[RuleHit]:
         hits: list[RuleHit] = []
         repeat = self._is_repeat(m)  # also records the frame for replay detection
+        original = self._first_command(m)
         recent = self._remember(m)
 
         # (a) unknown sys_id sending a command
@@ -242,6 +272,25 @@ class FastPathRules:
                             evidence[-self.max_evidence :],
                         )
                     )
+
+        # (d) a command frame seen before, re-sent from a foreign endpoint
+        if (
+            original is not None
+            and self.enabled["replayed_command"]
+            and m.endpoint not in self.known_endpoints
+            and not self._cooldown(m.drone_id, m.endpoint, "replayed_command", m.ts)
+        ):
+            repeats = [e for e in recent if e is not original][-(self.max_evidence - 1) :]
+            hits.append(
+                RuleHit(
+                    "replayed_command",
+                    AttackType.REPLAY,
+                    m.ts,
+                    m.drone_id,
+                    m.endpoint,
+                    [original, *repeats],  # what was captured, then what was sent again
+                )
+            )
 
         # (c) physically inconsistent telemetry (a replayed frame is old, not inconsistent)
         if not repeat and m.sys_id in self.drone_sys_ids:
@@ -337,7 +386,12 @@ class FastPathRules:
 
     def _impersonation_type(self, drone: int, sys_id: int, evidence: list[Msg]) -> AttackType:
         seen = self._frames.get(drone, {})
-        if any(e.raw_hex and seen.get(e.raw_hex, e.ts) < e.ts for e in evidence):
+        if any(
+            e.raw_hex
+            and e.msg_type not in CONSTANT_PAYLOAD
+            and 0 < e.ts - seen.get(e.raw_hex, e.ts) <= self.frame_memory_s
+            for e in evidence
+        ):
             return AttackType.REPLAY  # the intruder re-sends frames already seen on this link
         types = {e.msg_type for e in evidence}
         commands = sorted(t for t in types if t in COMMAND_TYPES)

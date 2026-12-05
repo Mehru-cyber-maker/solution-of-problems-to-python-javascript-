@@ -22,7 +22,7 @@ from typing import Any
 
 from attacks import guard
 from attacks.config import AttackConfig, PreludeMode
-from attacks.generators import EffectivePhase, generate, resolve_phase
+from attacks.generators import EffectivePhase, first_malicious_offset, generate, resolve_phase
 from attacks.labels import LabelWriter
 from attacks.normal import normal_flight
 from attacks.scenarios import Scenario
@@ -127,7 +127,13 @@ class ScenarioRunner:
                 self._count(stats, eff.attack_type, sends)
                 continue
             with writer.phase(
-                eff.attack_type, eff.target_sys_id, eff.label_attacker(), eff.label_params()
+                eff.attack_type,
+                eff.target_sys_id,
+                eff.label_attacker(),
+                eff.label_params(),
+                first_malicious_offset_s=first_malicious_offset(
+                    eff.attack_type, [(s.offset_s, s.data) for s in sends]
+                ),
             ):
                 self._play(sends)
             self._count(stats, eff.attack_type, sends)

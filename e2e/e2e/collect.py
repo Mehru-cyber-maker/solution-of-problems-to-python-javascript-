@@ -50,10 +50,15 @@ _EMPTY_INTEGRITY: dict[str, Any] = {
 def _fill_labels(runs: list[RunRecord], labels: list[Any]) -> None:
     by_run: dict[str, dict[str, float]] = defaultdict(dict)
     for lab in labels:
-        by_run[str(lab.run_id)][str(getattr(lab.phase, "value", lab.phase))] = lab.ts
+        phase = str(getattr(lab.phase, "value", lab.phase))
+        by_run[str(lab.run_id)][phase] = lab.ts
+        signal = getattr(lab, "first_malicious_ts", None)
+        if phase == "start" and signal is not None:
+            by_run[str(lab.run_id)]["first_malicious"] = signal
     for r in runs:
         got = by_run.get(r.run_id, {})
         r.label_start, r.label_end = got.get("start"), got.get("end")
+        r.label_first_malicious = got.get("first_malicious")
 
 
 def _window(r: RunRecord) -> an.RunWindow | None:
@@ -65,6 +70,7 @@ def _window(r: RunRecord) -> an.RunWindow | None:
         r.planned.attacker_port,
         r.label_start,
         r.label_end if r.label_end is not None else r.wall_end,
+        r.label_first_malicious,
     )
 
 

@@ -275,6 +275,26 @@ GENERATORS: dict[AttackType, Callable[[EffectivePhase, random.Random], Iterator[
 }
 
 
+def first_malicious_offset(
+    attack_type: AttackType, frames: Sequence[tuple[float, bytes]]
+) -> float | None:
+    """Offset of the first frame that carries the attack's signal (ADR-0017), from (offset, bytes).
+
+    A replay's first frames are fresh copies being "captured"; only a repeat of bytes already sent
+    is a replay, so its signal starts at the first repeated frame. Every other attack's first frame
+    is already malicious. None if the phase sends nothing (or a replay never repeats).
+    """
+    ordered = sorted(frames, key=lambda f: f[0])
+    if attack_type is not AttackType.REPLAY:
+        return ordered[0][0] if ordered else None
+    seen: set[bytes] = set()
+    for offset, data in ordered:
+        if data in seen:
+            return offset
+        seen.add(data)
+    return None
+
+
 def generate(phase: EffectivePhase, rng: random.Random) -> list[Packet]:
     """All packets a resolved phase would send, in order (byte-identical for a given seed)."""
     return list(GENERATORS[phase.attack_type](phase, rng))

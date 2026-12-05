@@ -132,3 +132,59 @@ def test_without_seed_metadata_the_latest_runs_are_held_out() -> None:
     attack = f.group_kind == "attack_run"
     latest = f.loc[split.test & attack, "group_start"].min()
     assert latest > f.loc[split.fit & attack, "group_start"].max()
+
+
+def _with_hard_cases(frame: pd.DataFrame, n: int = 12) -> pd.DataFrame:
+    """Append training-only hard-case groups (ADR-0018) after every original group."""
+    f = frame.assign(train_only=False)
+    t = float(f["window_end"].max()) + 100
+    rows = []
+    for i in range(n):
+        attack = i % 2 == 0
+        g = f"run-hc-{i}" if attack else f"normal-hc-{i}"
+        for k in range(20):
+            rows.append(
+                {
+                    "group": g,
+                    "group_kind": "attack_run" if attack else "normal",
+                    "group_start": t,
+                    "run_id": g if attack else None,
+                    "run_attack_type": "spoofed_sysid" if attack else "normal",
+                    "seed": None,  # hard-case scenario ids carry no seed or parameter set
+                    "param_set": None,
+                    "window_end": t + 1.0 + k * 0.1,
+                    "label": "spoofed_sysid" if attack and k > 5 else "normal",
+                    "train_only": True,
+                }
+            )
+        t += 100
+    extra = pd.DataFrame(rows)
+    for col in ("seed", "param_set"):
+        extra[col] = extra[col].astype("Int64")
+    return pd.concat([f, extra], ignore_index=True)
+
+
+def test_hard_cases_never_change_or_join_the_test_set() -> None:
+    base = _toy_frame()
+    with_hard = _with_hard_cases(base)
+    before = run_level_split(base)
+    after = run_level_split(with_hard)
+    assert_no_leakage(with_hard, after)
+    assert after.groups(with_hard, "test") == before.groups(base, "test")
+    assert before.groups(base, "calib") <= after.groups(with_hard, "calib")
+    hard = set(with_hard.loc[with_hard["train_only"], "group"])
+    assert not hard & after.groups(with_hard, "test")
+    # every 5th hard-case group (by start time) is held out for calibration / threshold tuning
+    in_calib = hard & after.groups(with_hard, "calib")
+    assert in_calib == {"run-hc-4", "normal-hc-9"}
+    assert after.info["n_train_only_groups"] == {"calib": 2, "fit": 10}
+
+
+def test_generalisation_split_keeps_hard_case_attack_variants_out() -> None:
+    f = _with_hard_cases(_toy_frame())
+    split = generalisation_split(f, holdout_param_set=2)
+    assert_no_leakage(f, split)
+    hard_attack = f["train_only"] & (f["group_kind"] == "attack_run")
+    hard_normal = f["train_only"] & (f["group_kind"] == "normal")
+    assert not (split.fit | split.calib | split.test)[hard_attack.to_numpy()].any()
+    assert split.fit[hard_normal.to_numpy()].any()

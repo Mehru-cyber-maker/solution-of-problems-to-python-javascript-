@@ -393,6 +393,10 @@ export interface DetectionSettings {
      * Physically inconsistent telemetry (baro vs GPS altitude, attitude vs body rates, battery discharge vs throttle); ADR-0015. Optional: absent = on.
      */
     telemetry_physics?: boolean;
+    /**
+     * A command frame byte-identical to one already seen on the link, re-sent from a foreign endpoint; ADR-0017. Optional: absent = on.
+     */
+    replayed_command?: boolean;
   };
 }
 /**
@@ -416,6 +420,10 @@ export interface Label {
     sys_id: MavId;
   };
   params: JsonObject;
+  /**
+   * start labels only (ADR-0017): planned send time of the first frame that carries the attack's signal, e.g. a replay's first repeated frame (before it, the attack's frames are indistinguishable from fresh ones). Optional; absent or null = the first attack frame, written just after ts.
+   */
+  first_malicious_ts?: Ts | null;
 }
 /**
  * Entry in Redis stream mav:messages: one decoded MAVLink frame seen by the sensor proxy. Its ID is the stream entry ID.

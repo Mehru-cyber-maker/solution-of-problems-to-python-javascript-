@@ -158,6 +158,14 @@ class Label(VersionedContract):
     target_sys_id: MavId
     attacker: Attacker
     params: JsonObject
+    # ADR-0017, start labels only: when the attack's signal begins (a replay's first repeat).
+    first_malicious_ts: Ts | None = None
+
+    def to_json_dict(self) -> dict[str, Any]:
+        out = super().to_json_dict()
+        if out.get("first_malicious_ts") is None:  # unset: labels stay byte-identical to before
+            out.pop("first_malicious_ts", None)
+        return out
 
 
 # ── mav:control ─────────────────────────────────────────────────────────────────
@@ -207,6 +215,7 @@ class RuleSwitches(Contract):
     unknown_sysid_command: Bool
     sysid_two_endpoints: Bool
     telemetry_physics: Bool = True  # ADR-0015; optional so older snapshots stay valid
+    replayed_command: Bool = True  # ADR-0017; optional so older snapshots stay valid
 
 
 class DetectionSettings(VersionedContract):

@@ -6,7 +6,8 @@ alert's evidence packets from senders that are not configured drone/GCS endpoint
 
 - the sender writes (commands, mode changes, parameter or mission writes) -> ``block_sender``;
 - the sender uses a sys_id that a configured endpoint uses (impersonation) -> ``block_sender``;
-- the sender floods (>= 20 evidence packets at >= 20 per second) -> ``block_sender``;
+- the sender is a *sustained* flooder in the traffic statistics (``flood_s`` reaches
+  ``flood_sustained_s``, ADR-0016) -> ``block_sender``; a short burst alone is not enough;
 - otherwise (read-only, low rate, its own sys_id) -> ``monitor``;
 - no outside sender in the evidence -> ``dismiss``.
 
@@ -43,8 +44,6 @@ WRITE_TYPES = frozenset(
         "SET_POSITION_TARGET_GLOBAL_INT",
     }
 )
-FLOOD_MIN_PACKETS = 20
-FLOOD_MIN_RATE = 20.0
 
 
 def blocks(req: LlmRequest) -> dict[str, tuple[str, dict[str, Any]]]:
@@ -73,6 +72,9 @@ def analyse(req: LlmRequest) -> dict[str, Any]:
             stats_ref, stats = ref, body["result"]
     known = {(e["src_ip"], e["src_port"]) for e in (stats or {}).get("endpoints", []) if e["known"]}
     known_sys = {s for e in (stats or {}).get("endpoints", []) if e["known"] for s in e["sys_ids"]}
+    endpoints = (stats or {}).get("endpoints", [])
+    flood_rows = {(e["src_ip"], e["src_port"]): e for e in endpoints if not e["known"]}
+    sustained_s = int((stats or {}).get("flood_sustained_s", 3))
     findings: list[dict[str, Any]] = [
         {
             "claim": (
@@ -124,13 +126,16 @@ def analyse(req: LlmRequest) -> dict[str, Any]:
                     "citations": [f"msg:{spoofed[0]['id']}"] + ([stats_ref] if stats_ref else []),
                 }
             )
-        span = ps[-1]["msg"]["ts"] - ps[0]["msg"]["ts"]
-        if len(ps) >= FLOOD_MIN_PACKETS and len(ps) >= FLOOD_MIN_RATE * max(span, 1e-3):
-            reasons.append("it sends at a flooding rate")
+        row = flood_rows.get((ip, port))
+        if row is not None and stats_ref and int(row.get("flood_s", 0)) >= sustained_s:
+            reasons.append("it keeps up a flood")
             findings.append(
                 {
-                    "claim": f"Sender {ip}:{port} sent its evidence packets at a flooding rate.",
-                    "citations": [f"msg:{ps[0]['id']}", f"msg:{ps[-1]['id']}"],
+                    "claim": (
+                        f"Sender {ip}:{port} sent at least {stats['flood_rate_per_s']} messages "
+                        f"per second for {row['flood_s']} consecutive seconds."
+                    ),
+                    "citations": [stats_ref, f"msg:{ps[0]['id']}"],
                 }
             )
         if reasons:

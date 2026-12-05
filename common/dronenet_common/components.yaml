@@ -60,16 +60,17 @@ components:
         mavlink_messages: [COMMAND_LONG (76)]
         detection:
           features: [duplicate_frame_count, seq_repeat_count, unsigned_command_count, endpoints_per_sysid_max]
-          rules: [sysid_two_endpoints]
+          rules: [replayed_command, sysid_two_endpoints]
           models: [xgboost]
           summary: >-
             Captured ground-station frames (COMMAND_LONG with MAV_CMD_DO_SET_MODE, 176) are sent again byte for
             byte, at 10x speed, from another endpoint: identical frames inside one window, repeated sequence
-            numbers, and the ground station's sys_id on two endpoints. Replayed drone telemetry would also show
-            time_boot_regressions.
+            numbers, and the ground station's sys_id on two endpoints. The fast-path rule replayed_command
+            alerts at the first repeated command frame from a foreign endpoint. Replayed drone telemetry would
+            also show time_boot_regressions.
         mitigations:
           - { layer: prevent, text: "MAVLink 2 signing: its 48-bit timestamp rejects replayed frames" }
-          - { layer: detect, text: "Sentinel duplicate-frame and clock-regression features, rule sysid_two_endpoints", active: true }
+          - { layer: detect, text: "Sentinel duplicate-frame and clock-regression features, rules replayed_command and sysid_two_endpoints", active: true }
           - { layer: respond, text: Human-approved block of the replaying endpoint, active: true }
         references: [MAVLink 2 message signing specification]
       - threat_id: T-FC-03
@@ -226,7 +227,7 @@ components:
           models: [xgboost]
           summary: >-
             The reported roll jumps by far more than the reported roll rate allows between two ATTITUDE messages.
-            attitude_rate_residual feeds the telemetry_physics rule now and becomes a model feature in Phase 9.
+            attitude_rate_residual feeds the telemetry_physics rule and, since features v3, the classifier.
         mitigations:
           - { layer: prevent, text: MAVLink 2 signing }
           - { layer: detect, text: "Sentinel rule telemetry_physics (attitude versus rate)", active: true }
@@ -311,8 +312,8 @@ components:
           models: [xgboost]
           summary: >-
             The altitude in VFR_HUD disagrees with the GPS altitude in GLOBAL_POSITION_INT by far more than sensor
-            error. baro_gps_alt_residual feeds the telemetry_physics rule now and becomes a model feature in
-            Phase 9.
+            error. baro_gps_alt_residual feeds the telemetry_physics rule and, since features v3, the
+            classifier.
         mitigations:
           - { layer: prevent, text: MAVLink 2 signing }
           - { layer: detect, text: "Sentinel rule telemetry_physics (barometric versus GPS altitude)", active: true }
@@ -522,7 +523,7 @@ components:
           models: [xgboost]
           summary: >-
             The pack voltage changes faster than the throttle can explain. battery_discharge_residual feeds the
-            telemetry_physics rule now and becomes a model feature in Phase 9.
+            telemetry_physics rule and, since features v3, the classifier.
         mitigations:
           - { layer: prevent, text: MAVLink 2 signing }
           - { layer: detect, text: "Sentinel rule telemetry_physics (discharge versus throttle)", active: true }

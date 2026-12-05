@@ -13,6 +13,11 @@ from the label ``start`` (written immediately before the first attack packet) to
 - ``first_correct``: the first alert of the run's own attack type is on ``mav:alerts``;
 - ``first_ml``: the first *model* alert (XGBoost / Isolation Forest, not a fast-path rule);
 - ``ws``: the first correct-type alert reaches the monitoring WebSocket client.
+
+``first_correct_signal`` measures the same alert from the label's ``first_malicious_ts`` instead
+(ADR-0017): when the attack's signal begins, e.g. a replay's first repeated frame. Before it, a
+replay's frames are fresh and nothing can tell them from a new command. For every other attack it
+equals the start. Labels without the field fall back to the start.
 """
 
 from __future__ import annotations
@@ -71,6 +76,7 @@ class RunWindow:
     attacker_port: int
     start: float  # label start
     end: float  # label end
+    first_malicious: float | None = None  # label first_malicious_ts (ADR-0017); None = start
 
 
 @dataclass
@@ -82,6 +88,7 @@ class RunResult:
     detected_ml: bool = False
     first_any_ms: float | None = None
     first_correct_ms: float | None = None
+    first_correct_signal_ms: float | None = None  # from first_malicious_ts (ADR-0017)
     first_ml_ms: float | None = None
     ws_ms: float | None = None
     first_type: str | None = None
@@ -144,6 +151,8 @@ def run_result(
     if correct:
         res.detected_correct = True
         res.first_correct_ms = ms(correct[0].published)
+        signal = run.first_malicious if run.first_malicious is not None else run.start
+        res.first_correct_signal_ms = (correct[0].published - signal) * 1000
         arrivals = [ws_first[a.alert_id] for a in correct if a.alert_id in ws_first]
         if arrivals:
             res.ws_ms = ms(min(arrivals))
@@ -167,6 +176,7 @@ def summarize_type(results: Sequence[RunResult]) -> dict[str, Any]:
         "ml_detection_rate": (sum(r.detected_ml for r in results) / n) if n else None,
         "first_any_ms": pcts(vals("first_any_ms")),
         "first_correct_ms": pcts(vals("first_correct_ms")),
+        "first_correct_signal_ms": pcts(vals("first_correct_signal_ms")),
         "first_ml_ms": pcts(vals("first_ml_ms")),
         "ws_ms": pcts(vals("ws_ms")),
         "missed": [r.index for r in results if not r.detected_correct],

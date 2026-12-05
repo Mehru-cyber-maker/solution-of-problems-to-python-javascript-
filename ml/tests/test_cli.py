@@ -102,3 +102,25 @@ def test_pipeline_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert bundle.mlflow_run_id in text
     assert "M-1" in text
     assert (tmp_path / "fig" / "confusion_policy.png").exists()
+
+
+def test_build_dataset_marks_train_only_sessions_from_the_manifest(tmp_path: Path) -> None:
+    """ADR-0018: sessions the manifest marks ``train_only`` become training-only groups."""
+    import shutil
+
+    for name in ("messages.jsonl.gz", "labels.jsonl"):
+        shutil.copy(MINI / name, tmp_path / name)
+    manifest = json.loads((MINI / "manifest.json").read_text(encoding="utf-8"))
+    last = manifest["sessions"][-1]
+    last["train_only"] = True
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    out = tmp_path / "ds.parquet"
+    argv = ["build-dataset", "--messages", str(tmp_path / "messages.jsonl.gz")]
+    argv += ["--labels", str(tmp_path / "labels.jsonl"), "--out", str(out)]
+    assert main(argv) == 0
+    f = load_dataset(out).frame
+    inside = f["window_end"] >= last["base"]
+    assert inside.any()
+    assert f.loc[inside, "train_only"].all()
+    assert not f.loc[~inside, "train_only"].any()
+    assert load_dataset(out).card["n_train_only_groups"] == f.loc[inside, "group"].nunique()

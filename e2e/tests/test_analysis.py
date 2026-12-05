@@ -107,3 +107,18 @@ def test_parse_prometheus_keeps_labels_and_skips_comments() -> None:
 
 def test_frame_intervals() -> None:
     assert an.frame_intervals_ms([0.0, 0.1, 0.25]) == pytest.approx([100.0, 150.0])
+
+
+def test_latency_from_the_attacks_signal_uses_first_malicious_ts() -> None:
+    """ADR-0017: a replay's signal starts at its first repeated frame, not at the label start."""
+    run = an.RunWindow(0, "replay", 15000, start=100.0, end=104.0, first_malicious=100.5)
+    alert = an.AlertSeen(
+        "a", 100.6, 100.6, 1, "replay", "rule-replayed_command", frozenset({15000})
+    )
+    res = an.run_result(run, [alert], {})
+    assert res.first_correct_ms == pytest.approx(600)
+    assert res.first_correct_signal_ms == pytest.approx(100)
+    legacy = an.run_result(an.RunWindow(0, "replay", 15000, 100.0, 104.0), [alert], {})
+    assert legacy.first_correct_signal_ms == pytest.approx(600)  # no field: from the start
+    summary = an.summarize([res])["per_type"]["replay"]
+    assert summary["first_correct_signal_ms"]["p95"] == pytest.approx(100)

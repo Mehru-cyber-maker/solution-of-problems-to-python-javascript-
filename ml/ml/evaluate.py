@@ -24,7 +24,7 @@ import math
 import shutil
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -238,19 +238,47 @@ def _hits_for(hits: Sequence[RuleHit], iv: Interval) -> list[RuleHit]:
     ]
 
 
+def replay_signal_starts(msgs: Sequence[Msg], intervals: Sequence[Interval]) -> dict[str, float]:
+    """run_id -> capture time of a replay run's first repeated attacker frame (ADR-0017).
+
+    Until a frame repeats, a replay's "captured" frames are indistinguishable from new commands, so
+    a replay's signal starts there, not at its label ``start``. Read from the recorded traffic.
+    """
+    wanted = {(iv.target, *iv.attacker): iv for iv in intervals if iv.attack_type == "replay"}
+    seen: dict[str, set[str]] = {}
+    out: dict[str, float] = {}
+    for m in msgs:
+        iv = wanted.get((m.drone_id, m.src_ip, m.src_port))
+        if iv is None or iv.run_id in out or m.raw_hex is None:
+            continue
+        if not iv.start - 0.5 <= m.ts <= iv.end + 0.5:
+            continue
+        frames = seen.setdefault(iv.run_id, set())
+        if m.raw_hex in frames:
+            out[iv.run_id] = m.ts
+        frames.add(m.raw_hex)
+    return out
+
+
 def fast_path_eval(
     hits: Sequence[RuleHit],
     intervals: Sequence[Interval],
     normal_spans: Sequence[tuple[int, float, float]],
+    signal_starts: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     lat: dict[str, list[float]] = {}
     typed: dict[str, list[float]] = {}
     by_rule: dict[str, list[float]] = {}
+    # rule (d) measured from the replay's first repeated frame as well (ADR-0017)
+    from_signal: list[float] = []
     for iv in intervals:
         mine = _hits_for(hits, iv)
         for rule in sorted({h.rule for h in mine}):
             first = min(h.ts for h in mine if h.rule == rule)
             by_rule.setdefault(rule, []).append(max(0.0, first - iv.start))
+            signal = (signal_starts or {}).get(iv.run_id)
+            if rule == "replayed_command" and signal is not None:
+                from_signal.append(max(0.0, first - signal))
         lat.setdefault(iv.attack_type, [])
         typed.setdefault(iv.attack_type, [])
         if mine:
@@ -268,6 +296,9 @@ def fast_path_eval(
         "all": latency_summary([x for v in lat.values() for x in v], len(intervals)),
         # runs = the runs each rule fired on (a rule only applies to some attack types)
         "per_rule": {r: latency_summary(v, len(v)) for r, v in sorted(by_rule.items())},
+        "replayed_command_from_signal": (
+            latency_summary(from_signal, len(from_signal)) if from_signal else None
+        ),
         "false_alarms": {
             "normal_drone_hours": round(hours, 3),
             "alerts": len(false_hits),
@@ -533,7 +564,12 @@ def evaluate(
         }
     if msgs is not None and fast_path_ctx is not None:
         hits = fast_path_hits(msgs, fast_path_ctx)
-        res["fast_path"] = fast_path_eval(hits, intervals, normal_spans(f, split.test))
+        res["fast_path"] = fast_path_eval(
+            hits,
+            intervals,
+            normal_spans(f, split.test),
+            replay_signal_starts(msgs, intervals),
+        )
         # deployed system = fast path OR window models, whichever alerts first
         drone = test["drone_id"].to_numpy()
         end = test["window_end"].to_numpy()
