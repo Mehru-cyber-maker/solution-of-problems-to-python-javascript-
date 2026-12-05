@@ -1,0 +1,253 @@
+"""API request/response models (they are also the OpenAPI schema the web client is generated from).
+
+Stream payloads reuse the shared contracts (``dronenet_common``): a message is a ``WsMessage``
+(``{"id": <stream id>, "msg": MavMessage}``), exactly as on ``/ws/live``, and an alert carries every
+``Alert`` contract field. Times are Unix epoch seconds (float, UTC) like every contract.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any, Generic, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from dronenet_common import Alert as AlertContract
+from dronenet_common import AttackType
+
+T = TypeVar("T")
+
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+$"
+    ),
+]
+
+
+def epoch(value: datetime | None) -> float | None:
+    return None if value is None else value.timestamp()
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    next_cursor: str | None = Field(
+        description="pass as ?cursor= to get the next page; null on the last page"
+    )
+
+
+# ── auth / users ────────────────────────────────────────────────────────────────
+class UserOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: Literal["admin", "analyst"]
+    is_active: bool
+    created_at: float
+    last_login_at: float | None
+
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Email
+    password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+
+
+class RefreshIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: Annotated[str, StringConstraints(min_length=16, max_length=256)]
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth2 type
+    expires_in: int
+    refresh_token: str
+    refresh_expires_in: int
+    user: UserOut
+
+
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Email
+    password: Annotated[str, StringConstraints(min_length=12, max_length=1024)]
+    role: Literal["admin", "analyst"]
+
+
+class UserUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["admin", "analyst"] | None = None
+    is_active: bool | None = None
+    password: Annotated[str, StringConstraints(min_length=12, max_length=1024)] | None = None
+    reason: Annotated[str, StringConstraints(min_length=3, max_length=500)]
+
+
+# ── drones / traffic ────────────────────────────────────────────────────────────
+class DroneOut(BaseModel):
+    drone_id: int
+    name: str
+    first_seen: float
+    last_seen: float
+
+
+class TrafficBucket(BaseModel):
+    bucket: float = Field(description="start of the 1-minute bucket (epoch s)")
+    drone_id: int
+    msg_type: str
+    direction: str
+    n: int
+    bytes: int
+    unsigned_n: int
+
+
+class TrafficStats(BaseModel):
+    since: float
+    until: float
+    total_messages: int
+    total_bytes: int
+    by_type: dict[str, int]
+    buckets: list[TrafficBucket]
+
+
+# ── alerts ──────────────────────────────────────────────────────────────────────
+class AlertOut(AlertContract):
+    """The ``mav:alerts`` contract plus bookkeeping the backend adds."""
+
+    received_at: float
+    updated_at: float
+    updates: int
+
+
+class AlertStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["open", "investigating", "resolved", "dismissed"] = Field(
+        description="awaiting_approval is set only by the approval workflow"
+    )
+    reason: Annotated[str, StringConstraints(min_length=3, max_length=500)]
+
+
+# ── incidents ───────────────────────────────────────────────────────────────────
+class IncidentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str, StringConstraints(min_length=3, max_length=200)]
+    summary: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+    attack_type: AttackType | None = None
+    drone_id: Annotated[int, Field(ge=1, le=255)] | None = None
+    alert_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
+    notes: Annotated[str, StringConstraints(max_length=20_000)] = ""
+
+
+class IncidentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str, StringConstraints(min_length=3, max_length=200)] | None = None
+    summary: Annotated[str, StringConstraints(min_length=1, max_length=20_000)] | None = None
+    notes: Annotated[str, StringConstraints(max_length=20_000)] | None = None
+    alert_ids: list[uuid.UUID] | None = Field(default=None, max_length=100)
+
+
+class IncidentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    summary: str
+    attack_type: AttackType | None
+    drone_id: int | None
+    alert_ids: list[uuid.UUID]
+    notes: str
+    created_by: uuid.UUID | None
+    created_at: float
+    updated_at: float
+
+
+class IncidentMatch(BaseModel):
+    incident: IncidentOut
+    similarity: float = Field(description="cosine similarity, 1 = identical")
+
+
+# ── approvals / controls ────────────────────────────────────────────────────────
+class SenderTarget(BaseModel):
+    src_ip: str
+    src_port: int
+    sys_id: int
+
+
+class ApprovalOut(BaseModel):
+    id: uuid.UUID
+    alert_id: uuid.UUID | None
+    action: Literal["block_sender", "unblock_sender"]
+    target: SenderTarget
+    evidence_msg_ids: list[str]
+    status: Literal["pending", "approved", "rejected", "expired"]
+    requested_by: str
+    request_reason: str
+    decided_by: uuid.UUID | None
+    reason: str | None
+    created_at: float
+    expires_at: float
+    decided_at: float | None
+
+
+class ControlOut(BaseModel):
+    control_id: uuid.UUID
+    approval_id: uuid.UUID
+    action: Literal["block_sender", "unblock_sender"]
+    match: SenderTarget
+    ts: float
+    expires_at: float
+    stream_id: str | None
+
+
+# ── audit / agent / reports / settings / pcaps ──────────────────────────────────
+class AuditOut(BaseModel):
+    id: int
+    ts: float
+    actor: str
+    actor_id: uuid.UUID | None
+    action: str
+    target_type: str | None
+    target_id: str | None
+    reason: str | None
+    ip: str | None
+    request_id: str | None
+    data: dict[str, Any]
+
+
+class ReportOut(BaseModel):
+    id: uuid.UUID
+    alert_id: uuid.UUID | None
+    run_id: uuid.UUID | None
+    title: str
+    format: str
+    body: str
+    data: dict[str, Any]
+    created_by: str
+    created_at: float
+
+
+class ReportSummary(BaseModel):
+    id: uuid.UUID
+    alert_id: uuid.UUID | None
+    run_id: uuid.UUID | None
+    title: str
+    created_by: str
+    created_at: float
+
+
+class SettingOut(BaseModel):
+    key: str
+    value: Any
+    description: str
+    updated_at: float
+    updated_by: str | None
+
+
+class PcapOut(BaseModel):
+    object_name: str
+    size: int
+    last_modified: float | None
+    metadata: dict[str, str]
+
+
+class PcapUrl(BaseModel):
+    object_name: str
+    url: str
+    expires_in: int

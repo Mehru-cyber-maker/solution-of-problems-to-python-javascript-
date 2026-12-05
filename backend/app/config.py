@@ -1,0 +1,125 @@
+"""Backend configuration from the environment (see .env.example).
+
+Secrets come only from the environment (CLAUDE.md "Security baseline"). ``from_env`` refuses an
+unsafe configuration instead of silently running with it: a placeholder or short ``JWT_SECRET``, or
+an access-token lifetime above 15 minutes (NFR-14).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from os import environ
+
+PLACEHOLDER_SECRETS = frozenset({"", "CHANGE_ME", "changeme", "secret"})
+MIN_SECRET_LEN = 32
+MAX_ACCESS_TTL_MIN = 15
+
+
+class TimescaleMode(StrEnum):
+    """``required`` (default, production): migrations fail without TimescaleDB. ``optional``
+    (tests on a plain PostgreSQL only): plain ``messages`` table and a ``messages_1m`` view."""
+
+    REQUIRED = "required"
+    OPTIONAL = "optional"
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def _bool(value: str) -> bool:
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class BackendConfig:
+    database_url: str
+    jwt_secret: str
+    redis_url: str = "redis://localhost:6379/0"
+    host: str = "127.0.0.1"
+    port: int = 8000
+    log_level: str = "INFO"
+    jwt_access_ttl_min: int = 15
+    jwt_refresh_ttl_days: int = 7
+    cors_origin: str = "http://localhost:3000"
+    approval_ttl_min: int = 15
+    block_ttl_min: int = 60
+    timescale: TimescaleMode = TimescaleMode.REQUIRED
+    messages_retention_days: int = 7
+    # Redis consumers that persist the streams (consumer group ``backend``).
+    consumers_enabled: bool = True
+    consumer_group: str = "backend"
+    consumer_name: str = "backend-1"
+    consumer_batch: int = 500
+    consumer_block_ms: int = 1000
+    # WebSocket /ws/live.
+    ws_enabled: bool = True
+    ws_batch_ms: int = 100
+    ws_max_messages_per_batch: int = 1000
+    ws_max_backlog: int = 10_000  # alerts + agent steps a slow client may owe before it is closed
+    # MinIO (PCAP downloads via pre-signed URLs only, FR-36).
+    minio_endpoint: str = "http://localhost:9000"
+    minio_public_endpoint: str = ""  # host the browser reaches; defaults to minio_endpoint
+    minio_access_key: str = ""
+    minio_secret_key: str = ""
+    minio_region: str = "us-east-1"
+    minio_bucket_pcaps: str = "pcaps"
+    minio_presign_ttl_s: int = 300
+    # Agent tool run_anomaly_model: the Phase 3c model bundle.
+    ml_model_dir: str = "models/current"
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> BackendConfig:
+        e = environ if env is None else env
+
+        def get(key: str, default: str = "") -> str:
+            return e.get(key, default)
+
+        cfg = cls(
+            database_url=get("DATABASE_URL"),
+            jwt_secret=get("JWT_SECRET"),
+            redis_url=get("REDIS_URL", "redis://localhost:6379/0"),
+            host=get("BACKEND_HOST", "127.0.0.1"),
+            port=int(get("BACKEND_PORT", "8000")),
+            log_level=get("LOG_LEVEL", "INFO"),
+            jwt_access_ttl_min=int(get("JWT_ACCESS_TTL_MIN", "15")),
+            jwt_refresh_ttl_days=int(get("JWT_REFRESH_TTL_DAYS", "7")),
+            cors_origin=get("CORS_ORIGIN", "http://localhost:3000"),
+            approval_ttl_min=int(get("APPROVAL_TTL_MIN", "15")),
+            block_ttl_min=int(get("BLOCK_TTL_MIN", "60")),
+            timescale=TimescaleMode(get("DB_TIMESCALE", "required").strip().lower()),
+            messages_retention_days=int(get("MESSAGES_RETENTION_DAYS", "7")),
+            consumers_enabled=_bool(get("BACKEND_CONSUMERS", "true")),
+            consumer_name=get("BACKEND_CONSUMER_NAME", "backend-1"),
+            ws_enabled=_bool(get("BACKEND_WS", "true")),
+            ws_batch_ms=int(get("WS_BATCH_MS", "100")),
+            ws_max_messages_per_batch=int(get("WS_MAX_MESSAGES_PER_BATCH", "1000")),
+            minio_endpoint=get("MINIO_ENDPOINT", "http://localhost:9000"),
+            minio_public_endpoint=get("MINIO_PUBLIC_ENDPOINT"),
+            minio_access_key=get("MINIO_ACCESS_KEY") or get("MINIO_ROOT_USER"),
+            minio_secret_key=get("MINIO_SECRET_KEY") or get("MINIO_ROOT_PASSWORD"),
+            minio_bucket_pcaps=get("MINIO_BUCKET_PCAPS", "pcaps"),
+            minio_presign_ttl_s=int(get("MINIO_PRESIGN_TTL_S", "300")),
+            ml_model_dir=get("ML_MODEL_DIR", "models/current"),
+        )
+        cfg.validate()
+        return cfg
+
+    def validate(self) -> None:
+        if not self.database_url:
+            raise ConfigError("DATABASE_URL is not set")
+        if self.jwt_secret in PLACEHOLDER_SECRETS or len(self.jwt_secret) < MIN_SECRET_LEN:
+            raise ConfigError(
+                f"JWT_SECRET must be a random value of at least {MIN_SECRET_LEN} characters "
+                '(e.g. python -c "import secrets; print(secrets.token_urlsafe(48))")'
+            )
+        if not 1 <= self.jwt_access_ttl_min <= MAX_ACCESS_TTL_MIN:
+            raise ConfigError(f"JWT_ACCESS_TTL_MIN must be 1..{MAX_ACCESS_TTL_MIN} minutes")
+        if self.jwt_refresh_ttl_days < 1:
+            raise ConfigError("JWT_REFRESH_TTL_DAYS must be at least 1")
+        if not 10 <= self.ws_batch_ms <= 1000:
+            raise ConfigError("WS_BATCH_MS must be 10..1000")
+        if self.minio_presign_ttl_s < 1 or self.minio_presign_ttl_s > 3600:
+            raise ConfigError("MINIO_PRESIGN_TTL_S must be 1..3600 seconds (short-lived URLs)")

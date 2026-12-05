@@ -3,6 +3,7 @@
 #   make lint    lint everything          make test   test everything          make fmt   format everything
 #   make up / down / logs / ps            infrastructure via docker compose
 #   make check-docs                       requirements traceability check (Phase 2 acceptance)
+#   make api-client                       regenerate the web API types from the backend OpenAPI
 #   make demo    scripted demo (Phase 10)
 
 PY_SERVICES := common sensor attacks ml backend
@@ -14,7 +15,8 @@ VENV       := $(CURDIR)/.venv
 PYTHON     ?= $(VENV)/bin/python
 export PYTHON
 
-.PHONY: help setup setup-py setup-web lint test fmt up down logs ps config check-docs demo clean \
+.PHONY: help setup setup-py setup-web lint test fmt up down logs ps config check-docs api-client \
+        demo clean \
         $(addprefix lint-,$(SERVICES)) $(addprefix test-,$(SERVICES)) $(addprefix fmt-,$(SERVICES))
 
 help:
@@ -45,9 +47,16 @@ $(addprefix fmt-,$(SERVICES)): fmt-%:
 # Validate the compose file without starting anything (works without a Docker daemon).
 config:
 	docker compose --env-file .env.example config --quiet && echo "docker-compose.yml OK"
+	python3 scripts/check_compose.py
 
 check-docs:
 	python3 scripts/check_requirements.py
+
+# OpenAPI document (no database needed) -> web/src/lib/api/{openapi.json,schema.d.ts}. CI fails when
+# either is stale.
+api-client:
+	cd backend && $(PYTHON) -m app openapi --out ../web/src/lib/api/openapi.json
+	cd web && npm run gen:api
 
 up:
 	@test -f .env || (echo "Missing .env — run: cp .env.example .env  and set the CHANGE_ME values" && exit 1)

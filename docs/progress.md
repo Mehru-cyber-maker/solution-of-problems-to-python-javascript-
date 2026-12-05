@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 3c — Dataset and ML (done on branch `phase-3c-dataset-ml`, based on `phase-3b-attacks`)
+- **Current phase:** Phase 4 — Backend and tools (done on branch `phase-4-backend`, based on `phase-3c-dataset-ml`)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -15,7 +15,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
 | 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
 | 3c | Dataset and ML | ✅ Implemented on **synthetic** data (ADR-0004) — retrain/re-evaluate on recorded PX4 SITL traffic on the developer machine; fast-path rule (b) latency target not met |
-| 4 | Backend and tools | ☐ |
+| 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 awaiting confirmation |
 | 5 | Sentinel agent | ☐ |
 | 6 | Settings and guardrails | ☐ |
 | 7 | Testing | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0005.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0006.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -69,6 +69,14 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
 ## Known issues / constraints
 - Cloud sessions have no Docker daemon, no PX4, no Anthropic API key, no Ollama: compose/SITL/live-LLM steps are
   written and validated (`docker compose config`, unit tests with fixtures) here, and run for real on the developer machine.
+- **Sliding-window hop drift (Phase 3c code, found in Phase 4, not fixed).** `iter_windows` and the inference
+  engine's hop accumulation compute window ends as `ceil(ts / 0.1) * 0.1` and then `round(end + 0.1, 9)`. At epoch
+  magnitude (~1.7e9 s, float spacing ~2.4e-7 s) neither snaps to the 100 ms grid, so window ends drift: 0.48 ms
+  worst case over 505 s of `fixtures/synth_mini`, growing linearly (estimated ~4 ms per hour of live running).
+  Detection is unaffected today (the drift is far below the 100 ms hop), but window ends no longer line up
+  exactly between training and serving over long runs. Proposed fix: integer hop indices (`end = k / 10`) in
+  `common/` features. It changes the dataset hash, so it needs a retrain; waiting for the owner's decision.
+  The backend tests use a 1 ms tolerance when they match windows.
 
 ## Phase 1 — Workspace setup (2026-12-03, branch `phase-1-scaffold`)
 Built: monorepo layout; `docker-compose.yml` (Postgres 16 + TimescaleDB + pgvector, Redis 7, MinIO + bucket init,
@@ -259,6 +267,57 @@ Honest caveats:
   runs against real SITL now use `--prelude live`/`auto`. The synthetic harness is unaffected (it does not use
   the runner).
 
+## Phase 4 — Backend and tools (2026-12-04, branch `phase-4-backend`)
+Owner decisions (approved with the plan): run the database tests against a local PostgreSQL + pgvector (no Docker
+here), `run_anomaly_model` imports the `ml` package, "sessions" are login sessions, Phase 4 creates approvals and
+Phase 6 decides them, component/demo endpoints move to Phase 8d, deterministic embeddings, WebSocket token in
+the subprotocol, DB tests via `TEST_DATABASE_URL` → testcontainers → skip, openapi-typescript client with a CI
+freshness check. Recorded in **ADR-0006 (Proposed — please confirm)**.
+
+Built:
+- `backend/app/`: config with refusal of weak/placeholder secrets; SQLAlchemy 2 models + Alembic `0001`
+  (Timescale hypertable `messages` with 1 h chunks and retention, continuous aggregate `messages_1m`, pgvector HNSW
+  on `incidents`, approvals with one pending row per alert/action/target, `controls`, append-only `audit_log`
+  enforced by triggers); `DB_TIMESCALE=required|optional`.
+- Auth: argon2id, 15-min HS256 access JWT, rotating refresh tokens with reuse detection and session revocation,
+  deny-by-default admin/analyst routers, audit of login/logout/user changes.
+- REST: drones, messages, traffic stats, alerts (+ evidence, audited status changes), incidents (+ similarity
+  search), approvals, controls, agent runs/steps, reports, settings (read), audit (admin), PCAP list +
+  pre-signed URLs; cursor pagination, filters, OpenAPI tags; `/healthz`, `/readyz`, `/metrics`; request IDs.
+- Consumers: group `backend` on `mav:messages`, `mav:alerts`, `agent:steps`; ack after commit, idempotent writes,
+  poison entries skipped and counted.
+- `/ws/live`: one batch per 100 ms per client; slow clients lose `messages` (counted in `dropped`), never alerts or
+  agent steps; clients that cannot even take those are closed with 1013; token expiry closes with 4401.
+- `backend/agent/tools/`: the six tools behind `ToolBackend` with strict argument/result models; only
+  `block_sender` changes state, and only by creating a pending approval whose target comes from the alert's
+  evidence packets (never from model text, never a known drone/GCS endpoint).
+- CLI `python -m app serve|migrate|downgrade|openapi|create-user`, bootstrap admin, `backend/Dockerfile`, compose
+  service `backend`, `.env.example` section, `scripts/check_compose.py` (published ports on 127.0.0.1 only).
+- `web/src/lib/api/`: OpenAPI document, generated `schema.d.ts`, typed `client.ts` (openapi-fetch); `make api-client`.
+- CI: backend job runs the load test and checks the OpenAPI export is fresh; web job checks the generated types;
+  compose job runs `check_compose.py`.
+
+| Acceptance criterion | Result |
+|---|---|
+| Migrations upgrade and downgrade cleanly | ✅ round trip + schema guards (`integration/test_migrations.py`) on PostgreSQL 16 + pgvector, `DB_TIMESCALE=optional`; ⚠️ the Timescale-specific test (hypertable, retention, continuous aggregate) skipped here — runs in CI with `timescale/timescaledb-ha:pg16` |
+| Every endpoint has an auth test | ✅ `test_permission_matrix.py` checks every route × {anonymous, analyst, admin} and fails when a new route has no policy entry |
+| `/ws/live` at 1,000 msg/s keeps 100 ms batches and reports drops | ✅ 10 clients + 1 slow, 12 s: interval p50 99.98 ms / p95 101.88 / p99 106.6 ms, fast clients 0 dropped and every message in order; slow client 6,400 delivered + 5,600 reported dropped, all 12 alerts delivered; alert latency p95 95.7 ms (`backend/bench_results/ws_load.json`) |
+| Tool outputs match the contracts | ✅ `agent/test_tools.py` (19 tests): results embed the contract models, JSON round trip, `block_sender` invariants, injected text never changes the block target |
+| Audit log append-only | ✅ UPDATE/DELETE/TRUNCATE rejected by the database; static check that app code never updates/deletes audit rows |
+| Consumers idempotent (NFR-10) | ✅ `test_consumers.py`: redelivery after a crash before ack, duplicates, poison entries, background persistence |
+| Typed TS client | ✅ generated, lint + typecheck + 7 tests pass; regeneration is deterministic |
+| `make lint` + `make test` | ✅ backend: ruff + black clean; 144 passed, 1 skipped (Timescale), load test 1 passed; coverage 95.7 % (gate 80 %; auth `security.py` 94 %, `deps.py` 99 %, `auth.py` 96 %). Web: eslint + prettier clean, tsc clean, 7 passed |
+
+Honest caveats:
+- **Not run here (no Docker daemon):** TimescaleDB itself (the `timescale` test), testcontainers, `docker build` of
+  `backend/Dockerfile`, `docker compose up` with the backend service (`docker compose config` passes). Run
+  `make up` and `make -C backend test` on the developer machine or check CI.
+- The OpenAPI-freshness and load-test CI steps were written but CI has not run on this branch yet (not pushed).
+- Rate limiting, approval decisions, expiry jobs, `mav:control` writes and settings editing are Phase 6 by design
+  (ADR-0006). Until then a pending approval only expires when `block_sender` is called again for the same target.
+- Incident embeddings are hashing-based (shared vocabulary, not meaning); swappable behind `Embedder`.
+- Known issue found while testing: the sliding-window hop drift (see *Known issues*).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -268,4 +327,7 @@ Honest caveats:
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
 4. Push the phase branches to GitHub, check CI, open one PR per phase.
-5. Phase 4 — Backend and tools (consumes `mav:alerts`; upsert alerts by `alert_id`, ADR-0004).
+5. Confirm ADR-0006 and decide on the hop-drift fix (*Known issues*).
+6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
+   `docker compose up -d` → backend `/readyz` ok.
+7. Phase 5 — Sentinel agent (LangGraph over the `ToolBackend` tools; approval decisions stay in Phase 6).

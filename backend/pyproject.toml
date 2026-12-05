@@ -9,11 +9,34 @@ description = "DroneNet Sentinel — FastAPI API and the Sentinel agent"
 requires-python = ">=3.11,<3.12"
 # dronenet-common is installed from ../common alongside this package (see README) and is
 # deliberately NOT listed here, so pip can never pull a same-named package from PyPI.
-# Runtime dependencies are added in Phase 4 (API) and 5 (agent): fastapi, uvicorn, sqlalchemy, alembic, asyncpg, redis, langgraph, anthropic, argon2-cffi.
-dependencies = []
+# The agent's run_anomaly_model tool reuses the Phase 3c model bundle through the `ml` package, which is
+# installed from ../ml next to this one for the same reason (no PyPI name resolution).
+# Phase 5 adds langgraph + anthropic.
+dependencies = [
+    "fastapi==0.120.4",
+    "uvicorn[standard]==0.38.0",
+    "sqlalchemy[asyncio]==2.0.44",
+    "alembic==1.17.2",
+    "asyncpg==0.30.0",
+    "pgvector==0.4.2",
+    "redis==8.2.0",
+    "argon2-cffi==25.1.0",
+    "pyjwt==2.10.1",
+    "prometheus-client==0.23.1",
+    "minio==7.2.20",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "pytest-asyncio>=0.24", "ruff>=0.8", "black>=24.10"]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+    "black>=24.10",
+    "httpx==0.28.1",
+    "websockets==15.0.1",
+    "testcontainers[postgres]==4.13.3",
+]
 
 [tool.setuptools.packages.find]
 include = ["app*", "agent*"]
@@ -24,7 +47,19 @@ target-version = ["py311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers -m 'not load'"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["live: needs real external services (opt-in)", "integration: needs Docker (testcontainers)"]
+markers = [
+    "live: needs real external services (opt-in)",
+    "integration: needs PostgreSQL (testcontainers, or TEST_DATABASE_URL)",
+    "timescale: needs the TimescaleDB extension",
+    "load: WebSocket load test (make load)",
+]
+
+[tool.coverage.run]
+# SQLAlchemy's asyncio layer resumes code in greenlets; without this, lines after an `await` on the
+# database are reported as missed.
+concurrency = ["thread", "greenlet"]
+source = ["app", "agent"]
+omit = ["app/migrations/*"]

@@ -1,0 +1,329 @@
+"""Test harness: a real PostgreSQL (+ pgvector, + TimescaleDB when available) and a real Redis.
+
+Database, in order of preference:
+1. ``TEST_DATABASE_URL`` — a server URL (``postgresql+asyncpg://user@host:port/postgres``); a fresh
+   database is created per test session and dropped at the end. Without TimescaleDB on that server
+   the migration runs with ``DB_TIMESCALE=optional`` (plain table + view; Timescale tests skip).
+2. testcontainers with ``timescale/timescaledb-ha:pg16`` when Docker is available (CI).
+3. Otherwise every database test is skipped with the reason.
+
+Redis: a private ``redis-server`` on a free port (skipped when the binary is missing). Tests never
+need PX4, the network or an LLM.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from dataclasses import dataclass, replace
+from typing import Any
+from urllib.parse import urlparse, urlunparse
+
+import asyncpg
+import httpx
+import pytest
+import uvicorn
+from redis.asyncio import Redis
+
+from app.config import BackendConfig, TimescaleMode
+from app.db import migrate
+from app.main import create_app
+from app.security import hash_password
+
+TABLES = (
+    "refresh_tokens",
+    "sessions",
+    "reports",
+    "agent_steps",
+    "controls",
+    "approvals",
+    "incidents",
+    "alerts",
+    "messages",
+    "drones",
+    "users",
+)
+PASSWORD = "correct horse battery staple"  # noqa: S105 - test users only
+SECRET = "test-secret-" + "x" * 40
+T0 = 1_796_400_000.0  # 2026-12-04T15:20:00Z
+
+
+# ── PostgreSQL ──────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class TestDb:
+    __test__ = False  # not a test class (pytest collects Test* names)
+
+    url: str  # postgresql+asyncpg://.../<db>
+    timescale: bool
+
+    @property
+    def dsn(self) -> str:
+        return self.url.replace("postgresql+asyncpg://", "postgresql://", 1)
+
+
+def _with_db(url: str, name: str) -> str:
+    p = urlparse(url)
+    return urlunparse(p._replace(path=f"/{name}"))
+
+
+async def _admin(dsn: str, sql: str) -> Any:
+    conn = await asyncpg.connect(dsn)
+    try:
+        return await conn.fetch(sql)
+    finally:
+        await conn.close()
+
+
+def _docker_available() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    return subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0
+
+
+@pytest.fixture(scope="session")
+def server_url() -> Iterator[str]:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        yield url
+        return
+    if not _docker_available():
+        pytest.skip("no TEST_DATABASE_URL and no Docker for testcontainers")
+    from testcontainers.postgres import PostgresContainer
+
+    with PostgresContainer(
+        "timescale/timescaledb-ha:pg16",
+        username="postgres",
+        password="postgres",  # noqa: S106 - throwaway test container
+        dbname="postgres",
+    ) as pg:
+        yield pg.get_connection_url(driver="asyncpg")
+
+
+@pytest.fixture(scope="session")
+def test_db(server_url: str) -> Iterator[TestDb]:
+    admin_dsn = server_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    name = f"sentinel_test_{secrets.token_hex(4)}"
+    asyncio.run(_admin(admin_dsn, f'CREATE DATABASE "{name}"'))
+    url = _with_db(server_url, name)
+    rows = asyncio.run(
+        _admin(admin_dsn, "SELECT 1 FROM pg_available_extensions WHERE name = 'timescaledb'")
+    )
+    timescale = bool(rows)
+    migrate.upgrade(url, timescale=TimescaleMode.REQUIRED if timescale else TimescaleMode.OPTIONAL)
+    try:
+        yield TestDb(url, timescale)
+    finally:
+        asyncio.run(_admin(admin_dsn, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+
+
+@pytest.fixture
+async def db_clean(test_db: TestDb) -> TestDb:
+    """Empty every table (the audit log too: superuser bypasses its append-only trigger here)."""
+    conn = await asyncpg.connect(test_db.dsn)
+    try:
+        await conn.execute("ALTER TABLE audit_log DISABLE TRIGGER USER")
+        await conn.execute(f"TRUNCATE {', '.join(TABLES)}, audit_log RESTART IDENTITY CASCADE")
+        await conn.execute("ALTER TABLE audit_log ENABLE TRIGGER USER")
+    finally:
+        await conn.close()
+    return test_db
+
+
+@pytest.fixture
+async def pg(db_clean: TestDb) -> AsyncIterator[asyncpg.Connection]:
+    """A raw connection for assertions and fixtures that bypass the API."""
+    conn = await asyncpg.connect(db_clean.dsn)
+    try:
+        yield conn
+    finally:
+        await conn.close()
+
+
+# ── Redis ───────────────────────────────────────────────────────────────────────
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    if shutil.which("redis-server") is None:
+        pytest.skip("redis-server not installed")
+    port = free_port()
+    proc = subprocess.Popen(
+        [
+            "redis-server",
+            "--port",
+            str(port),
+            "--bind",
+            "127.0.0.1",
+            "--save",
+            "",
+            "--appendonly",
+            "no",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            break
+        except OSError:
+            time.sleep(0.05)
+    try:
+        yield f"redis://127.0.0.1:{port}/0"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+@pytest.fixture
+async def redis(redis_url: str) -> AsyncIterator[Redis]:
+    r = Redis.from_url(redis_url)
+    await r.flushdb()
+    try:
+        yield r
+    finally:
+        await r.aclose()
+
+
+# ── App ─────────────────────────────────────────────────────────────────────────
+class FakeClock:
+    def __init__(self, t: float = T0) -> None:
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+    def advance(self, seconds: float) -> None:
+        self.t += seconds
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def cfg(db_clean: TestDb) -> BackendConfig:
+    return BackendConfig(
+        database_url=db_clean.url,
+        jwt_secret=SECRET,
+        consumers_enabled=False,
+        ws_enabled=False,
+        timescale=TimescaleMode.REQUIRED if db_clean.timescale else TimescaleMode.OPTIONAL,
+    )
+
+
+@dataclass
+class Api:
+    client: httpx.AsyncClient
+    app: Any
+    clock: FakeClock
+
+    @property
+    def state(self) -> Any:
+        return self.app.state.sentinel
+
+    async def login(self, email: str, password: str = PASSWORD) -> dict[str, Any]:
+        r = await self.client.post("/api/auth/login", json={"email": email, "password": password})
+        assert r.status_code == 200, r.text
+        return r.json()  # type: ignore[no-any-return]
+
+    async def headers(self, email: str) -> dict[str, str]:
+        tokens = await self.login(email)
+        return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+async def make_api(cfg: BackendConfig, clock: FakeClock, **kwargs: Any) -> AsyncIterator[Api]:
+    app = create_app(cfg, clock=clock, **kwargs)
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield Api(client, app, clock)
+
+
+@pytest.fixture
+async def api(cfg: BackendConfig, clock: FakeClock) -> AsyncIterator[Api]:
+    async for a in make_api(cfg, clock):
+        yield a
+
+
+async def add_user(
+    pg: asyncpg.Connection, email: str, role: str, *, active: bool = True
+) -> uuid.UUID:
+    uid = uuid.uuid4()
+    await pg.execute(
+        "INSERT INTO users (id, email, password_hash, role, is_active) VALUES ($1, $2, $3, $4, $5)",
+        uid,
+        email,
+        hash_password(PASSWORD),
+        role,
+        active,
+    )
+    return uid
+
+
+@dataclass(frozen=True)
+class Users:
+    admin: uuid.UUID
+    analyst: uuid.UUID
+    admin_email: str = "admin@sentinel.test"
+    analyst_email: str = "analyst@sentinel.test"
+
+
+@pytest.fixture
+async def users(pg: asyncpg.Connection) -> Users:
+    return Users(
+        admin=await add_user(pg, "admin@sentinel.test", "admin"),
+        analyst=await add_user(pg, "analyst@sentinel.test", "analyst"),
+    )
+
+
+@pytest.fixture
+async def admin_h(api: Api, users: Users) -> dict[str, str]:
+    return await api.headers(users.admin_email)
+
+
+@pytest.fixture
+async def analyst_h(api: Api, users: Users) -> dict[str, str]:
+    return await api.headers(users.analyst_email)
+
+
+def with_cfg(cfg: BackendConfig, **changes: Any) -> BackendConfig:
+    return replace(cfg, **changes)
+
+
+@contextlib.asynccontextmanager
+async def running_server(app: Any) -> AsyncIterator[str]:
+    """Serve ``app`` with uvicorn (real sockets, real WebSocket backpressure) in a thread with its
+    own event loop; yields ``host:port``."""
+    port = free_port()
+    config = uvicorn.Config(
+        app, host="127.0.0.1", port=port, log_level="warning", ws="websockets", lifespan="on"
+    )
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    for _ in range(200):
+        if server.started:
+            break
+        await asyncio.sleep(0.025)
+    assert server.started, "uvicorn did not start"
+    try:
+        yield f"127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        await asyncio.to_thread(thread.join, 15)
