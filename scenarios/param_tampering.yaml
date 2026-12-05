@@ -1,0 +1,16 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/param_tampering.yaml   (--dry-run to preview)
+scenario_id: param_tampering
+description: PARAM_SET disabling the RC-loss failsafe from a non-GCS endpoint (T-FC-03).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: param_tampering
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 42
+    port: 14967
+  params:
+    param_id: NAV_RCL_ACT
+    value: 0

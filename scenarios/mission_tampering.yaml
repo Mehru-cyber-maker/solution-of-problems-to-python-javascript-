@@ -1,0 +1,15 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/mission_tampering.yaml   (--dry-run to preview)
+scenario_id: mission_tampering
+description: Mission re-upload mid-flight (MISSION_COUNT + MISSION_ITEM_INT) (T-MIS-01).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: mission_tampering
+  duration_s: 15
+  target_sys_id: 2
+  attacker:
+    sys_id: 42
+    port: 14968
+  params:
+    count: 3

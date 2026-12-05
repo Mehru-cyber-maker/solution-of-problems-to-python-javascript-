@@ -1,0 +1,15 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/rc_override.yaml   (--dry-run to preview)
+scenario_id: rc_override
+description: RC override injection over MAVLink from a non-GCS endpoint (T-RC-01).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: command_injection
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 42
+    port: 14970
+  params:
+    message: rc_override

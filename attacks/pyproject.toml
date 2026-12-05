@@ -9,11 +9,11 @@ description = "DroneNet Sentinel — local attack simulator"
 requires-python = ">=3.11,<3.12"
 # dronenet-common is installed from ../common alongside this package (see README) and is
 # deliberately NOT listed here, so pip can never pull a same-named package from PyPI.
-# Runtime dependencies are added in Phase 3b: pymavlink, redis, pyyaml.
-dependencies = []
+# Runtime dependencies (installed next to ../common; see README).
+dependencies = ["pymavlink==2.4.50", "redis==8.2.0", "PyYAML==6.0.4"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "pytest-asyncio>=0.24", "ruff>=0.8", "black>=24.10"]
+dev = ["pytest>=8", "pytest-cov>=5", "pytest-asyncio>=0.24", "ruff>=0.8", "black>=24.10", "fakeredis==2.41.0"]
 
 [tool.setuptools.packages.find]
 include = ["attacks*"]

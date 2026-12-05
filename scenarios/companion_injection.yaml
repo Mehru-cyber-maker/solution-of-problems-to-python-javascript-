@@ -1,0 +1,17 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/companion_injection.yaml   (--dry-run to preview)
+scenario_id: companion_injection
+description: Compromised companion sends arming commands using the drone's sys_id,
+  comp 191 (T-CC-01).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: command_injection
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 1
+    port: 14972
+  params:
+    source_sys_id: 1
+    source_comp_id: 191

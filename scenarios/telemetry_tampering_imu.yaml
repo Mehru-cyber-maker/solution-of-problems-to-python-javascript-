@@ -1,0 +1,15 @@
+# DroneNet Sentinel attack scenario (LOCAL SITL ONLY).
+# Run: python -m attacks run scenarios/telemetry_tampering_imu.yaml   (--dry-run to preview)
+scenario_id: telemetry_tampering_imu
+description: False IMU attitude telemetry (T-IMU-01).
+seed: 1
+normal_prelude_s: 5
+phases:
+- attack_type: telemetry_tampering
+  duration_s: 15
+  target_sys_id: 1
+  attacker:
+    sys_id: 1
+    port: 14975
+  params:
+    subtype: imu
