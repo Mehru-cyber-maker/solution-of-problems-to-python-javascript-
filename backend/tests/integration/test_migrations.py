@@ -7,12 +7,14 @@ and skip on a server without the extension (CI runs them on ``timescale/timescal
 from __future__ import annotations
 
 import asyncio
+import importlib
 import secrets
 from collections.abc import Iterator
 from typing import Any
 
 import asyncpg
 import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import TimescaleMode
 from app.db import migrate
@@ -199,3 +201,32 @@ def test_timescale_objects(fresh: tuple[str, bool]) -> None:
     migrate.downgrade(url)
     assert _tables(url) == {"alembic_version"}
     assert not _q(dsn, "SELECT 1 FROM timescaledb_information.continuous_aggregates")
+
+
+def test_relkind_is_a_str_through_asyncpg(fresh: tuple[str, bool]) -> None:
+    """Regression: relkind is PostgreSQL's "char" type, which asyncpg returns as bytes.
+
+    The downgrade compared it with "v", never matched, and dropped the TimescaleDB continuous
+    aggregate with DROP VIEW, which TimescaleDB refuses. This test runs on plain PostgreSQL too.
+    """
+    url, has_ts = fresh
+    migrate.upgrade(url, timescale=_mode(has_ts))
+    initial = importlib.import_module("app.migrations.versions.0001_initial")
+
+    async def kinds() -> tuple[str | None, str | None, str | None]:
+        engine = create_async_engine(url)
+        try:
+            async with engine.connect() as conn:
+                return await conn.run_sync(
+                    lambda c: (
+                        initial._relkind(c, "messages_1m"),
+                        initial._relkind(c, "users"),
+                        initial._relkind(c, "no_such_relation"),
+                    )
+                )
+        finally:
+            await engine.dispose()
+
+    view, table, missing = asyncio.run(kinds())
+    assert (view, table, missing) == ("v", "r", None)
+    migrate.downgrade(url)
