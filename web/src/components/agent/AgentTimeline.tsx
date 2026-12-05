@@ -56,7 +56,7 @@ export function AgentTimeline({ steps, label }: { steps: readonly AgentStep[]; l
               {folded ? (
                 <details className="group mt-0.5">
                   <summary className="cursor-pointer break-words text-ink-muted marker:text-ink-subtle">
-                    <Cited text={s.summary} />
+                    <Cited text={s.summary} plain />
                   </summary>
                   <pre className="mt-1 max-h-60 overflow-auto rounded-control border border-line bg-sunken p-2 font-mono text-[12px] text-ink-muted">
                     {dataText(s.data)}
@@ -72,9 +72,9 @@ export function AgentTimeline({ steps, label }: { steps: readonly AgentStep[]; l
         );
       })}
       {running ? (
-        <li className="flex items-center gap-2 pl-7 text-xs text-ink-subtle" role="status">
+        <li className="flex items-center gap-2 pl-7 text-xs text-ink-subtle">
           <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-normal motion-reduce:animate-none" />
-          Sentinel is working…
+          <span role="status">Sentinel is working…</span>
         </li>
       ) : null}
     </ol>

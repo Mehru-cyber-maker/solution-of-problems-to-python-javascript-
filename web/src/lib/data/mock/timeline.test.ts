@@ -7,6 +7,7 @@ import { contractErrors } from "@/test/contracts";
 
 import type { FlightFile, WsFrame } from "../types";
 import { CYCLE_MS, EPISODES } from "./script";
+import { overlayPolicy } from "./overlay";
 import { MockTimeline } from "./timeline";
 
 const flight = JSON.parse(
@@ -113,5 +114,37 @@ describe("mock timeline", () => {
     ];
     expect(parts.flatMap((p) => p.messages)).toEqual(whole.messages);
     expect(timeline.between(START + 10, START + 10).messages).toEqual([]);
+  });
+
+  it("an approved block drops the attacker's frames and silences its next episode (ADR-0013)", () => {
+    const inj = EPISODES.findIndex((e) => e.attackType === "command_injection");
+    const ep = EPISODES[inj];
+    if (!ep) throw new Error("no injection episode");
+    const { ip, port, sysId } = ep.attacker;
+    const from = START + CYCLE_MS; // approved at the start of cycle 1
+    const policy = overlayPolicy({
+      blocks: [{ ip, port, sysId, from, to: from + 3_600_000 }],
+      overrides: {},
+    });
+    const fromAttacker = (evs: ReturnType<MockTimeline["events"]>) =>
+      evs.filter(
+        (e) =>
+          (e.kind === "message" &&
+            e.message.msg.src_port === port &&
+            e.message.msg.sys_id === sysId) ||
+          (e.kind !== "message" && e.episode?.index === inj),
+      );
+    // Cycle 0 (before the block) is untouched; cycle 1 has no frames, alert or agent steps from the attacker.
+    expect(fromAttacker(timeline.events(START, from, policy)).length).toBeGreaterThan(0);
+    expect(fromAttacker(timeline.events(from, from + CYCLE_MS, policy))).toEqual([]);
+    // Without the block, cycle 1 has them.
+    expect(fromAttacker(timeline.events(from, from + CYCLE_MS)).length).toBeGreaterThan(0);
+    // Other episodes still run (an alert event repeats as its status moves on: count alert IDs).
+    const ids = new Set(
+      timeline
+        .events(from, from + CYCLE_MS, policy)
+        .flatMap((e) => (e.kind === "alert" ? [e.alert.alert_id] : [])),
+    );
+    expect(ids.size).toBe(EPISODES.length - 1);
   });
 });

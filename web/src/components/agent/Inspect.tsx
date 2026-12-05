@@ -112,7 +112,7 @@ export function Citation({ id }: { id: string }) {
       onClick={() => open(id)}
       className="mx-0.5 inline rounded border border-normal/40 bg-normal/10 px-1 font-mono text-[12px] text-normal hover:bg-normal/20"
       data-citation={id}
-      aria-label={`Open cited message ${id}`}
+      title="Open the cited message"
     >
       msg:{id}
     </button>
@@ -121,9 +121,11 @@ export function Citation({ id }: { id: string }) {
 
 /**
  * Agent or report text with its citations turned into buttons. The text is untrusted data (CLAUDE.md): it is
- * rendered as text nodes only, never as markup.
+ * rendered as text nodes only, never as markup. `plain` keeps citations as text, for places that are already
+ * interactive (a `<summary>`), where a nested button would be unreachable for assistive technology.
  */
-export function Cited({ text }: { text: string }) {
+export function Cited({ text, plain = false }: { text: string; plain?: boolean }) {
+  if (plain) return <>{text}</>;
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(CITATION)) {

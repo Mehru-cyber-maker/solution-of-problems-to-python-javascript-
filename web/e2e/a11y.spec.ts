@@ -44,6 +44,29 @@ test("the airspace with feed rows, a flagged attacker and the packet inspector o
   expect(await axe(page)).toEqual([]);
 });
 
+test("loaded 8c pages: an alert with the approve form, the 2D graph, a report and the replay", async ({
+  page,
+}) => {
+  await signIn(page, ADMIN, "/alerts?status=awaiting_approval");
+  await page.getByTestId("alerts-list").locator("button[data-alert-id]").first().click();
+  await page.getByRole("button", { name: "Approve block" }).first().click();
+  await expect(page.getByTestId("approve-form")).toBeVisible();
+  expect(await axe(page), "alert detail").toEqual([]);
+
+  await page.goto("/graph?render=2d");
+  await expect(page.getByTestId("graph-2d")).toBeVisible();
+  expect(await axe(page), "graph").toEqual([]);
+
+  await page.goto("/reports");
+  await page.getByTestId("reports-list").locator("[data-report-id]").first().click();
+  await expect(page.getByTestId("report-body")).toBeVisible();
+  expect(await axe(page), "report").toEqual([]);
+
+  await page.goto("/forensics?render=2d");
+  await expect(page.getByTestId("replay-play")).toBeVisible({ timeout: 15_000 });
+  expect(await axe(page), "forensics").toEqual([]);
+});
+
 test("keyboard only: skip link, sign-in and navigation", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("E-mail").focus();
@@ -90,6 +113,25 @@ test.describe("phone width (380 px)", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     expect(await axe(page)).toEqual([]);
+  });
+
+  test("the 8c pages fit without horizontal scroll", async ({ page }) => {
+    await signIn(page, ADMIN);
+    for (const path of ["/alerts", "/graph", "/forensics", "/reports"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForTimeout(1_500);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        path,
+      ).toBeLessThanOrEqual(380);
+    }
+    await page.goto("/reports");
+    await page.getByTestId("reports-list").locator("[data-report-id]").first().click();
+    await expect(page.getByTestId("report-body")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      380,
+    );
   });
 });
 

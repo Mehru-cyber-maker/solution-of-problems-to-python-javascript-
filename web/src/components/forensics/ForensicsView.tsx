@@ -216,21 +216,11 @@ export function ForensicsView() {
                 <Icon name={playing ? "pause" : "play"} width={16} height={16} />
                 {playing ? "Pause" : "Play"}
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => seek(pos - 5_000)}
-                aria-label="Back 5 seconds"
-              >
-                −5 s
+              <button type="button" className="btn" onClick={() => seek(pos - 5_000)}>
+                Back 5 s
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => seek(pos + 5_000)}
-                aria-label="Forward 5 seconds"
-              >
-                +5 s
+              <button type="button" className="btn" onClick={() => seek(pos + 5_000)}>
+                Forward 5 s
               </button>
               <div role="group" aria-label="Replay speed" className="flex gap-1">
                 {SPEEDS.map((s) => (

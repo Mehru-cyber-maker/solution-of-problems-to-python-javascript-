@@ -180,8 +180,8 @@ export function GraphView() {
             </li>
           ))}
           {nodes.length === 0 ? (
-            <li className="p-3 text-sm text-ink-muted" role="status">
-              Waiting for traffic…
+            <li className="p-3 text-sm text-ink-muted">
+              <span role="status">Waiting for traffic…</span>
             </li>
           ) : null}
         </ul>
