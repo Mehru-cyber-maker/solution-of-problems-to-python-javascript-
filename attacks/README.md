@@ -16,8 +16,11 @@ flows through the inline proxy exactly as it will in the live demo and appears o
 - **Local targets only** (`attacks/guard.py`, FR-11 / NFR-21): the target host is resolved to every IP it
   maps to, and the run is refused before a socket is opened unless *all* of them fall inside `127.0.0.0/8`,
   `::1` or the compose subnet `172.28.0.0/16`. A hostname that resolves to both a loopback and a public
-  address (DNS rebinding) is refused. The only widening is `ATTACK_ALLOWED_CIDR`, which must itself be a
-  private/loopback range.
+  address (DNS rebinding) is refused, and the sender is pinned to the checked IP address, so the name is
+  never resolved again (a DNS answer that changes after the check cannot redirect a packet). The only
+  widening is `ATTACK_ALLOWED_CIDR`, which must be loopback or a Docker bridge network: a /16 or smaller
+  inside `172.16.0.0/12`, or a /20 or smaller inside `192.168.0.0/16`. LAN ranges (`10.0.0.0/8`, all of
+  `192.168.0.0/16`) are refused, because a real drone or GCS can live there.
 - **Hard caps** (`attacks/config.py`, FR-12): `ATTACK_MAX_RATE_HZ` (default 200) and `ATTACK_MAX_DURATION_S`
   (default 120) clamp every phase regardless of what the YAML asks for.
 - **Kill switch**: SIGINT/SIGTERM set a stop flag; in-flight sends stop and the `end` label is still written.
@@ -66,7 +69,7 @@ because no attack phase started.
 | `ATTACK_MAX_RATE_HZ` | `200` | hard per-phase packet-rate cap |
 | `ATTACK_PRELUDE_MODE` | `auto` | normal prelude: `auto`, `live` or `synthetic` (overridden by `--prelude`) |
 | `ATTACK_MAX_DURATION_S` | `120` | hard per-phase duration cap |
-| `ATTACK_ALLOWED_CIDR` | — | comma-separated extra private/loopback ranges to allow |
+| `ATTACK_ALLOWED_CIDR` | — | comma-separated extra ranges to allow: loopback or Docker bridge networks only (see Safety) |
 | `SENSOR_DRONES` | `3` | number of simulated drones |
 | `SENSOR_LISTEN_BASE_PORT` | `14540` | proxy drone side (inject **as a drone** to reach the GCS) |
 | `SENSOR_GCS_SIDE_BASE_PORT` | `14560` | proxy GCS side (inject **as the GCS** to reach drone `i`) |

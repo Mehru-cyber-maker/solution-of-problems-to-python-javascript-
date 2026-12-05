@@ -91,8 +91,12 @@ class ScenarioRunner:
         self.dry_run = dry_run or isinstance(sender, DryRunSender)
 
     def run(self, scenario: Scenario) -> RunStats:
-        addresses = guard.check_target(self.cfg.host, extra_cidrs=self.cfg.extra_allowed_cidr)
-        attacker_ip = next((a for a in addresses if ":" not in a), addresses[0])
+        attacker_ip = guard.pinned_address(self.cfg.host, extra_cidrs=self.cfg.extra_allowed_cidr)
+        sender_host = getattr(self.sender, "host", attacker_ip)
+        if sender_host != attacker_ip:  # the sender was pinned to another address than the config
+            raise guard.TargetNotAllowedError(
+                f"sender targets {sender_host}, but the configured host resolves to {attacker_ip}"
+            )
         stats = RunStats(scenario_id=scenario.scenario_id)
         mode = self.resolve_prelude_mode() if scenario.normal_prelude_s > 0 else None
         stats.prelude_mode = mode.value if mode else ""

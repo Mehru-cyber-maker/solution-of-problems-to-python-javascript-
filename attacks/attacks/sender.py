@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import logging
 import socket
+from collections.abc import Iterable
 from typing import Protocol
+
+from attacks import guard
 
 log = logging.getLogger("attacks.sender")
 
@@ -35,16 +38,21 @@ class Sender(Protocol):
 
 
 class UdpSender:
-    """Sends from a fixed source port per endpoint (bound once, reused)."""
+    """Sends from a fixed source port per endpoint (bound once, reused).
 
-    def __init__(self, host: str = "127.0.0.1") -> None:
-        self.host = host
+    The target passes the localhost guard here, once, and every packet goes to the checked literal
+    address: the host name is never resolved again, so DNS rebinding cannot move the target.
+    """
+
+    def __init__(self, host: str = "127.0.0.1", *, extra_cidrs: Iterable[str] = ()) -> None:
+        self.host = guard.pinned_address(host, extra_cidrs=extra_cidrs)
+        self._family = socket.AF_INET6 if ":" in self.host else socket.AF_INET
         self._socks: dict[int, socket.socket] = {}
 
     def _sock(self, src_port: int) -> socket.socket:
         sock = self._socks.get(src_port)
         if sock is None:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock = socket.socket(self._family, socket.SOCK_DGRAM)
             try:
                 sock.bind((self.host, src_port))
             except OSError as exc:
