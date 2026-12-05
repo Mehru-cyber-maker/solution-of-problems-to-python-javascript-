@@ -148,3 +148,18 @@ test.describe("prefers-reduced-motion", () => {
     expect(await axe(page)).toEqual([]);
   });
 });
+
+test("drone anatomy: the 2D schematic and every panel tab", async ({ page }) => {
+  await signIn(page, ADMIN, "/anatomy?component=cmp_gnss&threat=T-GNSS-01&render=2d");
+  await expect(page.getByTestId("component-panel")).toBeVisible();
+  for (const tab of ["Overview", "Threats", "Attack demo", "Detection", "Mitigation"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    if (tab === "Detection") {
+      await expect(page.getByTestId("ghost-summary")).toBeVisible({ timeout: 15_000 });
+    }
+    expect(await axe(page), `anatomy ${tab}`).toEqual([]);
+  }
+  await page.goto("/anatomy?component=cmp_imu&threat=T-IMU-02&render=2d");
+  await page.getByRole("tab", { name: "Attack demo" }).click();
+  expect(await axe(page), "documented-only threat").toEqual([]);
+});
