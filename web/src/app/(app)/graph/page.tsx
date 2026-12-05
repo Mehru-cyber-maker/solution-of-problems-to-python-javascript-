@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { PlannedPage } from "@/components/shell/PlannedPage";
+import { GraphView } from "@/components/graph/GraphView";
 
 export const metadata: Metadata = { title: "Network graph" };
 
 export default function Page() {
-  return <PlannedPage href="/graph" />;
+  return <GraphView />;
 }

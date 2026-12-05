@@ -1,4 +1,6 @@
 /** The page side of the feed worker: starts it, relays the token and turns its messages into feed batches. */
+import type { MockLink } from "@/lib/data/mock/overlay";
+
 import type { Feed } from "./feed";
 import type { FromWorker, ToWorker } from "./protocol";
 
@@ -14,6 +16,9 @@ export interface WorkerFeedOptions {
   wsUrl: string;
   flightUrl: string;
   load: number;
+  /** Mock only: the shared timeline's start and where the live feed starts reading (ADR-0013). */
+  epochMs?: number;
+  fromMs?: number;
   getAccessToken: () => string | null;
   refresh: () => Promise<boolean>;
   /** Called when the worker cannot run (script failed to load): the caller falls back to the main thread. */
@@ -27,13 +32,19 @@ export const defaultCreateWorker = (): WorkerLike =>
     name: "sentinel-feed",
   }) as unknown as WorkerLike;
 
-export function createWorkerFeed(options: WorkerFeedOptions): Feed {
+export function createWorkerFeed(options: WorkerFeedOptions): Feed & { mock: MockLink } {
   const create = options.createWorker ?? defaultCreateWorker;
+  let current: WorkerLike | null = null;
   return {
     kind: options.dataSource,
     inWorker: true,
+    mock: {
+      setOverlay: (overlay) => current?.postMessage({ type: "mock-overlay", overlay }),
+      inject: (injection) => current?.postMessage({ type: "mock-inject", injection }),
+    },
     start({ onBatch, onState }) {
       const worker = create();
+      current = worker;
       let stopped = false;
       worker.onmessage = (ev) => {
         if (stopped) return;
@@ -50,6 +61,7 @@ export function createWorkerFeed(options: WorkerFeedOptions): Feed {
       worker.onerror = () => {
         if (stopped) return;
         stopped = true;
+        current = null;
         worker.terminate();
         options.onWorkerError?.();
       };
@@ -60,10 +72,13 @@ export function createWorkerFeed(options: WorkerFeedOptions): Feed {
         flightUrl: options.flightUrl,
         token: options.getAccessToken(),
         load: options.dataSource === "mock" ? options.load : 0,
+        epochMs: options.epochMs ?? Date.now(),
+        fromMs: options.fromMs ?? options.epochMs ?? Date.now(),
       });
       return () => {
         if (!stopped) worker.postMessage({ type: "stop" });
         stopped = true;
+        current = null;
         worker.terminate();
         onState("closed");
       };

@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 8b done (branch `phase-8b-airspace`, based on `phase-8a-web`): Live 3D airspace on mock data. Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 8c-1 done (branch `phase-8c-pages`, based on `phase-8b-airspace`): Network graph, Alerts + agent panel, Forensics replay and Reports on mock data. Next: 8c-2 (the real backend for these pages). Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-05
 
 ## Phase checklist
@@ -21,13 +21,13 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 7 | Testing | ✅ Implemented — `make e2e` / `make e2e-quick` (ADR-0010); full run `e2e-20261204T194438Z-67fc` cited in `docs/evaluation.md`. **Not met:** correct-type detection of `spoofed_sysid` (3/20) and correct-type latency p95 for `spoofed_sysid` and `replay`. Compose driver and real PX4 SITL to run on the developer machine |
 | 8a | 3D website foundation | ✅ Implemented — Playwright 19/19 and Lighthouse ≥ 97 perf / 100 a11y on mock data (ADR-0011). 60 fps on a real GPU and Lighthouse on a real phone to check on the developer machine |
 | 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
-| 8c | Graph, alerts, agent panel, replay | ☐ |
+| 8c | Graph, alerts, agent panel, replay | ◐ 8c-1 implemented on mock data — Playwright 42/42 (12 new), Lighthouse 99/100 (ADR-0013). 8c-2 (REST client, refresh cookie, offline banner, real-stack e2e) to do |
 | 8d | Drone Anatomy & Attack Surface | ☐ (spec in `docs/drone-anatomy.md`, mock preview exists) |
 | 9 | Improve | ☐ |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0012.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0013.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -819,6 +819,63 @@ owns the data source; an in-house virtual list; `?load=N` for the cap test and C
 - Live mode against the backend (`/ws/live` through the worker, token refresh on 4401).
 - React re-render cost of the page (≤ 10/s) is not in the gated budgets.
 
+## Phase 8c-1 — Graph, alerts + agent panel, forensics, reports on mock data (2026-12-05, branch `phase-8c-pages`)
+
+Decisions "1111" approved before coding (ADR-0013): a stateful mock backend in the browser behind one API
+interface; PDFs built in the browser with `@react-pdf/renderer`, loaded on demand; the refresh cookie (httpOnly,
+SameSite=Strict, own ADR) in 8c-2; 8c split into 8c-1 (pages on mock data) and 8c-2 (the real backend).
+
+### What was built
+- `SentinelApi` (`web/src/lib/api/sentinel.ts`): the one interface the pages call, typed with the backend's OpenAPI
+  types. `MockServer` implements it with the backend's approval rules (admin only, reasons of 3–500 characters,
+  four-eyes, never block a drone or the GCS, approvals expire after 15 min and blocks after 1 h,
+  `_settle_alert`); every response is validated against `openapi.json` in `server.test.ts`.
+- One mock timeline for the feed and the server, starting five minutes before sign-in, so the pages open on
+  history while the scripted attacks still arrive live. An approved block drops the attacker's frames and
+  silences its next episode. Status changes and chat answers reach the page through the feed, as with
+  `/ws/live`.
+- `/alerts` (FR-54): list with status, attack and drone filters in the URL; detail with evidence (citations open
+  the packet inspector), SHAP bars plus a table for screen readers, the investigation timeline (tool calls
+  folded), approvals (approve or reject with a reason), blocks (renew or unblock), request block, status
+  changes, and chat with cited answers.
+- `/graph` (FR-51): 3D force graph (`react-force-graph-3d` 1.29.3) and an SVG 2D view from the live airspace
+  model. Flagged senders are red octahedra or triangles with a ⚠ label. A node list and detail panel carry the
+  same information.
+- `/forensics` (FR-55): a window around an alert (or the latest minute; the end is clamped to now) replayed in
+  the airspace view at 0.5×–8×, with alert markers, a density strip, and the agent's steps up to the current
+  position. The PCAP list comes with the backend (8c-2).
+- `/reports`: Markdown rendered as text nodes only (no raw HTML), `msg:` citations as buttons, links to the
+  alert and its replay, and a PDF download (react-pdf, about 0.44 MB gzipped, loaded on click).
+
+### Bugs found and fixed
+- The 3D graph kept a sender grey after it was flagged, because the library caches each node's object. It is
+  rebuilt now when the graph data changes.
+- Child pages could see a signed-in session before the mock server had attached, which gave "not signed in"
+  on `/reports`. The server now attaches in a layout effect.
+- Pressing Play at the end of a replay rewound the clock but kept the old scene. A restart now rebuilds the
+  replay, as a seek does.
+- axe on the loaded pages:
+  - a citation's accessible name did not contain its visible text;
+  - citations were buttons nested inside `<summary>`;
+  - `role="status"` was set on `<li>` elements;
+  - the replay skip buttons were labelled "−5 s" while their accessible names said "Back 5 seconds".
+- Wrong requirement IDs in code comments (graph and reports are FR-51; forensics is FR-55).
+
+### Results (cloud container, headless Chromium, mock build)
+- `make -C web lint` ✅ (eslint, prettier, tsc) · `make -C web test` ✅ 130 tests (21 files; 25 new) ·
+  `make -C web check-generated` ✅
+- `make -C web e2e` ✅ 42/42. New tests:
+  - `alerts.spec.ts` (5): history and filters, evidence → inspector, chat, admin approves → resolved + active
+    block, four-eyes 403, analyst can request but not approve;
+  - `graph.spec.ts` (2), `forensics.spec.ts` (2), `reports.spec.ts` (1);
+  - axe on the loaded pages with the approve form open, and a 380 px check of the four new pages.
+- `make -C web lighthouse` ✅ `/` and `/login`: performance 99, accessibility 100.
+
+### Not verified here
+- The pages in live mode: they say the backend comes in 8c-2.
+- The 3D graph frame rate on a real GPU (CI renders WebGL in software).
+- A PDF with non-Latin-1 text shows `?` for those characters (built-in fonts; see ADR-0013).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -847,4 +904,6 @@ owns the data source; an in-house virtual list; `?load=N` for the cap test and C
 12. ~~Phase 8a — 3D website foundation~~ — done (see above). On your machine: `npm run dev` in `web/`, open
     `/?render=3d` and check the FPS overlay stays near 60 while scrolling; record it here.
 13. ~~Phase 8b — Live 3D airspace~~ — done (see above). On your machine: measure M-13 (instructions above).
-14. Phase 8c — Graph, alerts, agent panel, replay, reports, and the real backend.
+14. ~~Phase 8c-1 — the pages on mock data~~ — done (see above). Push `phase-8c-pages` and open its PR on top of #12.
+15. Phase 8c-2 — REST client implementing `SentinelApi`, refresh token in an httpOnly SameSite=Strict cookie (ADR),
+    offline banner, PCAP list, e2e against the real stack.

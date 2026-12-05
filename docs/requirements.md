@@ -453,14 +453,14 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-48 | S | 5 | `backend/tests/agent/test_llm_fallback.py` (mocked Anthropic and Ollama, fallback chain, cool-down) | T8 |
 | FR-49 | M | 5 | `backend/tests/agent/test_evals.py` (offline score gate); `docs/evals/agent-eval-*.md` (`make eval`, `make eval-live`) | M-9 |
 | FR-50 | S | 5 | `backend/tests/agent/test_llm_fallback.py::test_cost_line_and_prices`; `backend/tests/agent/test_graph.py` (cost line in the report) | US-N6 |
-| FR-51 | M | 8a–8d | `web/e2e/navigation.spec.ts` (every page renders on mock data) | US-N1 |
+| FR-51 | M | 8a–8d | `web/e2e/navigation.spec.ts` (every page renders on mock data); 8c: `web/e2e/graph.spec.ts` (2D/3D graph, flagged attacker), `web/e2e/reports.spec.ts` (citations, PDF, no raw HTML) | US-N1 |
 | FR-52 | M | 8a | `web/e2e/mock_mode.spec.ts` (no network calls to the backend) | US-E1 |
 | FR-53 | M | 8b | `web/src/lib/airspace/particles.test.ts` (cap, sampling rate, shape per class, recolour) + `web/e2e/airspace.spec.ts` (inspector, filters, pause, 3D/2D) | US-N1, M-13 |
-| FR-54 | M | 8c | `web/e2e/alert_flow.spec.ts` (alert → agent steps → approve) | US-N2, US-A1 |
-| FR-55 | M | 8c | `web/e2e/replay.spec.ts` | US-N5 |
+| FR-54 | M | 8c | `web/e2e/alerts.spec.ts` (history and filters, evidence → packet inspector, SHAP, agent steps, chat, admin approve → resolved + active block) + `web/src/lib/data/mock/server.test.ts` (responses match the OpenAPI schemas) | US-N2, US-A1 |
+| FR-55 | M | 8c | `web/e2e/forensics.spec.ts` (play, speed, marker seek, agent steps at the position) + `web/src/lib/forensics/replay.test.ts`; PCAP download with the real backend in 8c-2 | US-N5 |
 | FR-56 | M | 8d | `web/e2e/anatomy.spec.ts` (§9 criteria) | US-N7 |
 | FR-57 | M | 8a | `web/e2e/fallback_2d.spec.ts` (WebGL disabled, software renderer) + `web/src/lib/gpu/capability.test.ts` | NFR-26 |
-| FR-58 | M | 8c | `web/e2e/roles.spec.ts` + backend permission matrix | NFR-13 |
+| FR-58 | M | 8c | `web/e2e/alerts.spec.ts` (analyst requests but cannot approve; four-eyes refusal) + backend permission matrix | NFR-13 |
 | FR-59 | S | 10 | deployment checklist in `docs/demo.md` + `web/e2e/mock_mode.spec.ts` against the public URL | US-E1 |
 | FR-60 | M | 1, 7 | `make config` in CI + `docker compose up` health check on the developer machine | NFR-12 |
 | FR-61 | M | 10 | `scripts/demo.sh` dry run recorded in `docs/demo.md` | M-7, M-8 |

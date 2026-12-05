@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { PlannedPage } from "@/components/shell/PlannedPage";
+import { ReportsView } from "@/components/reports/ReportsView";
 
 export const metadata: Metadata = { title: "Reports" };
 
 export default function Page() {
-  return <PlannedPage href="/reports" />;
+  return (
+    <Suspense fallback={<p className="p-6 text-ink-muted">Loading reports…</p>}>
+      <ReportsView />
+    </Suspense>
+  );
 }
