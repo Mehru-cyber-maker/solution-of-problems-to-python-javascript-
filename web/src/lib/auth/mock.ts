@@ -32,7 +32,6 @@ export function createMockAuth(now: () => number = () => Date.now()): AuthBacken
     user,
     accessToken: `mock.${user.role}.${now()}`,
     accessExpiresAt: now() + ACCESS_TTL_MS,
-    refreshToken: `mock-refresh.${user.role}`,
   });
   return {
     kind: "mock",
@@ -45,6 +44,10 @@ export function createMockAuth(now: () => number = () => Date.now()): AuthBacken
     },
     async refresh(s) {
       return session(s.user);
+    },
+    // Mock sessions are kept in sessionStorage by the provider (they open nothing).
+    async resume() {
+      return null;
     },
     async logout() {},
   };

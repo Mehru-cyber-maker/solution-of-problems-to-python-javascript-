@@ -31,10 +31,6 @@ export function InspectorHost({ children }: { children: ReactNode }) {
   const open = useCallback<Open>(
     (id) => {
       setShown({ id, message: null, error: null });
-      if (!api) {
-        setShown({ id, message: null, error: "The backend is not connected." });
-        return;
-      }
       api.getMessage(id).then(
         (message) => setShown((s) => (s?.id === id ? { id, message, error: null } : s)),
         (e: unknown) =>

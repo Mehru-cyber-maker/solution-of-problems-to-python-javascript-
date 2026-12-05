@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 
 import { ApiError, type SentinelApi } from "@/lib/api/sentinel";
+import { useOffline } from "@/lib/data/LiveProvider";
 import type { AgentStep } from "@/lib/data/types";
 
 import { AgentTimeline } from "../agent/AgentTimeline";
@@ -29,6 +30,7 @@ export function ChatBox({
   const id = useId();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const offline = useOffline();
   const [error, setError] = useState<string | null>(null);
   const [conversation, setConversation] = useState<string | null>(null);
 
@@ -89,7 +91,11 @@ export function ChatBox({
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn font-medium" disabled={busy || !question.trim()}>
+          <button
+            type="submit"
+            className="btn font-medium"
+            disabled={busy || !question.trim() || offline !== null}
+          >
             <Icon name="arrow" width={16} height={16} />
             {busy ? "Sentinel is answering…" : "Ask"}
           </button>

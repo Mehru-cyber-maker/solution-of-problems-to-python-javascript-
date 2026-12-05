@@ -5,8 +5,9 @@ import { AuthError, type AuthBackend, type Session } from "./types";
 type Fetch = typeof globalThis.fetch;
 
 /**
- * Logs in against the backend (`/api/auth/*`). Tokens stay in memory only (ADR-0011): a reload means logging in
- * again. Phase 8c moves the refresh token into an httpOnly cookie.
+ * Logs in against the backend (`/api/auth/*`). The access token stays in memory; the refresh token lives in an
+ * httpOnly, SameSite=Strict cookie that page scripts cannot read (ADR-0014), so a reload resumes the session
+ * with one refresh call instead of asking for the password again.
  */
 export function createLiveAuth(
   baseUrl: string,
@@ -24,20 +25,33 @@ export function createLiveAuth(
   const toSession = (t: {
     access_token: string;
     expires_in: number;
-    refresh_token: string;
     user: { id: string; email: string; role: "admin" | "analyst" };
   }): Session => ({
     user: { id: t.user.id, email: t.user.email, role: t.user.role },
     accessToken: t.access_token,
     accessExpiresAt: now() + t.expires_in * 1000,
-    refreshToken: t.refresh_token,
   });
+  // The cookie is scoped to /api/auth; `include` lets the browser send and store it across ports.
+  const refreshFromCookie = async (): Promise<Session> => {
+    try {
+      const { data, response } = await client.POST("/api/auth/refresh", {
+        body: {},
+        credentials: "include",
+      });
+      if (!data) return fail(response.status);
+      return toSession(data);
+    } catch (e) {
+      if (e instanceof AuthError) throw e;
+      return fail(undefined);
+    }
+  };
   return {
     kind: "live",
     async login(email, password) {
       try {
         const { data, response } = await client.POST("/api/auth/login", {
-          body: { email, password },
+          body: { email, password, refresh_in_cookie: true },
+          credentials: "include",
         });
         if (!data) return fail(response.status);
         return toSession(data);
@@ -46,16 +60,20 @@ export function createLiveAuth(
         return fail(undefined);
       }
     },
-    async refresh(session) {
-      const { data, response } = await client.POST("/api/auth/refresh", {
-        body: { refresh_token: session.refreshToken },
-      });
-      if (!data) return fail(response.status);
-      return toSession(data);
+    refresh: refreshFromCookie,
+    async resume() {
+      try {
+        return await refreshFromCookie();
+      } catch {
+        return null;
+      }
     },
     async logout(session) {
       await client
-        .POST("/api/auth/logout", { headers: { Authorization: `Bearer ${session.accessToken}` } })
+        .POST("/api/auth/logout", {
+          headers: { Authorization: `Bearer ${session.accessToken}` },
+          credentials: "include",
+        })
         .catch(() => undefined);
     },
   };

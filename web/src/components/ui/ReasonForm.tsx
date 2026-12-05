@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { ApiError, REASON_MAX, reasonProblem } from "@/lib/api/sentinel";
+import { useOffline } from "@/lib/data/LiveProvider";
 
 /**
  * A decision that needs a written reason (CLAUDE.md: every approval, rejection and status change is audited
@@ -29,6 +30,7 @@ export function ReasonForm({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const offline = useOffline();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -83,10 +85,15 @@ export function ReasonForm({
           {error}
         </p>
       ) : null}
+      {offline ? (
+        <p className="text-sm text-warning" data-testid="offline-note">
+          Offline: this waits until the backend is back.
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || offline !== null}
           className={`btn font-medium ${
             tone === "danger"
               ? "border-malicious/60 text-malicious"

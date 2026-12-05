@@ -81,7 +81,12 @@ describe("live auth", () => {
       "pw",
     );
     expect(calls[0]?.url).toBe("http://api.test/api/auth/login");
-    expect(await calls[0]?.json()).toEqual({ email: "analyst@example.com", password: "pw" });
+    expect(calls[0]?.credentials).toBe("include");
+    expect(await calls[0]?.json()).toEqual({
+      email: "analyst@example.com",
+      password: "pw",
+      refresh_in_cookie: true,
+    });
     expect(s).toMatchObject({
       accessToken: "a",
       accessExpiresAt: 900_000,
@@ -100,16 +105,31 @@ describe("live auth", () => {
     ).rejects.toMatchObject({ kind });
   });
 
-  it("rotates the refresh token", async () => {
-    const { calls, fetchFn } = respond(200, { ...token, access_token: "b" });
+  it("refreshes from the cookie: no token in the body, credentials included", async () => {
+    const { calls, fetchFn } = respond(200, { ...token, refresh_token: null, access_token: "b" });
     const auth = createLiveAuth("http://api.test", fetchFn, () => 0);
     const s = await auth.refresh({
       user: { id: "x", email: "e", role: "analyst" },
       accessToken: "a",
       accessExpiresAt: 0,
-      refreshToken: "old-refresh-token-123",
     });
-    expect(await calls[0]?.json()).toEqual({ refresh_token: "old-refresh-token-123" });
+    expect(calls[0]?.url).toBe("http://api.test/api/auth/refresh");
+    expect(calls[0]?.credentials).toBe("include");
+    expect(await calls[0]?.json()).toEqual({});
     expect(s.accessToken).toBe("b");
+    expect(s).not.toHaveProperty("refreshToken");
+  });
+
+  it("resumes a session from the cookie, or null when there is none", async () => {
+    const ok = respond(200, { ...token, refresh_token: null });
+    expect((await createLiveAuth("http://api.test", ok.fetchFn).resume())?.user.role).toBe(
+      "analyst",
+    );
+    const gone = respond(401, { detail: "invalid credentials" });
+    expect(await createLiveAuth("http://api.test", gone.fetchFn).resume()).toBeNull();
+    const down = (async () => {
+      throw new TypeError("network");
+    }) as typeof fetch;
+    expect(await createLiveAuth("http://api.test", down).resume()).toBeNull();
   });
 });

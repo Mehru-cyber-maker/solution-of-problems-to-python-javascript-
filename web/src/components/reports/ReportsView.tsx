@@ -4,12 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { useApi } from "@/lib/data/LiveProvider";
 import { useApiData } from "@/lib/hooks/useApiData";
 import { parseMarkdown } from "@/lib/reports/markdown";
 
 import { InspectorHost } from "../agent/Inspect";
-import { LiveBackendPending } from "../shell/LiveBackendPending";
 import { Icon } from "../ui/Icon";
 import { MarkdownView } from "./MarkdownView";
 
@@ -20,14 +18,12 @@ const when = (ts: number) => new Date(ts * 1000).toISOString().replace("T", " ")
  * clickable citations, and downloadable as a PDF built in the browser.
  */
 export function ReportsView() {
-  const api = useApi();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const selected = params.get("id");
-  const list = useApiData(api ? "reports" : null, (a) => a.listReports({ limit: 200 }));
+  const list = useApiData("reports", (a) => a.listReports({ limit: 200 }));
 
-  if (!api) return <LiveBackendPending page="Reports" />;
   const items = list.data?.items ?? [];
 
   return (
