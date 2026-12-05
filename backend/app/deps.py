@@ -37,6 +37,7 @@ class AppState:
     embedder: Any | None = None
     model_provider: Any | None = None
     hub: Any | None = None
+    agent: Any | None = None  # agent.service.AgentService
     background: list[Any] = field(default_factory=list)
 
 

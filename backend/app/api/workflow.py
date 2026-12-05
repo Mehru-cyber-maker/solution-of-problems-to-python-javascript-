@@ -10,8 +10,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import HTTPException, Query, status
-from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.api.pagination import Cursor, Limit, next_cursor, paginate
 from app.api.schemas import (
@@ -91,53 +90,6 @@ async def list_controls(db: Db, limit: Limit = 50, cursor: Cursor = None) -> Pag
         ],
         next_cursor=nxt,
     )
-
-
-class AgentRunOut(BaseModel):
-    run_id: uuid.UUID
-    mode: str
-    started_at: float
-    last_at: float
-    steps: int
-    last_kind: str
-
-
-@agent.get("/runs", response_model=list[AgentRunOut], summary="Recent agent runs")
-async def list_runs(
-    db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 50, since: Epoch = None
-) -> list[AgentRunOut]:
-    # One grouped query, then the last step's kind per run (index ix_agent_steps_run_seq).
-    stmt = select(
-        AgentStepRow.run_id,
-        func.min(AgentStepRow.mode).label("mode"),
-        func.min(AgentStepRow.ts).label("started"),
-        func.max(AgentStepRow.ts).label("last"),
-        func.count().label("steps"),
-        func.max(AgentStepRow.seq).label("max_seq"),
-    ).group_by(AgentStepRow.run_id)
-    if since is not None:
-        stmt = stmt.where(AgentStepRow.ts >= dt(since))
-    rows = (await db.execute(stmt.order_by(func.max(AgentStepRow.ts).desc()).limit(limit))).all()
-    out = []
-    for r in rows:
-        kind = (
-            await db.execute(
-                select(AgentStepRow.kind)
-                .where(AgentStepRow.run_id == r.run_id, AgentStepRow.seq == r.max_seq)
-                .limit(1)
-            )
-        ).scalar_one()
-        out.append(
-            AgentRunOut(
-                run_id=r.run_id,
-                mode=r.mode,
-                started_at=r.started.timestamp(),
-                last_at=r.last.timestamp(),
-                steps=int(r.steps),
-                last_kind=kind,
-            )
-        )
-    return out
 
 
 @agent.get(

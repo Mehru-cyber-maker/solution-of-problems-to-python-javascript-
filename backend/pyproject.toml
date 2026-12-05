@@ -11,7 +11,7 @@ requires-python = ">=3.11,<3.12"
 # deliberately NOT listed here, so pip can never pull a same-named package from PyPI.
 # The agent's run_anomaly_model tool reuses the Phase 3c model bundle through the `ml` package, which is
 # installed from ../ml next to this one for the same reason (no PyPI name resolution).
-# Phase 5 adds langgraph + anthropic.
+# Phase 5: langgraph (the agent graph), anthropic (default LLM), httpx (Ollama fallback).
 dependencies = [
     "fastapi==0.120.4",
     "uvicorn[standard]==0.38.0",
@@ -24,6 +24,9 @@ dependencies = [
     "pyjwt==2.10.1",
     "prometheus-client==0.23.1",
     "minio==7.2.20",
+    "langgraph==1.2.25",
+    "anthropic==2.17.0",
+    "httpx==0.28.1",
 ]
 
 [project.optional-dependencies]

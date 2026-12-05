@@ -1,7 +1,8 @@
-# Backend: FastAPI API, stream consumers, `/ws/live` and agent tools
+# Backend: FastAPI API, stream consumers, `/ws/live` and the Sentinel agent
 
-**Status:** Phase 4 done (API, persistence, live feed, agent tools). The LangGraph agent follows in Phase 5;
-approval decisions, `mav:control`, settings editing and rate limits in Phase 6 (ADR-0006).
+**Status:** Phase 5 done: the API, persistence, live feed and agent tools (Phase 4), plus the
+Sentinel agent (LangGraph investigation and chat, ADR-0007). Approval decisions, `mav:control`,
+settings editing and rate limits follow in Phase 6 (ADR-0006).
 
 ## What is here
 | Path | What it does |
@@ -16,6 +17,12 @@ approval decisions, `mav:control`, settings editing and rate limits in Phase 6 (
 | `app/pcaps.py` | PCAP list + pre-signed MinIO GET URLs (≤ 1 h, default 5 min), signed for the browser-reachable endpoint |
 | `app/embeddings.py` | Deterministic 384-dim hashing embeddings for incident similarity search |
 | `agent/tools/` | The six agent tools behind `ToolBackend` (see below) |
+| `agent/graph.py`, `agent/chat.py` | The investigation and chat graphs (LangGraph) |
+| `agent/llm/` | `LlmClient`: Anthropic (default), Ollama (fallback), scripted (tests); fallback chain and request scrubbing |
+| `agent/ledger.py`, `agent/checker.py`, `agent/untrusted.py` | Evidence ledger, citation/number checker, `<untrusted_data>` wrapping |
+| `agent/decide.py`, `agent/fallback.py` | Guardrails that turn the model's recommendation into a decision; the deterministic report |
+| `agent/service.py`, `agent/runner.py`, `agent/store.py` | Alert trigger (consumer group `agent`), concurrency, `agent_runs` records |
+| `agent/evals/` | 20-case eval set, reference analyst, runner (`make eval`) |
 
 ### API overview
 All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: `http://127.0.0.1:8000/docs`.
@@ -27,7 +34,8 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
 | traffic | `GET /api/drones[/{id}]`, `GET /api/messages[/{stream_id}]` (filters, cursor), `GET /api/stats/traffic` |
 | alerts | `GET /api/alerts[/{id}]`, `GET /api/alerts/{id}/evidence`, `PATCH /api/alerts/{id}` (status + reason, audited) |
 | incidents | `GET/POST /api/incidents`, `GET /api/incidents/search?q=`, `GET/PATCH /api/incidents/{id}` |
-| workflow | `GET /api/approvals[/{id}]`, `GET /api/controls`, `GET /api/agent/runs[/{run_id}/steps]`, `GET /api/reports[/{id}]`, `GET /api/settings` |
+| workflow | `GET /api/approvals[/{id}]`, `GET /api/controls`, `GET /api/reports[/{id}]`, `GET /api/settings` |
+| agent | `GET /api/agent/runs[/{run_id}]` (filters: mode, status, alert, conversation), `GET /api/agent/runs/{run_id}/steps`, `POST /api/agent/runs` (investigate now, 202, audited), `POST /api/agent/chat` |
 | audit (admin) | `GET /api/audit` |
 | pcaps | `GET /api/pcaps`, `GET /api/pcaps/url?object_name=` (audited) |
 | live | `WS /ws/live`, subprotocols `["dronenet.v1", "bearer.<access token>"]` (ADR-0006); 4401 = token expired |
@@ -47,6 +55,33 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
   (`detection.*_threshold`), otherwise from the bundle.
 - `generate_report` renders deterministic Markdown that cites `msg:<id>`. The agent's text is quoted in its
   own section. The web UI must render reports without raw HTML.
+
+### The Sentinel agent (Phase 5, ADR-0007)
+- **Investigation:** every new non-`normal` alert gets one automatic run. The run follows a fixed
+  graph: `receive_alert → gather_evidence → analyze → decide → [request_approval] →
+  write_report`.
+  - Evidence: 5 baseline tool calls made by code, then at most `AGENT_MAX_EXTRA_TOOL_CALLS`
+    read-only calls chosen by the model.
+  - Analysis: one structured analysis with citations; the checker allows one revision.
+  - Decision: code guardrails decide. The model only recommends.
+  - Output: a report with an Investigation section (provenance, checker result, guardrails, cost).
+- **Never directly:** `block_sender` only creates a pending approval, and its target comes from the
+  alert's evidence packets. Packet payloads, STATUSTEXT strings and incident notes reach the model
+  only as escaped JSON inside `<untrusted_data>` blocks.
+- **Degraded runs:** on an outage, a refusal, an exhausted budget or an error, Sentinel still
+  writes a report, built from tool data by code. It recommends `monitor`.
+- **Steps** go to `agent:steps` (and on to `agent_steps` and `/ws/live`). Without Redis they are
+  written to the database directly.
+- **Runs** are recorded in `agent_runs`: status, decision, provider and model, tokens, cost. Price
+  overrides: `LLM_PRICES_JSON`.
+- **Configuration:** the `LLM_*`, `ANTHROPIC_*`, `OLLAMA_*` and `AGENT_*` variables in
+  `.env.example`.
+  - With `LLM_PROVIDER=anthropic`, the SDK reads `ANTHROPIC_API_KEY`.
+  - The server-side refusal fallback (beta) is on by default; set `ANTHROPIC_SERVER_FALLBACK=off`
+    to disable it.
+  - `LLM_PROVIDER=none` with `LLM_FALLBACK=none` gives deterministic reports only.
+- **Evals:** `make -C backend eval` (offline; writes `docs/evals/`) and `make -C backend eval-live`
+  (real API calls). See `agent/evals/README.md`.
 
 ## Run
 ```bash
@@ -74,7 +109,9 @@ make -C backend load PYTHON=$PWD/.venv/bin/python     # /ws/live at 1,000 msg/s 
   coverage gate fails. Without TimescaleDB the migration runs with `DB_TIMESCALE=optional`, and the
   `timescale`-marked tests skip (CI runs them).
 - **Redis:** a private `redis-server` is started on a free port (`apt install redis-server`).
-- No PX4, network or LLM is needed. `tests/agent/` trains a small bundle from `fixtures/synth_mini` (~3 s).
+- No PX4, network or LLM is needed. `tests/agent/` trains a small bundle from `fixtures/synth_mini` (~3 s);
+  the agent tests use scripted LLMs (`agent/llm/scripted.py`) and faked Anthropic/Ollama clients.
+- `make -C backend eval` runs the offline eval set (needs `TEST_DATABASE_URL` or `EVAL_SERVER_URL`).
 - `tests/test_permission_matrix.py` fails when a route is added without an entry in its policy table.
 
 ## Typed web client

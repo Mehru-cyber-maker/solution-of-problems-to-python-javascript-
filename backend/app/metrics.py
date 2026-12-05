@@ -55,6 +55,25 @@ class Metrics:
         self.agent_tool_calls = Counter(
             "backend_agent_tool_calls", "Agent tool calls", ["tool", "outcome"], registry=r
         )
+        self.agent_runs = Counter(
+            "backend_agent_runs", "Agent runs finished", ["mode", "status", "decision"], registry=r
+        )
+        self.agent_run_seconds = Histogram(
+            "backend_agent_run_seconds",
+            "Agent run duration (alert/question to report/answer)",
+            ["mode"],
+            buckets=(0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300),
+            registry=r,
+        )
+        self.agent_tokens = Counter(
+            "backend_agent_tokens", "LLM tokens used by the agent", ["kind"], registry=r
+        )
+        self.agent_checker_problems = Counter(
+            "backend_agent_checker_problems",
+            "Citation-checker problems left unresolved (flagged)",
+            ["mode"],
+            registry=r,
+        )
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

@@ -49,12 +49,14 @@ class StreamConsumer:
         stream: str,
         model: type[Contract],
         handler: Handler,
+        *,
+        group: str | None = None,
     ) -> None:
         self.state = state
         self.stream = stream
         self.model = model
         self.handler = handler
-        self.group = state.cfg.consumer_group
+        self.group = group or state.cfg.consumer_group
         self.consumer = state.cfg.consumer_name
 
     async def ensure_group(self) -> None:

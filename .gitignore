@@ -53,3 +53,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Agent eval reports written by tests when EVAL_REPORT_DIR is set (CI artifact); committed reports live in docs/evals/
+backend/eval_results/

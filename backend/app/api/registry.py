@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app import live
-from app.api import alerts, auth, health, pcaps, traffic, users, workflow
+from app.api import alerts, auth, health, pcaps, sentinel, traffic, users, workflow
 
 ROUTERS: list[APIRouter] = [
     health.router,
@@ -21,6 +21,7 @@ ROUTERS: list[APIRouter] = [
     workflow.approvals,
     workflow.controls,
     workflow.agent,
+    sentinel.router,
     workflow.reports,
     workflow.settings,
     workflow.audit_log,

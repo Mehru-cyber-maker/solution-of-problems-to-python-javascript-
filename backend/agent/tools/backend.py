@@ -140,7 +140,10 @@ class DbToolBackend:
     ) -> PacketsResult:
         until = args.until if args.until is not None else self._now()
         since = until - args.seconds
-        stmt = select(Message).where(Message.ts > dt(since), Message.ts <= dt(until))
+        if args.msg_ids:
+            stmt = select(Message).where(Message.msg_id.in_(args.msg_ids))
+        else:
+            stmt = select(Message).where(Message.ts > dt(since), Message.ts <= dt(until))
         if args.drone_id is not None:
             stmt = stmt.where(Message.drone_id == args.drone_id)
         if args.sys_id is not None:
@@ -161,6 +164,8 @@ class DbToolBackend:
             rows = list((await db.execute(stmt)).scalars())
         truncated = len(rows) > args.limit
         messages = [message_contract(r) for r in reversed(rows[: args.limit])]
+        if args.msg_ids and messages:
+            since, until = messages[0].msg.ts, messages[-1].msg.ts
         return PacketsResult(
             since=since,
             until=until,
@@ -434,6 +439,7 @@ class DbToolBackend:
             analysis=args.analysis,
             generated_at=now,
             actor=ctx.actor,
+            investigation=args.investigation,
         )
         report = Report(
             id=uuid.uuid4(),
@@ -453,6 +459,9 @@ class DbToolBackend:
                     "total_messages": stats.total_messages,
                 },
                 "has_analysis": bool(args.analysis.strip()),
+                "investigation": (
+                    args.investigation.model_dump(mode="json") if args.investigation else None
+                ),
             },
             created_by=ctx.actor,
             created_at=dt(now),

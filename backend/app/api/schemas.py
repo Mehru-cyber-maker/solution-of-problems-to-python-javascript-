@@ -251,3 +251,55 @@ class PcapUrl(BaseModel):
     object_name: str
     url: str
     expires_in: int
+
+
+# ── Sentinel agent (Phase 5) ────────────────────────────────────────────────────
+class AgentRunOut(BaseModel):
+    run_id: uuid.UUID
+    mode: Literal["investigation", "chat"]
+    trigger: Literal["auto", "manual", "chat"]
+    alert_id: uuid.UUID | None
+    conversation_id: uuid.UUID | None
+    requested_by: str
+    status: Literal["running", "completed", "degraded", "failed"]
+    decision: Literal["block_sender", "monitor", "dismiss"] | None
+    prompt_version: str
+    provider: str | None
+    model: str | None
+    llm_calls: int
+    tool_calls: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    cost_usd: float | None = Field(description="estimated from list prices; null = price unknown")
+    degraded_reason: str | None
+    checker: dict[str, Any]
+    report_id: uuid.UUID | None
+    started_at: float
+    finished_at: float | None
+
+
+class InvestigateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alert_id: uuid.UUID
+
+
+class ChatIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=2000)
+    conversation_id: uuid.UUID | None = Field(
+        None, description="continue a conversation (the run_id of its first question)"
+    )
+    alert_id: uuid.UUID | None = Field(None, description="the alert the analyst is looking at")
+
+
+class ChatOut(BaseModel):
+    run_id: uuid.UUID
+    conversation_id: uuid.UUID
+    answer: str
+    status: Literal["completed", "degraded", "failed"]
+    degraded_reason: str | None
+    checker: dict[str, Any] | None
+    usage: dict[str, Any]
+    duration_s: float

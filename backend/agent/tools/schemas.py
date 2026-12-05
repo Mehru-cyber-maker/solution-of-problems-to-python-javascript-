@@ -9,7 +9,7 @@ exactly what the API serves.
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -28,7 +28,13 @@ class ToolModel(BaseModel):
 
 
 # ── get_recent_packets ──────────────────────────────────────────────────────────
+StreamId = Annotated[str, StringConstraints(pattern=r"^\d{1,20}-\d{1,10}$")]
+
+
 class GetRecentPacketsArgs(ToolModel):
+    msg_ids: Annotated[list[StreamId], Field(min_length=1, max_length=100)] | None = Field(
+        None, description="fetch these messages by stream ID (the time range is then ignored)"
+    )
     drone_id: DroneId | None = None
     seconds: LookBack = 10.0
     until: Epoch | None = Field(None, description="end of the range; default: now")
@@ -147,6 +153,27 @@ class BlockSenderResult(ToolModel):
 
 
 # ── generate_report ─────────────────────────────────────────────────────────────
+class InvestigationNotes(ToolModel):
+    """Written by the graph's code, never by the model (the model is not offered generate_report).
+
+    Rendered as the report's "Investigation" section: how the analysis was produced, what the
+    citation checker found, which guardrails applied, and the LLM cost (FR-44, FR-46, FR-50)."""
+
+    run_id: uuid.UUID
+    prompt_version: str
+    analysis_source: Literal["llm", "deterministic"]
+    degraded_reason: str | None = None
+    model_recommendation: Literal["monitor", "block_sender", "dismiss"] | None = None
+    checker_ok: bool
+    checker_problems: list[str] = Field(default_factory=list)
+    citations_checked: int = 0
+    numbers_checked: int = 0
+    revised: bool = False
+    guardrails: list[str] = Field(default_factory=list)
+    cost_line: str
+    usage: dict[str, Any] = Field(default_factory=dict)
+
+
 class GenerateReportArgs(ToolModel):
     alert_id: uuid.UUID
     decision: Literal["monitor", "block_sender", "dismiss"] | None = None
@@ -154,6 +181,7 @@ class GenerateReportArgs(ToolModel):
         "", description="the agent's analysis; stored as written and shown as such"
     )
     title: Annotated[str, StringConstraints(min_length=3, max_length=200)] | None = None
+    investigation: InvestigationNotes | None = None
 
 
 class ReportResult(ToolModel):

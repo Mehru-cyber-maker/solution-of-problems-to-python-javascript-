@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import os
 import secrets
 import shutil
@@ -34,6 +35,7 @@ import pytest
 import uvicorn
 from redis.asyncio import Redis
 
+from agent.config import AgentConfig
 from app.config import BackendConfig, TimescaleMode
 from app.db import migrate
 from app.main import create_app
@@ -42,6 +44,7 @@ from app.security import hash_password
 TABLES = (
     "refresh_tokens",
     "sessions",
+    "agent_runs",
     "reports",
     "agent_steps",
     "controls",
@@ -125,6 +128,12 @@ def test_db(server_url: str) -> Iterator[TestDb]:
         asyncio.run(_admin(admin_dsn, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
 
 
+def _default_settings() -> tuple[tuple[str, Any, str], ...]:
+    import importlib
+
+    return importlib.import_module("app.migrations.versions.0001_initial").DEFAULT_SETTINGS  # type: ignore[no-any-return]
+
+
 @pytest.fixture
 async def db_clean(test_db: TestDb) -> TestDb:
     """Empty every table (the audit log too: superuser bypasses its append-only trigger here)."""
@@ -133,6 +142,13 @@ async def db_clean(test_db: TestDb) -> TestDb:
         await conn.execute("ALTER TABLE audit_log DISABLE TRIGGER USER")
         await conn.execute(f"TRUNCATE {', '.join(TABLES)}, audit_log RESTART IDENTITY CASCADE")
         await conn.execute("ALTER TABLE audit_log ENABLE TRIGGER USER")
+        # Settings are seeded by the migration, not truncated: put the defaults back, so a test
+        # that changes one (e.g. agent.max_steps) cannot leak into the next.
+        await conn.execute("DELETE FROM settings")
+        await conn.executemany(
+            "INSERT INTO settings (key, value, description) VALUES ($1, $2::jsonb, $3)",
+            [(k, json.dumps(v), d) for k, v, d in _default_settings()],
+        )
     finally:
         await conn.close()
     return test_db
@@ -247,7 +263,13 @@ class Api:
         return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
+# Tests never reach an LLM provider and never start investigations on their own unless asked.
+TEST_AGENT_CFG = AgentConfig(provider="none", fallback="none", auto_investigate=False)
+
+
 async def make_api(cfg: BackendConfig, clock: FakeClock, **kwargs: Any) -> AsyncIterator[Api]:
+    kwargs.setdefault("agent_cfg", TEST_AGENT_CFG)
+    kwargs.setdefault("agent_llm", None)
     app = create_app(cfg, clock=clock, **kwargs)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
