@@ -21,9 +21,14 @@ for (const c of data.components) {
   if (ids.has(c.id)) throw new Error(`duplicate component ${c.id}`);
   ids.add(c.id);
 }
+const featureComponents = data.feature_components ?? {};
+for (const [feature, tags] of Object.entries(featureComponents)) {
+  for (const t of tags) if (!ids.has(t)) throw new Error(`${feature}: unknown component ${t}`);
+}
 const doc = {
   source: relative(root, src),
   components: data.components.map((c) => ({ schema_version: version, ...c })),
+  feature_components: featureComponents,
 };
 const text = JSON.stringify(doc, null, 2) + "\n";
 if (process.argv.includes("--check")) {

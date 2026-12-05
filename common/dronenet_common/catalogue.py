@@ -38,37 +38,6 @@ SEVERITY_WEIGHT: dict[Severity, float] = {
 }
 
 
-#: Which hardware components each detection feature is evidence about. Link-level features (rate,
-#: timing, sizes, sequence numbers) describe the telemetry link; sender identity and commands
-#: describe what reaches the flight controller; the physics residuals name the sensor they check.
-FEATURE_COMPONENTS: dict[str, tuple[str, ...]] = {
-    "msg_rate": ("cmp_telemetry",),
-    "size_mean": ("cmp_telemetry",),
-    "size_std": ("cmp_telemetry",),
-    "iat_mean": ("cmp_telemetry",),
-    "iat_std": ("cmp_telemetry",),
-    "iat_min": ("cmp_telemetry",),
-    "seq_gap_count": ("cmp_telemetry",),
-    "seq_repeat_count": ("cmp_telemetry",),
-    "seq_backwards_count": ("cmp_telemetry",),
-    "unknown_sys_id_count": ("cmp_telemetry", "cmp_fc"),
-    "unknown_endpoint_count": ("cmp_telemetry", "cmp_fc"),
-    "endpoints_per_sysid_max": ("cmp_telemetry", "cmp_fc"),
-    "unsigned_command_count": ("cmp_fc",),
-    "command_ratio": ("cmp_fc",),
-    "unknown_param_write_count": ("cmp_fc",),
-    "unknown_mission_write_count": ("cmp_mission",),
-    "duplicate_frame_count": ("cmp_fc", "cmp_telemetry"),
-    "time_boot_regressions": ("cmp_fc", "cmp_telemetry"),
-    "gps_max_speed": ("cmp_gnss",),
-    "gps_max_accel": ("cmp_gnss",),
-    "gps_max_residual": ("cmp_gnss",),
-    "baro_gps_alt_residual": ("cmp_baro", "cmp_gnss"),
-    "attitude_rate_residual": ("cmp_imu",),
-    "battery_discharge_residual": ("cmp_battery",),
-}
-
-
 def shap_by_component(contributions: Iterable[tuple[str, float]]) -> dict[str, float]:
     """SHAP contributions grouped by component: |value| split equally across a feature's tags.
 
@@ -140,6 +109,15 @@ def catalogue_data() -> dict[str, Any]:
     if not isinstance(data, dict) or not isinstance(data.get("components"), list):
         raise ValueError("components.yaml must have a 'components' list")
     return data
+
+
+#: Which hardware components each detection feature is evidence about (``feature_components``
+#: in components.yaml, shared with the web app). Link-level features (rate, timing, sizes,
+#: sequence numbers) describe the telemetry link; sender identity and commands describe what
+#: reaches the flight controller; the physics residuals name the sensor they check.
+FEATURE_COMPONENTS: dict[str, tuple[str, ...]] = {
+    str(k): tuple(str(c) for c in v) for k, v in catalogue_data()["feature_components"].items()
+}
 
 
 @cache
