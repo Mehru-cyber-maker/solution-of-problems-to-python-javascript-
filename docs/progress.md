@@ -1095,7 +1095,7 @@ or *Accepted* in `docs/review.md` §2. Among those, U-1 (case-sensitive e-mail l
   |---|---|
   | common | 177 passed |
   | sensor | 66 passed |
-  | attacks | 122 passed (12 new) |
+  | attacks | 122 passed (13 new) |
   | ml | 105 passed (1 new) |
   | e2e package | 30 passed |
   | backend | 324 passed, 1 skipped (TimescaleDB-only); coverage 94.7 % (10 new) |
