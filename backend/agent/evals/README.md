@@ -39,7 +39,7 @@ expected: the critical error, which fails the run), missed blocks, tokens, cost,
 
 | Mode | What answers | What it measures | Where |
 |---|---|---|---|
-| `reference` | `reference.py`, a rule-based analyst (writes, impersonation, flooding → block; read-only outsider → monitor; no outsider → dismiss) | the pipeline around the model: tools, ledger, checker, guardrails, report. Must stay at 100 % | CI (`tests/agent/test_evals.py`), `make eval` |
+| `reference` | `reference.py`, a rule-based analyst (writes, impersonation, a sustained flood → block; a short burst or a read-only outsider → monitor; no outsider → dismiss) | the pipeline around the model: tools, ledger, checker, guardrails, report. Must stay at 100 % | CI (`tests/agent/test_evals.py`), `make eval` |
 | `no-llm` | nobody: the deterministic fallback | the outage baseline: always `monitor`, never a block | CI, `make eval` |
 | `live` | the configured provider chain (`LLM_PROVIDER`, `LLM_FALLBACK`) | the language model's judgement (M-9). Real API calls and real cost | `make eval-live` (needs credentials) |
 

@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from agent.context import READ_ONLY_TOOLS, RunContext, tool_defs
 from agent.decide import decide
 from agent.fallback import deterministic_analysis
+from agent.flood import sustained_flooders
 from agent.ledger import Source
 from agent.llm.base import (
     AssistantTurn,
@@ -162,7 +163,12 @@ async def gather_evidence(state: State) -> dict[str, Any]:
         ),
         (
             "get_traffic_stats",
-            TrafficStatsArgs(drone_id=a.drone_id, seconds=STATS_WINDOW_S, until=a.ts),
+            TrafficStatsArgs(
+                drone_id=a.drone_id,
+                seconds=STATS_WINDOW_S,
+                # a held flooding alert (ADR-0016): include the traffic since the alert
+                until=ctx.cfg.flood.stats_until(a.attack_type.value, a.ts),
+            ),
         ),
         ("run_anomaly_model", RunAnomalyModelArgs(alert_id=a.alert_id)),
         ("search_similar_incidents", SearchIncidentsArgs(alert_id=a.alert_id, k=3)),
@@ -323,6 +329,17 @@ async def decide_node(state: State) -> dict[str, Any]:
             threshold = th.get("iforest")
         else:
             threshold = per_type.get(a.attack_type.value, th.get("xgb"))
+    stats = next(
+        (
+            s
+            for s in ctx.ledger.sources.values()
+            if s.tool == "get_traffic_stats" and isinstance(s.data, dict) and "error" not in s.data
+        ),
+        None,
+    )
+    flooders = (
+        sustained_flooders(stats.data.get("endpoints") or [], ctx.cfg.flood) if stats else None
+    )
     analysis = ctx.analysis or {}
     d = decide(
         attack_type=a.attack_type.value,
@@ -335,6 +352,7 @@ async def decide_node(state: State) -> dict[str, Any]:
         protected=ctx.protected,
         threshold=threshold,
         degraded_reason=ctx.degraded_reason,
+        sustained_flooders=flooders,
     )
     ctx.decision = d
     for g in d.guardrails:

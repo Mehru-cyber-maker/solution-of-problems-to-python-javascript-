@@ -70,6 +70,16 @@ class EndpointStats(ToolModel):
     messages: int
     unsigned_commands: int
     known: bool = Field(description="a configured drone or GCS endpoint")
+    first_ts: float | None = Field(None, description="its first message in the window")
+    last_ts: float | None = Field(None, description="its last message in the window")
+    peak_per_s: int = Field(0, description="most messages it sent in one whole second")
+    flood_s: int = Field(
+        0,
+        description=(
+            "longest run of consecutive whole seconds in which it sent at least flood_rate_per_s "
+            "messages (ADR-0016)"
+        ),
+    )
 
 
 class TrafficStatsResult(ToolModel):
@@ -82,6 +92,10 @@ class TrafficStatsResult(ToolModel):
     by_type: dict[str, int]
     by_direction: dict[str, int]
     endpoints: list[EndpointStats] = Field(description="busiest first, at most 20")
+    flood_rate_per_s: float = Field(20.0, description="the flood rate flood_s is measured against")
+    flood_sustained_s: int = Field(
+        3, description="flood_s at or above this is a sustained flood (ADR-0016)"
+    )
 
 
 # ── run_anomaly_model ───────────────────────────────────────────────────────────

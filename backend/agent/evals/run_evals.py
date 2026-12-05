@@ -222,6 +222,7 @@ async def run_cases(
         state,
         models=BundleModelProvider(bundle_dir),
         feature_context=MlConfig(drones=2).feature_context(),
+        flood=cfg.flood,
     )
     agent = SentinelAgent(
         cfg=cfg,

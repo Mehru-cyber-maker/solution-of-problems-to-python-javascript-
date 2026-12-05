@@ -6,6 +6,9 @@ None of these checks read model text, so instructions injected into packets cann
 - ``block_sender`` stands only if the alert is an attack, its score reaches the threshold, the
   alert's evidence packets include a sender that is not a configured drone or GCS endpoint, and the
   citation checker has no unresolved problems. Otherwise it becomes ``monitor``.
+- For a ``flooding`` alert, ``block_sender`` also needs one of those outside senders to be a
+  *sustained* flooder, as measured by the traffic statistics (ADR-0016, ``agent.flood``): a short
+  burst stays ``monitor``.
 - ``dismiss`` stands only if every evidence packet comes from a configured endpoint (there is no
   outside sender to explain); otherwise it becomes ``monitor``. Dismissing stays a human action:
   the recommendation changes no alert status.
@@ -72,6 +75,7 @@ def decide(
     protected: frozenset[tuple[str, int]],
     threshold: float | None,
     degraded_reason: str | None = None,
+    sustained_flooders: frozenset[tuple[str, int]] | None = None,
 ) -> Decision:
     suspects = suspects_in(evidence, protected)
     d = Decision(action="monitor", model_recommendation=recommendation, suspects=suspects)
@@ -95,6 +99,15 @@ def decide(
             refusals.append("every evidence packet comes from a configured drone or GCS endpoint")
         if not checker_ok:
             refusals.append("the analysis has unresolved citation-checker problems")
+        if attack_type == "flooding" and suspects:
+            sustained = sustained_flooders or frozenset()
+            if not any((s.src_ip, s.src_port) in sustained for s in suspects):
+                refusals.append(
+                    "no outside sender in the evidence kept up the flood rate long enough: a "
+                    "short burst stays monitor (ADR-0016)"
+                    if sustained_flooders is not None
+                    else "no traffic statistics show a sustained flood (ADR-0016)"
+                )
         if refusals:
             d.guardrails.append("block_sender downgraded to monitor: " + "; ".join(refusals) + ".")
             return d

@@ -17,6 +17,7 @@ import numpy as np
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agent.flood import FloodPolicy, longest_flood_run
 from agent.tools.base import ToolContext, ToolError
 from agent.tools.models import BundleModelProvider, ModelProvider, ModelUnavailableError
 from agent.tools.report import default_title, render_report
@@ -70,9 +71,16 @@ _RANGE = (
 STATS_BY_ENDPOINT = text(
     "SELECT host(src_ip) AS ip, src_port, "
     "array_agg(DISTINCT sys_id ORDER BY sys_id) AS sys_ids, count(*) AS n, "
-    "count(*) FILTER (WHERE NOT signed AND msg_type = ANY(:cmds)) AS unsigned "
+    "count(*) FILTER (WHERE NOT signed AND msg_type = ANY(:cmds)) AS unsigned, "
+    "date_part('epoch', min(ts))::float8 AS first_ts, "
+    "date_part('epoch', max(ts))::float8 AS last_ts "
     + _RANGE
     + "GROUP BY src_ip, src_port ORDER BY n DESC, ip, src_port"
+)
+# Messages per endpoint per whole second of capture time (the flood measure, ADR-0016).
+STATS_PER_SECOND = text(
+    "SELECT host(src_ip) AS ip, src_port, floor(date_part('epoch', ts))::bigint AS sec, "
+    "count(*) AS n " + _RANGE + "GROUP BY src_ip, src_port, sec"
 )
 STATS_BY_TYPE = text(
     "SELECT msg_type, count(*) AS n " + _RANGE + "GROUP BY msg_type ORDER BY n DESC, msg_type"
@@ -89,8 +97,10 @@ class DbToolBackend:
         *,
         models: ModelProvider | None = None,
         feature_context: FeatureContext | None = None,
+        flood: FloodPolicy | None = None,
     ) -> None:
         self.state = state
+        self.flood = flood or FloodPolicy()
         self.models: ModelProvider = (
             models or state.model_provider or BundleModelProvider(state.cfg.ml_model_dir)
         )
@@ -186,8 +196,12 @@ class DbToolBackend:
             endpoints = (await db.execute(STATS_BY_ENDPOINT, params)).all()
             by_type = (await db.execute(STATS_BY_TYPE, params)).all()
             by_direction = (await db.execute(STATS_BY_DIRECTION, params)).all()
+            seconds = (await db.execute(STATS_PER_SECOND, params)).all()
         total = sum(int(r.n) for r in by_type)
         protected = self.protected_endpoints
+        per_second: dict[tuple[str, int], dict[int, int]] = {}
+        for r in seconds:
+            per_second.setdefault((r.ip, r.src_port), {})[int(r.sec)] = int(r.n)
         return TrafficStatsResult(
             since=since,
             until=until,
@@ -205,9 +219,17 @@ class DbToolBackend:
                     messages=int(r.n),
                     unsigned_commands=int(r.unsigned),
                     known=(r.ip, r.src_port) in protected,
+                    first_ts=r.first_ts,
+                    last_ts=r.last_ts,
+                    peak_per_s=max(per_second.get((r.ip, r.src_port), {}).values(), default=0),
+                    flood_s=longest_flood_run(
+                        per_second.get((r.ip, r.src_port), {}), self.flood.rate_per_s
+                    ),
                 )
                 for r in endpoints[:MAX_ENDPOINTS]
             ],
+            flood_rate_per_s=self.flood.rate_per_s,
+            flood_sustained_s=self.flood.sustained_s,
         )
 
     async def run_anomaly_model(self, args: RunAnomalyModelArgs, ctx: ToolContext) -> AnomalyResult:
