@@ -54,6 +54,9 @@ target-version = ["py311"]
 testpaths = ["tests"]
 addopts = "-q --strict-markers -m 'not load'"
 asyncio_mode = "auto"
+# A test still running after 300 s dumps every thread's stack, so a hang in CI shows where it is
+# (Phase 10; the job itself times out at 20 min).
+faulthandler_timeout = 300
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "live: needs real external services (opt-in)",

@@ -16,6 +16,9 @@ jobs:
   python:
     name: python (${{ matrix.service }})
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +78,9 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -100,6 +106,9 @@ jobs:
   web-e2e:
     needs: web
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -137,6 +146,9 @@ jobs:
   web-e2e-live:
     needs: web
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     services:
       postgres:
         image: timescale/timescaledb-ha:pg16
@@ -187,6 +199,9 @@ jobs:
   # a small model trained on the committed fixture (models are never committed).
   demo:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     services:
       postgres:
         image: timescale/timescaledb-ha:pg16
@@ -226,6 +241,9 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Validate docker-compose.yml
@@ -235,6 +253,9 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Requirements traceability (every FR/NFR has a phase and a test)
@@ -244,6 +265,9 @@ jobs:
 
   pre-commit:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 9 done. 9-2 (branch `phase-9-detection`): the detection fixes, a retrain on new
+- **Current phase:** Phase 10 done (branch `phase-10-demo`): `make demo` (local stack or PX4 SITL, presenter approval or `--auto`), the fallback video (`make demo-video`), `docs/demo-fallback.md`, `docs/architecture.md` (five Mermaid views, checked by `make check-docs`), `docs/report-outline.md`, `docs/viva.md`, and the CI hang guard. Still to do on your machine: rehearse the demo with PX4 SITL on the presenting laptop, and run the live-LLM eval with an API key. Phase 9 done. 9-2 (branch `phase-9-detection`): the detection fixes, a retrain on new
   training-only runs, and a full e2e that meets every target; before/after table in `docs/evaluation.md`. Next:
   Phase 10 (demo and report). Phase 9-1 done (branch `phase-9-review`: senior review in `docs/review.md`, dependency audit,
   secrets scan, 10 fixes). Phase 8d done: 8d-1 (branch `phase-8d-catalogue`: catalogue, `telemetry_physics` rule, `/api/components`, demo runner) and 8d-2 (branch `phase-8d-anatomy`: the `/anatomy` page), both in ADR-0015. Next: Phase 9 (improve). Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
@@ -27,10 +27,10 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 8c | Graph, alerts, agent panel, replay | ✅ Implemented — mock data: Playwright 42/42, Lighthouse 99/100 (ADR-0013). Real backend: Playwright 6/6 against the backend + Redis as local processes (ADR-0014). PCAP download with a real MinIO to check on the developer machine |
 | 8d | Drone Anatomy & Attack Surface | ✅ Implemented — catalogue, physics rule, components API, demo runner, `/anatomy` page (ADR-0015). Mock data: Playwright 49/49 (7 new), Lighthouse `/anatomy` 91 perf / 100 a11y. A real demo run and 60 fps on a real GPU to check on the developer machine |
 | 9 | Improve | ✅ 9-1: review (`docs/review.md`), `pip-audit` 37 → 0, secrets scan in pre-commit/CI, 10 fixes with tests. 9-2: D-1 to D-3 fixed, retrain on training-only hard-case runs (ADR-0016/0017/0018); full e2e `e2e-20261205T190444Z-a4dd` meets every target, including the Phase 7 misses. Live-LLM eval of `sentinel-v2` to run with an API key |
-| 10 | Demo and report | ☐ |
+| 10 | Demo and report | ✅ Implemented — `make demo` passes unattended here and in CI (`make demo-smoke`), and with the approval clicked in the live web UI; fallback video recorded; architecture, report outline and viva docs. A rehearsal with `--stack compose` + PX4 SITL on the presenting laptop is still to do |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, `docs/review.md`, ADR-0001…0018.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, `docs/demo-fallback.md`, `docs/architecture.md`, `docs/report-outline.md`, `docs/viva.md`, `docs/review.md`, ADR-0001…0018.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -1195,6 +1195,71 @@ Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hi
 - Results: web lint and type-check clean; unit tests 166 passed (4 new); Playwright `anatomy` + `a11y`
   15/15 on the mock build.
 
+## Phase 10 — Demo and report (2026-12-05, branch `phase-10-demo`)
+### What was built
+- **`make demo`** (`scripts/demo.sh` → `python -m e2e.demo`). A timed, 8-step script on the Phase 7 stack:
+  1. start the stack;
+  2. normal flight;
+  3. a `command_injection` run from the simulator;
+  4. the alert, with its measured latency;
+  5. the agent's steps and its pending approval;
+  6. the human approval;
+  7. the `block_sender` control, with the time until the sensor applied it;
+  8. the same attack sent again: dropped, while legitimate traffic keeps flowing.
+
+  Options:
+  - At step 6 the presenter approves in the web UI or presses Enter (a typed reason is used). `--auto` approves by itself.
+  - `--stack compose` drives docker compose with PX4 SITL.
+  - `--pace` pauses after each step for narration; `--hold` keeps the stack up.
+  - `make demo-reset` cleans up an interrupted run.
+
+  Demo attackers use their own port range (15900–15999), and each run picks a port with no active block, so the demo can be re-run straight away. The exit code is 0 only if every step happened.
+- **`make demo-smoke`** and the CI `demo` job. The job:
+  - lints and tests the e2e package, which CI did not run before;
+  - trains the mini model on the committed fixture;
+  - runs the demo unattended.
+- **`make -C web demo-web`**: the live web UI for the local stack on 127.0.0.1:3000. The API uses the same host
+  name, so the refresh cookie stays same-site.
+- **`make demo-video`** (`web/playwright.video.config.ts`, `web/e2e-video/demo.spec.ts`): a captioned 1280×720
+  walkthrough on mock data, about 45 s (landing → airspace → alert → agent → approval → block → anatomy). It is
+  written to `web/demo-video/sentinel-demo.webm`, which is not committed.
+- **`docs/demo-fallback.md`**: plans A (live), B (video) and C (mock UI), a timed 3-minute script with figures
+  from `docs/evaluation.md` only, a rehearsal checklist, and what to do when a step fails.
+- **`docs/architecture.md`**: context, containers, data flow, the alert → approval → block sequence, the agent
+  graph and deployment. All six Mermaid diagrams were rendered with Mermaid 11 in Chromium to check that they
+  parse. `scripts/check_architecture.py` (in `make check-docs` and the CI `docs` job) checks that the five views
+  are present and that every stream, path, ADR and port named exists. It caught all six of a set of injected mistakes.
+- **`docs/report-outline.md`** (chapters mapped to the repository evidence) and **`docs/viva.md`** (10 questions,
+  with measured figures, including the targets that were missed and what is not yet measured).
+- **CI hang guard**: `timeout-minutes: 20` on all 8 jobs (the slowest takes about 5 min), and
+  `faulthandler_timeout = 300` in the backend's pytest settings, so a hung test dumps its stacks.
+
+### Bugs found and fixed
+- In UI mode, the "approval → control" time was measured from when the script noticed the approval. It now uses the
+  backend's `decided_at`.
+- Sensor metric names in the first draft (`sensor_messages_total`) did not exist. They are now `sensor_published_total`
+  and `sensor_control_applied_total`, as in the e2e harness.
+- The mock data's command-injection alerts come from a rule and have no SHAP bars, so the video waited forever.
+  It now shows the evidence packets, and the SHAP bars only when they exist.
+- One sequence-diagram line had a `;`, which Mermaid reads as a statement break. The checker now flags this.
+
+### Results (cloud container)
+| Check | Result |
+|---|---|
+| `make demo ARGS="--auto"` (local stack, `models/current`) | passed in 28 s: 0 alerts in normal flight; alert 3 ms after the label start (rule); agent request with the checker passed; block applied 31 ms after approval; 21/21 re-sent frames dropped, 0 delivered, 428 legitimate frames delivered meanwhile |
+| `make demo-smoke` (mini model, as in CI) | passed: 16/16 re-sent frames dropped, 0 delivered |
+| Presenter mode, Enter on a terminal | passed: approved with the typed reason |
+| Presenter mode, approval clicked in the live web UI (`make -C web demo-web`, Playwright) | passed: "Approved. 127.0.0.1:15900 · sys_id 40 is blocked", the block applied 30 ms later, 11/11 re-sent frames dropped |
+| `make demo-video` | passed: 44.9 s webm, frames checked |
+| `make check-docs` | requirements OK; architecture OK (6 diagrams) |
+| Lint (`make lint`, web lint and type-check, pre-commit) | clean |
+| Tests | common 181, sensor 66, attacks 128, ml 120, e2e 47 (16 new), backend 339 + 1 skipped (TimescaleDB-only), coverage 95 %; web unit 166 |
+
+### Not verified here
+- `make demo ARGS="--stack compose"` with Docker and real PX4 SITL. The container has neither. Rehearse on the presenting laptop (`docs/demo-fallback.md`).
+- The live-LLM eval (M-9) and a live-LLM demo. Both need an API key; the demo uses the offline reference analyst.
+- The CI `demo` job and the hang guard. They run on GitHub with this PR.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -1227,7 +1292,13 @@ Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hi
     `docker compose up` (MinIO), and the live UI through the compose web container.
 16. ~~Phase 8d — Drone Anatomy~~ — done (see above).
 17. ~~Phase 9-2~~ — done (see above). With an API key: `make -C backend eval-live` against `sentinel-v2`.
-    Then Phase 10 (demo script, architecture diagrams, report outline, viva questions). The approved 9-2 plan was: a fast-path rule for replay plus a `first_malicious` label point; the `spoofed_sysid`
+    ~~Then Phase 10~~ — done (see above). The approved 9-2 plan was: a fast-path rule for replay plus a `first_malicious` label point; the `spoofed_sysid`
     typing fix; the 3 physics residuals as features; new training runs for the hard cases, with the held-out test
     runs untouched; thresholds tuned on the validation split; ADR-0016 (block a sustained flood after approval)
     plus eval cases; a full `make e2e`; a before/after table in `docs/evaluation.md`.
+18. Phase 10, on your machine (presenting laptop):
+    - start PX4 SITL and the compose stack;
+    - run `make demo ARGS="--stack compose --auto"` twice;
+    - record `make demo-video` there;
+    - work through `docs/demo-fallback.md` "Before the day".
+19. Write the report from `docs/report-outline.md`: the literature review needs sources you have read yourself. Rehearse `docs/viva.md`.
