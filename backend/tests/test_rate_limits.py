@@ -111,8 +111,8 @@ async def test_failed_logins_are_limited_per_account_from_any_address(
         wrong = {"email": users.admin_email.upper(), "password": "not the password at all"}
         right = {"email": users.admin_email, "password": PASSWORD}
 
-        async def from_ip(ip: str, body: dict[str, str]) -> httpx.Response:
-            t = httpx.ASGITransport(app=api.app, client=(ip, 40000))
+        async def from_ip(ip: str, body: dict[str, str], app: object = api.app) -> httpx.Response:
+            t = httpx.ASGITransport(app=app, client=(ip, 40000))  # type: ignore[arg-type]
             async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
                 return await c.post("/api/auth/login", json=body)
 

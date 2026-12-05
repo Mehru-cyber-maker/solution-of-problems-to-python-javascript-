@@ -170,10 +170,11 @@ class AlertTrigger(StreamConsumer):
     def __init__(self, service: AgentService) -> None:
         super().__init__(service.state, streams.ALERTS, Alert, self._handle, group=TRIGGER_GROUP)
         self.service = service
-        self._new: list[tuple[uuid.UUID, uuid.UUID]] = []
+        # alert_id -> run_id of the runs inserted during this run_once; only those whose entry was
+        # committed are started (a rolled-back batch or a dead-lettered entry starts nothing).
+        self._new: dict[uuid.UUID, uuid.UUID] = {}
 
     async def _handle(self, db: Any, entries: Sequence[Entry]) -> None:
-        self._new = []  # a rolled-back batch is retried: forget what it scheduled
         store = self.service.store
         for _sid, alert in entries:
             a: Alert = alert
@@ -201,13 +202,16 @@ class AlertTrigger(StreamConsumer):
                 .returning(AgentRun.run_id)
             )
             if row.first() is not None:
-                self._new.append((run_id, a.alert_id))
+                self._new[a.alert_id] = run_id
 
-    async def run_once(self, *, pending: bool = False) -> int:
-        n = await super().run_once(pending=pending)
-        new, self._new = self._new, []
-        for run_id, alert_id in new:  # committed and acknowledged: start the runs
-            self.service.spawn_investigation(
-                alert_id, trigger="auto", requested_by=AUTO_ACTOR, run_id=run_id
-            )
+    async def run_once(self, *, pending: bool = False, isolate: bool = False) -> int:
+        self._new = {}
+        n = await super().run_once(pending=pending, isolate=isolate)
+        new, self._new = self._new, {}
+        committed = {alert.alert_id for _sid, alert in self.committed}
+        for alert_id, run_id in new.items():
+            if alert_id in committed:  # committed and acknowledged: start the run
+                self.service.spawn_investigation(
+                    alert_id, trigger="auto", requested_by=AUTO_ACTOR, run_id=run_id
+                )
         return n

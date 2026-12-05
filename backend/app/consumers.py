@@ -65,6 +65,9 @@ class StreamConsumer:
         self.handler = handler
         self.group = group or state.cfg.consumer_group
         self.consumer = state.cfg.consumer_name
+        # The entries the last run_once committed (dead-lettered ones excluded), for subclasses
+        # that act after the commit (the agent's alert trigger).
+        self.committed: list[Entry] = []
 
     async def ensure_group(self) -> None:
         try:
@@ -139,6 +142,7 @@ class StreamConsumer:
             count=cfg.consumer_batch,
             block=None if pending else cfg.consumer_block_ms,
         )
+        self.committed = []
         entries = [(_sid(i), f) for _s, batch in (resp or []) for i, f in batch if f]
         if not entries:
             return 0
@@ -160,6 +164,7 @@ class StreamConsumer:
             async with self.state.sessions() as db, db.begin():
                 await self.handler(db, valid)
         elapsed = time.perf_counter() - start
+        self.committed = valid
         await self.state.redis.xack(self.stream, self.group, *[sid for sid, _ in entries])
         self.state.metrics.persisted.labels(self.stream).inc(len(valid))
         self.state.metrics.persist_latency.labels(self.stream).observe(elapsed)
