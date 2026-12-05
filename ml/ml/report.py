@@ -121,6 +121,13 @@ def render(res: dict[str, Any], report_path: Path) -> str:
                 f"| M-5 | Fast-path p95, rule {label} ({r['runs']} runs) | < 200 ms | {_ms(r['p95_ms'])} ms "
                 f"| {_ok(r['p95_ms'] is not None and r['p95_ms'] < 200)} |"
             )
+    sig = res.get("fast_path", {}).get("replayed_command_from_signal")
+    if sig:
+        a(
+            f"| M-5 | Fast-path p95, rule (d), from the first repeated frame ({sig['runs']} runs) "
+            f"| < 200 ms | {_ms(sig['p95_ms'])} ms "
+            f"| {_ok(sig['p95_ms'] is not None and sig['p95_ms'] < 200)} |"
+        )
     if fast and not per_rule:
         a(
             f"| M-5 | Fast-path latency p95 (runs it detects) | < 200 ms | {_ms(fast['p95_ms'])} ms "
@@ -135,6 +142,13 @@ def render(res: dict[str, Any], report_path: Path) -> str:
         "Latency here is measured in data time: from the label `start` to the close of the first alerted "
         "1 s window (100 ms hop) or the first fast-path hit. Compute time per window is measured "
         "separately by `make -C ml bench` (NFR-4), and end-to-end latency across services in Phase 7."
+    )
+    a("")
+    a(
+        "Rule (d) (ADR-0017) can only fire at a replay's first repeated frame, which the replay "
+        "scenarios send 0.5-0.8 s after their label `start`. Its first row is measured from the "
+        "label `start`, like every other row; the second row is measured from the first repeated "
+        "frame in the recorded traffic. Neither replaces the other."
     )
     a("")
     a(

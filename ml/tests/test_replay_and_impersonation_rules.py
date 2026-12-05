@@ -6,6 +6,7 @@ replayed command until the classifier's window filled). ADR-0017.
 
 from __future__ import annotations
 
+import pytest
 from tests.conftest import MINI_CFG, msg
 
 from dronenet_common import AttackType
@@ -101,3 +102,36 @@ def test_heartbeat_impersonation_of_a_drone_is_spoofed_sysid() -> None:
         hits += r.check(msg(t + 0.1, sys_id=1, port=EVIL))
     assert hits
     assert hits[0].attack_type == AttackType.SPOOFED_SYSID
+
+
+def test_offline_rule_d_latency_is_also_measured_from_the_first_repeated_frame() -> None:
+    """ADR-0017: the evaluation reports rule (d) from the label start and from the first repeat."""
+    from ml.dataset import Interval
+    from ml.evaluate import fast_path_eval, replay_signal_starts
+
+    iv = Interval(
+        run_id="r1",
+        scenario_id="ds-replay-0-1",
+        attack_type="replay",
+        target=1,
+        attacker=("127.0.0.1", EVIL),
+        attacker_sys_id=255,
+        start=10.0,
+        end=14.0,
+        seed=1,
+        param_set=0,
+    )
+    frames = ["fd01" + f"{k:02x}" * 4 for k in range(3)]
+    sent = [(10.1, frames[0]), (10.2, frames[1]), (10.3, frames[2]), (10.9, frames[0])]
+    msgs = [
+        msg(t, sys_id=255, comp_id=190, port=EVIL, msg_type="COMMAND_LONG", raw_hex=h)
+        for t, h in sent
+    ]
+    starts = replay_signal_starts(msgs, [iv])
+    assert starts == {"r1": 10.9}
+    r = _rules()
+    hits = [h for m in msgs for h in r.check(m)]
+    out = fast_path_eval(hits, [iv], [], starts)
+    rule_d = out["per_rule"]["replayed_command"]
+    assert rule_d["p95_ms"] == pytest.approx(900, abs=2)  # from the label start
+    assert out["replayed_command_from_signal"]["p95_ms"] == pytest.approx(0, abs=2)
