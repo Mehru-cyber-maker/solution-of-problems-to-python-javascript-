@@ -452,6 +452,61 @@
         "title": "AlertStatusUpdate",
         "type": "object"
       },
+      "ApprovalDecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "mandatory; recorded in the audit log",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ApprovalDecisionIn",
+        "type": "object"
+      },
+      "ApprovalDecisionOut": {
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalOut"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ControlOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published": {
+            "default": false,
+            "description": "the control is on mav:control (false: queued, retried every few s)",
+            "title": "Published",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approval"
+        ],
+        "title": "ApprovalDecisionOut",
+        "type": "object"
+      },
       "ApprovalOut": {
         "properties": {
           "action": {
@@ -566,6 +621,94 @@
           "decided_at"
         ],
         "title": "ApprovalOut",
+        "type": "object"
+      },
+      "ApprovalRejectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_status": {
+            "default": "open",
+            "description": "where the alert goes once no other request for it is pending",
+            "enum": [
+              "open",
+              "dismissed"
+            ],
+            "title": "Alert Status",
+            "type": "string"
+          },
+          "reason": {
+            "description": "mandatory; recorded in the audit log",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ApprovalRejectIn",
+        "type": "object"
+      },
+      "ApprovalRequestIn": {
+        "additionalProperties": false,
+        "description": "An analyst or admin asks for the alert's evidence sender to be blocked.",
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "reason"
+        ],
+        "title": "ApprovalRequestIn",
+        "type": "object"
+      },
+      "ApprovalRequestOut": {
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalOut"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "pending_approval",
+              "already_pending"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/SenderTarget"
+          },
+          "target_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Evidence",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "detail",
+          "target",
+          "target_evidence",
+          "approval"
+        ],
+        "title": "ApprovalRequestOut",
         "type": "object"
       },
       "AttackType": {
@@ -688,6 +831,156 @@
           "data"
         ],
         "title": "AuditOut",
+        "type": "object"
+      },
+      "BlockActionOut": {
+        "properties": {
+          "block": {
+            "$ref": "#/components/schemas/BlockOut"
+          },
+          "control": {
+            "$ref": "#/components/schemas/ControlOut"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "block",
+          "control",
+          "published"
+        ],
+        "title": "BlockActionOut",
+        "type": "object"
+      },
+      "BlockOut": {
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/SenderTarget"
+          },
+          "renewals": {
+            "title": "Renewals",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "unblocked",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "approval_id",
+          "alert_id",
+          "match",
+          "status",
+          "created_at",
+          "expires_at",
+          "renewals",
+          "ended_at",
+          "ended_by",
+          "end_reason"
+        ],
+        "title": "BlockOut",
+        "type": "object"
+      },
+      "BlockRenewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "maximum": 10080.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "new lifetime from now; default: the blocks.ttl_min setting",
+            "title": "Minutes"
+          },
+          "reason": {
+            "description": "mandatory; recorded in the audit log",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "BlockRenewIn",
         "type": "object"
       },
       "ChatIn": {
@@ -818,6 +1111,18 @@
             "title": "Approval Id",
             "type": "string"
           },
+          "block_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
           "control_id": {
             "format": "uuid",
             "title": "Control Id",
@@ -830,6 +1135,17 @@
           "match": {
             "$ref": "#/components/schemas/SenderTarget"
           },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
           "stream_id": {
             "anyOf": [
               {
@@ -839,6 +1155,7 @@
                 "type": "null"
               }
             ],
+            "description": "null until the entry is on mav:control (outbox)",
             "title": "Stream Id"
           },
           "ts": {
@@ -1404,6 +1721,35 @@
         "title": "Page[AuditOut]",
         "type": "object"
       },
+      "Page_BlockOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BlockOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pass as ?cursor= to get the next page; null on the last page",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BlockOut]",
+        "type": "object"
+      },
       "Page_ControlOut_": {
         "properties": {
           "items": {
@@ -1775,6 +2121,27 @@
         "title": "SenderTarget",
         "type": "object"
       },
+      "SettingChange": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "new": {
+            "title": "New"
+          },
+          "old": {
+            "title": "Old"
+          }
+        },
+        "required": [
+          "key",
+          "old",
+          "new"
+        ],
+        "title": "SettingChange",
+        "type": "object"
+      },
       "SettingOut": {
         "properties": {
           "description": {
@@ -1784,6 +2151,16 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated_at": {
             "title": "Updated At",
@@ -1812,6 +2189,122 @@
           "updated_by"
         ],
         "title": "SettingOut",
+        "type": "object"
+      },
+      "SettingSchema": {
+        "properties": {
+          "consumer": {
+            "enum": [
+              "ml",
+              "approvals",
+              "agent"
+            ],
+            "title": "Consumer",
+            "type": "string"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "kind": {
+            "enum": [
+              "threshold",
+              "int",
+              "bool"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "nullable": {
+            "title": "Nullable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "nullable",
+          "minimum",
+          "maximum",
+          "default",
+          "consumer"
+        ],
+        "title": "SettingSchema",
+        "type": "object"
+      },
+      "SettingsPatch": {
+        "additionalProperties": false,
+        "description": "Change several settings at once (all or none); the reason is audited per key.",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": true,
+            "maxProperties": 50,
+            "minProperties": 1,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values",
+          "reason"
+        ],
+        "title": "SettingsPatch",
+        "type": "object"
+      },
+      "SettingsPatchOut": {
+        "properties": {
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "published": {
+            "description": "a detection-settings snapshot was written to mav:settings for the ML service",
+            "title": "Published",
+            "type": "boolean"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingOut"
+            },
+            "title": "Settings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "settings",
+          "published"
+        ],
+        "title": "SettingsPatchOut",
         "type": "object"
       },
       "TokenOut": {
@@ -2184,7 +2677,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Ask Sentinel (read-only tools, cited answers)",
+        "summary": "Ask Sentinel (read-only tools, cited answers; rate-limited per user)",
         "tags": [
           "agent"
         ]
@@ -2909,6 +3402,50 @@
         "tags": [
           "approvals"
         ]
+      },
+      "post": {
+        "operationId": "request_approval_api_approvals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request a block of the alert's evidence sender (analyst or admin; audited)",
+        "tags": [
+          "approvals"
+        ]
       }
     },
     "/api/approvals/{approval_id}": {
@@ -2954,6 +3491,122 @@
           }
         ],
         "summary": "One approval request",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/approvals/{approval_id}/approve": {
+      "post": {
+        "operationId": "approve_api_approvals__approval_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve a pending block (admin, reason required): writes mav:control",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/approvals/{approval_id}/reject": {
+      "post": {
+        "operationId": "reject_api_approvals__approval_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject a pending request (admin, reason required); nothing is blocked",
         "tags": [
           "approvals"
         ]
@@ -3171,7 +3824,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Log in with e-mail and password",
+        "summary": "Log in with e-mail and password (rate-limited per client IP)",
         "tags": [
           "auth"
         ]
@@ -3257,9 +3910,261 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Rotate the refresh token",
+        "summary": "Rotate the refresh token (rate-limited per client IP)",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/blocks": {
+      "get": {
+        "operationId": "list_blocks_api_blocks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(active|unblocked|expired)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "description": "page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "page size",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BlockOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Blocks, newest first (filter: status)",
+        "tags": [
+          "blocks"
+        ]
+      }
+    },
+    "/api/blocks/{block_id}": {
+      "get": {
+        "operationId": "get_block_api_blocks__block_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "One block",
+        "tags": [
+          "blocks"
+        ]
+      }
+    },
+    "/api/blocks/{block_id}/renew": {
+      "post": {
+        "operationId": "renew_api_blocks__block_id__renew_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockRenewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Extend an active block (admin, reason required): writes block_sender",
+        "tags": [
+          "blocks"
+        ]
+      }
+    },
+    "/api/blocks/{block_id}/unblock": {
+      "post": {
+        "operationId": "unblock_api_blocks__block_id__unblock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unblock now (admin, reason required): writes unblock_sender",
+        "tags": [
+          "blocks"
         ]
       }
     },
@@ -3328,7 +4233,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Published mav:control entries",
+        "summary": "mav:control entries, newest first",
         "tags": [
           "controls"
         ]
@@ -4271,7 +5176,51 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Admin settings (read-only here)",
+        "summary": "Admin settings with their bounds",
+        "tags": [
+          "settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update_settings_api_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsPatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change settings (admin, reason required; audited; applied without a restart)",
         "tags": [
           "settings"
         ]
@@ -4637,11 +5586,15 @@
       "name": "incidents"
     },
     {
-      "description": "Requests for state-changing actions (decided in Phase 6)",
+      "description": "Block requests and admin decisions (reason required; four-eyes)",
       "name": "approvals"
     },
     {
-      "description": "mav:control entries published after approval",
+      "description": "Approved blocks: list, unblock and renew (admin)",
+      "name": "blocks"
+    },
+    {
+      "description": "mav:control entries (outbox) written by decisions",
       "name": "controls"
     },
     {
@@ -4653,7 +5606,7 @@
       "name": "reports"
     },
     {
-      "description": "Admin settings (read; editing in Phase 6)",
+      "description": "Admin settings: thresholds, rules, lifetimes, limits",
       "name": "settings"
     },
     {

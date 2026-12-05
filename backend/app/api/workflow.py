@@ -1,7 +1,6 @@
-"""Read access to approvals, controls, agent steps, reports, settings and the audit log.
+"""Read access to agent steps, reports and the audit log.
 
-Deciding approvals, publishing ``mav:control``, unblocking and editing settings are Phase 6; the
-tables exist now so the agent's ``block_sender`` tool can create pending approvals (Phase 4).
+Approvals, blocks and controls live in ``app.api.blocking``; settings in ``app.api.settings``.
 """
 
 from __future__ import annotations
@@ -14,82 +13,22 @@ from sqlalchemy import select
 
 from app.api.pagination import Cursor, Limit, next_cursor, paginate
 from app.api.schemas import (
-    ApprovalOut,
     AuditOut,
-    ControlOut,
     Page,
     ReportOut,
     ReportSummary,
-    SenderTarget,
-    SettingOut,
 )
 from app.api.traffic import Epoch
-from app.convert import agent_step_contract, approval_out, dt, report_out
-from app.db.models import AgentStepRow, Approval, AuditLog, ControlEntry, Report, Setting
+from app.convert import agent_step_contract, dt, report_out
+from app.db.models import AgentStepRow, AuditLog, Report
 from app.deps import Db, admin_router, analyst_router
 from dronenet_common import AgentStep
 
-approvals = analyst_router(prefix="/api/approvals", tags=["approvals"])
-controls = analyst_router(prefix="/api/controls", tags=["controls"])
 agent = analyst_router(prefix="/api/agent", tags=["agent"])
 reports = analyst_router(prefix="/api/reports", tags=["reports"])
-settings = analyst_router(prefix="/api/settings", tags=["settings"])
 audit_log = admin_router(prefix="/api/audit", tags=["audit"])
 
 MAX_RUN_STEPS = 2000
-
-
-@approvals.get("", response_model=Page[ApprovalOut], summary="Approval requests, newest first")
-async def list_approvals(
-    db: Db,
-    status_: Annotated[
-        str | None, Query(alias="status", pattern="^(pending|approved|rejected|expired)$")
-    ] = None,
-    alert_id: uuid.UUID | None = None,
-    limit: Limit = 50,
-    cursor: Cursor = None,
-) -> Page[ApprovalOut]:
-    stmt = select(Approval)
-    if status_ is not None:
-        stmt = stmt.where(Approval.status == status_)
-    if alert_id is not None:
-        stmt = stmt.where(Approval.alert_id == alert_id)
-    stmt = paginate(stmt, Approval.created_at, Approval.id, cursor, limit, uuid.UUID)
-    rows = list((await db.execute(stmt)).scalars())
-    kept, nxt = next_cursor(rows, limit, lambda r: r.created_at, lambda r: r.id)
-    return Page[ApprovalOut](items=[approval_out(r) for r in kept], next_cursor=nxt)
-
-
-@approvals.get("/{approval_id}", response_model=ApprovalOut, summary="One approval request")
-async def get_approval(approval_id: uuid.UUID, db: Db) -> ApprovalOut:
-    row = await db.get(Approval, approval_id)
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="approval not found")
-    return approval_out(row)
-
-
-@controls.get("", response_model=Page[ControlOut], summary="Published mav:control entries")
-async def list_controls(db: Db, limit: Limit = 50, cursor: Cursor = None) -> Page[ControlOut]:
-    stmt = paginate(
-        select(ControlEntry), ControlEntry.ts, ControlEntry.control_id, cursor, limit, uuid.UUID
-    )
-    rows = list((await db.execute(stmt)).scalars())
-    kept, nxt = next_cursor(rows, limit, lambda r: r.ts, lambda r: r.control_id)
-    return Page[ControlOut](
-        items=[
-            ControlOut(
-                control_id=r.control_id,
-                approval_id=r.approval_id,
-                action=r.action,  # type: ignore[arg-type]
-                match=SenderTarget(**r.match),
-                ts=r.ts.timestamp(),
-                expires_at=r.expires_at.timestamp(),
-                stream_id=r.stream_id,
-            )
-            for r in kept
-        ],
-        next_cursor=nxt,
-    )
 
 
 @agent.get(
@@ -139,21 +78,6 @@ async def get_report(report_id: uuid.UUID, db: Db) -> ReportOut:
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="report not found")
     return report_out(r)
-
-
-@settings.get("", response_model=list[SettingOut], summary="Admin settings (read-only here)")
-async def list_settings(db: Db) -> list[SettingOut]:
-    rows = (await db.execute(select(Setting).order_by(Setting.key))).scalars()
-    return [
-        SettingOut(
-            key=s.key,
-            value=s.value,
-            description=s.description,
-            updated_at=s.updated_at.timestamp(),
-            updated_by=s.updated_by,
-        )
-        for s in rows
-    ]
 
 
 @audit_log.get("", response_model=Page[AuditOut], summary="Audit log, newest first (admin)")

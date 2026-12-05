@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException, Request, Response, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 
 from app import audit
@@ -26,6 +26,7 @@ from app.deps import (
     client_ip,
     public_router,
 )
+from app.ratelimit import limit
 from app.security import (
     Role,
     hash_password,
@@ -81,7 +82,12 @@ async def _issue(
     )
 
 
-@router.post("/login", response_model=TokenOut, summary="Log in with e-mail and password")
+@router.post(
+    "/login",
+    response_model=TokenOut,
+    summary="Log in with e-mail and password (rate-limited per client IP)",
+    dependencies=[Depends(limit("login"))],
+)
 async def login(body: LoginIn, request: Request, db: Db, state: State) -> TokenOut:
     now = _now(state)
     ip = client_ip(request)
@@ -125,7 +131,12 @@ async def login(body: LoginIn, request: Request, db: Db, state: State) -> TokenO
     return out
 
 
-@router.post("/refresh", response_model=TokenOut, summary="Rotate the refresh token")
+@router.post(
+    "/refresh",
+    response_model=TokenOut,
+    summary="Rotate the refresh token (rate-limited per client IP)",
+    dependencies=[Depends(limit("refresh"))],
+)
 async def refresh(body: RefreshIn, request: Request, db: Db, state: State) -> TokenOut:
     now = _now(state)
     row = (

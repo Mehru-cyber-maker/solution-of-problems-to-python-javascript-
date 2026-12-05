@@ -28,7 +28,12 @@ def test_stream_names_match_claude_md() -> None:
 
 def test_maxlen_caps() -> None:
     assert streams.MAXLEN[streams.MESSAGES] == 1_000_000
-    assert all(v == 100_000 for k, v in streams.MAXLEN.items() if k != streams.MESSAGES)
+    assert streams.MAXLEN[streams.SETTINGS] == 1_000  # snapshots: only the latest matters
+    assert all(
+        v == 100_000
+        for k, v in streams.MAXLEN.items()
+        if k not in (streams.MESSAGES, streams.SETTINGS)
+    )
     assert set(streams.MAXLEN) == set(streams.STREAM_MODELS)
 
 

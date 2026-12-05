@@ -35,7 +35,9 @@ jobs:
           # ml's harness test regenerates the synthetic fixture with the attack generators + sensor decoder
           if [ "${{ matrix.service }}" = "ml" ]; then pip install -e sensor -e attacks; fi
           # the agent's run_anomaly_model tool imports the ml package as a library (Phase 4)
-          if [ "${{ matrix.service }}" = "backend" ]; then pip install -e ml; fi
+          # the acceptance tests (tests/integration/test_block_flow.py, test_full_loop.py) run the
+          # real sensor proxy in-process (Phase 6)
+          if [ "${{ matrix.service }}" = "backend" ]; then pip install -e ml -e sensor; fi
       - name: Install redis-server (sensor and backend integration tests use a real local Redis)
         if: matrix.service == 'sensor' || matrix.service == 'backend'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server

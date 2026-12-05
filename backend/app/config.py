@@ -69,6 +69,15 @@ class BackendConfig:
     minio_presign_ttl_s: int = 300
     # Agent tool run_anomaly_model: the Phase 3c model bundle.
     ml_model_dir: str = "models/current"
+    # Approval sweep: expire approvals/blocks and retry the mav:control outbox (ADR-0008).
+    sweep_enabled: bool = True
+    sweep_interval_s: float = 5.0
+    # Rate limits per minute (NFR-16, app/ratelimit.py); 0 switches one off.
+    rate_limit_login_per_min: int = 5
+    rate_limit_refresh_per_min: int = 30
+    rate_limit_chat_per_min: int = 20
+    rate_limit_approvals_per_min: int = 30
+    rate_limit_settings_per_min: int = 30
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> BackendConfig:
@@ -103,6 +112,13 @@ class BackendConfig:
             minio_bucket_pcaps=get("MINIO_BUCKET_PCAPS", "pcaps"),
             minio_presign_ttl_s=int(get("MINIO_PRESIGN_TTL_S", "300")),
             ml_model_dir=get("ML_MODEL_DIR", "models/current"),
+            sweep_enabled=_bool(get("APPROVAL_SWEEP", "true")),
+            sweep_interval_s=float(get("APPROVAL_SWEEP_S", "5")),
+            rate_limit_login_per_min=int(get("RATE_LIMIT_LOGIN_PER_MIN", "5")),
+            rate_limit_refresh_per_min=int(get("RATE_LIMIT_REFRESH_PER_MIN", "30")),
+            rate_limit_chat_per_min=int(get("RATE_LIMIT_CHAT_PER_MIN", "20")),
+            rate_limit_approvals_per_min=int(get("RATE_LIMIT_APPROVALS_PER_MIN", "30")),
+            rate_limit_settings_per_min=int(get("RATE_LIMIT_SETTINGS_PER_MIN", "30")),
         )
         cfg.validate()
         return cfg
@@ -123,3 +139,14 @@ class BackendConfig:
             raise ConfigError("WS_BATCH_MS must be 10..1000")
         if self.minio_presign_ttl_s < 1 or self.minio_presign_ttl_s > 3600:
             raise ConfigError("MINIO_PRESIGN_TTL_S must be 1..3600 seconds (short-lived URLs)")
+        if not 0.5 <= self.sweep_interval_s <= 60:
+            raise ConfigError("APPROVAL_SWEEP_S must be 0.5..60 seconds")
+        limits = (
+            self.rate_limit_login_per_min,
+            self.rate_limit_refresh_per_min,
+            self.rate_limit_chat_per_min,
+            self.rate_limit_approvals_per_min,
+            self.rate_limit_settings_per_min,
+        )
+        if any(n < 0 for n in limits):
+            raise ConfigError("RATE_LIMIT_*_PER_MIN must be >= 0 (0 switches a limit off)")

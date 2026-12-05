@@ -131,6 +131,16 @@ INVALID: list[tuple[str, str, Callable[[dict[str, Any]], None]]] = [
     ("control", "action not in enum", setv("action", "delete_drone")),
     ("control", "match without src_port", delete("match.src_port")),
     ("control", "approval_id missing", delete("approval_id")),
+    # detection_settings
+    ("detection_settings", "threshold > 1", setv("xgb_threshold", 1.5)),
+    ("detection_settings", "threshold as string", setv("iforest_threshold", "0.6")),
+    ("detection_settings", "negative attack threshold", setv("attack_thresholds.replay", -0.1)),
+    ("detection_settings", "attack type missing", delete("attack_thresholds.flooding")),
+    ("detection_settings", "unknown attack type", setv("attack_thresholds.normal", 0.5)),
+    ("detection_settings", "rule switch as int", setv("rules.sysid_two_endpoints", 1)),
+    ("detection_settings", "unknown rule", setv("rules.new_rule", True)),
+    ("detection_settings", "rules missing", delete("rules")),
+    ("detection_settings", "xgb_threshold missing (snapshots are full)", delete("xgb_threshold")),
     # agent_step
     ("agent_step", "kind not in enum", setv("kind", "chat")),
     ("agent_step", "mode not in enum", setv("mode", "autonomous")),
@@ -319,3 +329,11 @@ def test_contracts_dir_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         assert contracts_dir() == CONTRACTS
     finally:
         contracts_dir.cache_clear()
+
+
+def test_detection_settings_cover_every_attack_type_but_normal() -> None:
+    from dronenet_common import AttackThresholds, AttackType
+
+    assert set(AttackThresholds.model_fields) == {t.value for t in AttackType} - {"normal"}
+    props = load_schema("detection_settings")["properties"]["attack_thresholds"]["properties"]
+    assert set(props) == set(AttackThresholds.model_fields)

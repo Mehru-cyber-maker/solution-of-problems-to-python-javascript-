@@ -75,5 +75,35 @@ class Metrics:
             registry=r,
         )
 
+        self.approvals = Counter(
+            "backend_approvals",
+            "Approval events (requested, approved, rejected, expired, refused)",
+            ["event"],
+            registry=r,
+        )
+        self.blocks = Counter(
+            "backend_blocks",
+            "Block events (created, unblocked, renewed, expired)",
+            ["event"],
+            registry=r,
+        )
+        self.controls_published = Counter(
+            "backend_controls_published", "Entries written to mav:control", ["action"], registry=r
+        )
+        self.control_publish_failures = Counter(
+            "backend_control_publish_failures",
+            "mav:control writes that failed (the control stays queued and is retried)",
+            registry=r,
+        )
+        self.controls_unpublished = Gauge(
+            "backend_controls_unpublished", "Controls waiting in the outbox", registry=r
+        )
+        self.settings_published = Counter(
+            "backend_settings_published", "Detection-settings snapshots written", registry=r
+        )
+        self.rate_limited = Counter(
+            "backend_rate_limited", "Requests refused with 429", ["limit"], registry=r
+        )
+
     def render(self) -> bytes:
         return generate_latest(self.registry)

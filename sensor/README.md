@@ -68,7 +68,7 @@ All settings are environment variables; every one is listed with its default in 
 | `SENSOR_LISTEN_BASE_PORT` / `SENSOR_GCS_SIDE_BASE_PORT` / `SENSOR_DRONE_BASE_PORT` | 14540 / 14560 / 14580 | port map (ADR-0003) |
 | `SENSOR_GCS_PORT` | 14550 | where the GCS listens |
 | `SENSOR_GCS_SYS_IDS` | 255 | sys_ids of the real GCS (feature extraction) |
-| `REDIS_URL` | `redis://localhost:6379/0` | streams |
+| `REDIS_URL` | `redis://localhost:6379/0` | streams; against the compose Redis connect as the `sensor` ACL user: `redis://sensor:<REDIS_SENSOR_PASSWORD>@…` (NFR-18). Without it Redis answers NOAUTH: the proxy keeps forwarding (fail-open) but publishes nothing |
 | `MINIO_*` | — | PCAP upload; upload is disabled when `MINIO_ROOT_USER` is empty |
 | `SENSOR_PCAP_ENABLED` | true | rolling PCAPs |
 

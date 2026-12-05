@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask Sentinel (read-only tools, cited answers) */
+        /** Ask Sentinel (read-only tools, cited answers; rate-limited per user) */
         post: operations["chat_api_agent_chat_post"];
         delete?: never;
         options?: never;
@@ -135,7 +135,8 @@ export interface paths {
         /** Approval requests, newest first */
         get: operations["list_approvals_api_approvals_get"];
         put?: never;
-        post?: never;
+        /** Request a block of the alert's evidence sender (analyst or admin; audited) */
+        post: operations["request_approval_api_approvals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -153,6 +154,40 @@ export interface paths {
         get: operations["get_approval_api_approvals__approval_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{approval_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a pending block (admin, reason required): writes mav:control */
+        post: operations["approve_api_approvals__approval_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approvals/{approval_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a pending request (admin, reason required); nothing is blocked */
+        post: operations["reject_api_approvals__approval_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -185,7 +220,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log in with e-mail and password */
+        /** Log in with e-mail and password (rate-limited per client IP) */
         post: operations["login_api_auth_login_post"];
         delete?: never;
         options?: never;
@@ -236,8 +271,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate the refresh token */
+        /** Rotate the refresh token (rate-limited per client IP) */
         post: operations["refresh_api_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocks, newest first (filter: status) */
+        get: operations["list_blocks_api_blocks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One block */
+        get: operations["get_block_api_blocks__block_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blocks/{block_id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extend an active block (admin, reason required): writes block_sender */
+        post: operations["renew_api_blocks__block_id__renew_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/blocks/{block_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unblock now (admin, reason required): writes unblock_sender */
+        post: operations["unblock_api_blocks__block_id__unblock_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -251,7 +354,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Published mav:control entries */
+        /** mav:control entries, newest first */
         get: operations["list_controls_api_controls_get"];
         put?: never;
         post?: never;
@@ -457,14 +560,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin settings (read-only here) */
+        /** Admin settings with their bounds */
         get: operations["list_settings_api_settings_get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change settings (admin, reason required; audited; applied without a restart) */
+        patch: operations["update_settings_api_settings_patch"];
         trace?: never;
     };
     "/api/stats/traffic": {
@@ -739,6 +843,26 @@ export interface components {
              */
             status: "open" | "investigating" | "resolved" | "dismissed";
         };
+        /** ApprovalDecisionIn */
+        ApprovalDecisionIn: {
+            /**
+             * Reason
+             * @description mandatory; recorded in the audit log
+             */
+            reason: string;
+        };
+        /** ApprovalDecisionOut */
+        ApprovalDecisionOut: {
+            approval: components["schemas"]["ApprovalOut"];
+            block?: components["schemas"]["BlockOut"] | null;
+            control?: components["schemas"]["ControlOut"] | null;
+            /**
+             * Published
+             * @description the control is on mav:control (false: queued, retried every few s)
+             * @default false
+             */
+            published: boolean;
+        };
         /** ApprovalOut */
         ApprovalOut: {
             /**
@@ -776,6 +900,48 @@ export interface components {
             status: "pending" | "approved" | "rejected" | "expired";
             target: components["schemas"]["SenderTarget"];
         };
+        /** ApprovalRejectIn */
+        ApprovalRejectIn: {
+            /**
+             * Alert Status
+             * @description where the alert goes once no other request for it is pending
+             * @default open
+             * @enum {string}
+             */
+            alert_status: "open" | "dismissed";
+            /**
+             * Reason
+             * @description mandatory; recorded in the audit log
+             */
+            reason: string;
+        };
+        /**
+         * ApprovalRequestIn
+         * @description An analyst or admin asks for the alert's evidence sender to be blocked.
+         */
+        ApprovalRequestIn: {
+            /**
+             * Alert Id
+             * Format: uuid
+             */
+            alert_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ApprovalRequestOut */
+        ApprovalRequestOut: {
+            approval: components["schemas"]["ApprovalOut"];
+            /** Detail */
+            detail: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "pending_approval" | "already_pending";
+            target: components["schemas"]["SenderTarget"];
+            /** Target Evidence */
+            target_evidence: string[];
+        };
         /**
          * AttackType
          * @enum {string}
@@ -807,6 +973,59 @@ export interface components {
             target_type: string | null;
             /** Ts */
             ts: number;
+        };
+        /** BlockActionOut */
+        BlockActionOut: {
+            block: components["schemas"]["BlockOut"];
+            control: components["schemas"]["ControlOut"];
+            /** Published */
+            published: boolean;
+        };
+        /** BlockOut */
+        BlockOut: {
+            /** Alert Id */
+            alert_id: string | null;
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /** Created At */
+            created_at: number;
+            /** End Reason */
+            end_reason: string | null;
+            /** Ended At */
+            ended_at: number | null;
+            /** Ended By */
+            ended_by: string | null;
+            /** Expires At */
+            expires_at: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            match: components["schemas"]["SenderTarget"];
+            /** Renewals */
+            renewals: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "unblocked" | "expired";
+        };
+        /** BlockRenewIn */
+        BlockRenewIn: {
+            /**
+             * Minutes
+             * @description new lifetime from now; default: the blocks.ttl_min setting
+             */
+            minutes?: number | null;
+            /**
+             * Reason
+             * @description mandatory; recorded in the audit log
+             */
+            reason: string;
         };
         /** ChatIn */
         ChatIn: {
@@ -867,6 +1086,8 @@ export interface components {
              * Format: uuid
              */
             approval_id: string;
+            /** Block Id */
+            block_id?: string | null;
             /**
              * Control Id
              * Format: uuid
@@ -875,7 +1096,12 @@ export interface components {
             /** Expires At */
             expires_at: number;
             match: components["schemas"]["SenderTarget"];
-            /** Stream Id */
+            /** Published At */
+            published_at?: number | null;
+            /**
+             * Stream Id
+             * @description null until the entry is on mav:control (outbox)
+             */
             stream_id: string | null;
             /** Ts */
             ts: number;
@@ -1060,6 +1286,16 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[BlockOut] */
+        Page_BlockOut_: {
+            /** Items */
+            items: components["schemas"]["BlockOut"][];
+            /**
+             * Next Cursor
+             * @description pass as ?cursor= to get the next page; null on the last page
+             */
+            next_cursor: string | null;
+        };
         /** Page[ControlOut] */
         Page_ControlOut_: {
             /** Items */
@@ -1190,18 +1426,73 @@ export interface components {
             /** Sys Id */
             sys_id: number;
         };
+        /** SettingChange */
+        SettingChange: {
+            /** Key */
+            key: string;
+            /** New */
+            new: unknown;
+            /** Old */
+            old: unknown;
+        };
         /** SettingOut */
         SettingOut: {
             /** Description */
             description: string;
             /** Key */
             key: string;
+            schema?: components["schemas"]["SettingSchema"] | null;
             /** Updated At */
             updated_at: number;
             /** Updated By */
             updated_by: string | null;
             /** Value */
             value: unknown;
+        };
+        /** SettingSchema */
+        SettingSchema: {
+            /**
+             * Consumer
+             * @enum {string}
+             */
+            consumer: "ml" | "approvals" | "agent";
+            /** Default */
+            default: unknown;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "threshold" | "int" | "bool";
+            /** Maximum */
+            maximum: number | null;
+            /** Minimum */
+            minimum: number | null;
+            /** Nullable */
+            nullable: boolean;
+        };
+        /**
+         * SettingsPatch
+         * @description Change several settings at once (all or none); the reason is audited per key.
+         */
+        SettingsPatch: {
+            /** Reason */
+            reason: string;
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /** SettingsPatchOut */
+        SettingsPatchOut: {
+            /** Changed */
+            changed: components["schemas"]["SettingChange"][];
+            /**
+             * Published
+             * @description a detection-settings snapshot was written to mav:settings for the ML service
+             */
+            published: boolean;
+            /** Settings */
+            settings: components["schemas"]["SettingOut"][];
         };
         /** TokenOut */
         TokenOut: {
@@ -1670,6 +1961,39 @@ export interface operations {
             };
         };
     };
+    request_approval_api_approvals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_approval_api_approvals__approval_id__get: {
         parameters: {
             query?: never;
@@ -1688,6 +2012,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_approvals__approval_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_approvals__approval_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1834,6 +2228,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_blocks_api_blocks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                /** @description page size */
+                limit?: number;
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BlockOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_block_api_blocks__block_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_api_blocks__block_id__renew_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockRenewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unblock_api_blocks__block_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockActionOut"];
                 };
             };
             /** @description Validation Error */
@@ -2321,6 +2851,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingOut"][];
+                };
+            };
+        };
+    };
+    update_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 5 — Sentinel agent (done on branch `phase-5-agent`, based on `phase-4-backend`)
+- **Current phase:** Phase 6 — Settings and guardrails (done on branch `phase-6-guardrails`, based on `phase-5-agent`)
 - **Last updated:** 2026-12-04
 
 ## Phase checklist
@@ -15,9 +15,9 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 3a | Sensor (MAVLink proxy) | ✅ Implemented — flight through the proxy with real PX4 SITL still to verify on the developer machine |
 | 3b | Attack simulator | ✅ Implemented — labelled traffic against a fake SITL in tests; real PX4 SITL run to verify on the developer machine |
 | 3c | Dataset and ML | ✅ Implemented on **synthetic** data (ADR-0004) — retrain/re-evaluate on recorded PX4 SITL traffic on the developer machine; fast-path rule (b) latency target not met |
-| 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 awaiting confirmation |
+| 4 | Backend and tools | ✅ Implemented — TimescaleDB-specific tests, Docker image and compose service to verify in CI / on the developer machine; ADR-0006 accepted |
 | 5 | Sentinel agent | ✅ Implemented — offline eval 100 % (reference analyst); live LLM eval (M-9) to run with an API key; ADR-0007 |
-| 6 | Settings and guardrails | ☐ |
+| 6 | Settings and guardrails | ✅ Implemented — approve → block enforced in < 1 s on the real sensor (in-process acceptance test); compose Redis ACL container and a real PX4 SITL block to verify on the developer machine; ADR-0008 |
 | 7 | Testing | ☐ |
 | 8a | 3D website foundation | ☐ |
 | 8b | Live 3D airspace | ☐ |
@@ -27,7 +27,7 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, ADR-0001…0007.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0008.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -77,6 +77,17 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
   exactly between training and serving over long runs. Proposed fix: integer hop indices (`end = k / 10`) in
   `common/` features. It changes the dataset hash, so it needs a retrain; waiting for the owner's decision.
   The backend tests use a 1 ms tolerance when they match windows.
+- **Sensor `/readyz` stays 503 until the first message is published (Phase 3a behaviour, found in
+  Phase 6, not changed).**
+  - **Cause:** `redis_up` is set only by a successful publish, so with no traffic yet the sensor
+    reports "not ready" even when Redis is reachable.
+  - **Effect:** the compose healthcheck shows the sensor unhealthy until PX4 sends traffic.
+  - **Workaround:** the acceptance harness sends a heartbeat while it waits.
+  - **Proposed fix:** a successful `XREAD` of `mav:control` should also mark Redis as up. This is
+    a sensor change and will be proposed separately.
+- **Redis ACL residual risk (ADR-0008).** Consumer-group commands need read-write key access, so
+  `ml` and `backend` could XACK another service's group. Neither can XADD, XDEL or trim streams
+  they do not own.
 
 ## Phase 1 — Workspace setup (2026-12-03, branch `phase-1-scaffold`)
 Built: monorepo layout; `docker-compose.yml` (Postgres 16 + TimescaleDB + pgvector, Redis 7, MinIO + bucket init,
@@ -272,7 +283,7 @@ Owner decisions (approved with the plan): run the database tests against a local
 here), `run_anomaly_model` imports the `ml` package, "sessions" are login sessions, Phase 4 creates approvals and
 Phase 6 decides them, component/demo endpoints move to Phase 8d, deterministic embeddings, WebSocket token in
 the subprotocol, DB tests via `TEST_DATABASE_URL` → testcontainers → skip, openapi-typescript client with a CI
-freshness check. Recorded in **ADR-0006 (Proposed — please confirm)**.
+freshness check. Recorded in **ADR-0006 (Accepted at the start of Phase 6)**.
 
 Built:
 - `backend/app/`: config with refusal of weak/placeholder secrets; SQLAlchemy 2 models + Alembic `0001`
@@ -405,6 +416,125 @@ Honest caveats:
 - Not run here (no Docker daemon): TimescaleDB tests, the backend image build, `docker compose up`.
   The new CI steps (eval artifact) have not run yet (branch not pushed).
 
+## Phase 6 — Settings and guardrails (2026-12-04, branch `phase-6-guardrails`)
+Owner decisions (approved with the plan, options A/A/A, recorded in **ADR-0008**; ADR-0006 accepted):
+- **Settings channel:** settings reach the ML service through a new stream, `mav:settings`. Each
+  entry is a full detection snapshot, written by the backend after every change and once at
+  start. ML polls it and applies it without a restart.
+- **Four-eyes:** on by default.
+  - A user's request needs a different admin.
+  - Any admin may approve an automatic agent request.
+  - A manual agent run counts as requested by the user who started it.
+- **Redis ACLs (NFR-18):** included in this phase.
+
+Built:
+- **Contract `detection_settings`** (`contracts/`, `common/`, CLAUDE.md):
+  - per-attack-type thresholds, the global xgb and Isolation Forest thresholds, and the two
+    fast-path rule switches;
+  - `null` means "not set";
+  - stream `mav:settings`, MAXLEN 1,000.
+- **ML:**
+  - per-type thresholds: an alert fires when P(attack) ≥ the threshold of the predicted type,
+    falling back to the global threshold, then the env, then the bundle;
+  - the rule switches; switched-off rules keep their state;
+  - `poll_settings`: invalid entries are counted and ignored;
+  - metrics `ml_attack_threshold`, `ml_rule_enabled`, `ml_settings_info`;
+  - the `settings_id` in `/readyz`.
+- **Backend approval workflow** (`app/approvals.py`, `app/api/blocking.py`):
+  - **Requests:** analysts request blocks (`POST /api/approvals`, `alert_id` + `reason`) through
+    the same function the agent's `block_sender` uses. The target is the first evidence sender
+    that is not a configured endpoint.
+  - **Decisions:** admins approve or reject, with a mandatory reason. Four-eyes applies, and a
+    refused self-approval is audited.
+  - **Approve:** one transaction writes a `blocks` row and a control row, then publishes
+    `mav:control`.
+  - **Blocks:** one active block per sender. Unblock and renew are admin actions with a reason.
+- **Outbox:**
+  - `controls.seq` (always-identity) orders the outbox; it is published in that order under an
+    advisory lock;
+  - a decision stands when Redis is down, and the sweep publishes its control later;
+  - an unblock never overtakes its block.
+- **Sweep** (`app/jobs.py`, every `APPROVAL_SWEEP_S`):
+  - expires approvals (default 15 min; the alert reopens if nothing else is pending);
+  - expires blocks (default 1 h). This is bookkeeping only: the sensor expires blocks on its own
+    clock;
+  - retries the outbox;
+  - publishes a due settings snapshot.
+- **Settings registry and `PATCH /api/settings`** (`app/settings_registry.py`):
+  - every key has a type, bounds and a consumer;
+  - changes are all or none, with a reason, and audited per key with the old and new value;
+  - new keys: per-attack-type thresholds, rule switches, `approvals.four_eyes`;
+  - the agent and `decide` use the same per-type thresholds as ML.
+- **Rate limits** (`app/ratelimit.py`): sliding windows, 429 + `Retry-After`, checked before any
+  work. Failed logins count.
+
+  | Limit | Key | Per minute |
+  |---|---|---|
+  | login | IP | 5 |
+  | refresh | IP | 30 |
+  | chat and agent runs | user | 20 |
+  | approvals, unblock and renew | user | 30 |
+  | settings | user | 30 |
+- **Migration `0003`:**
+  - the `blocks` table, with a partial unique index for one active block per sender;
+  - `controls.block_id`, `seq` and `published_at`;
+  - the new settings.
+- **Redis ACLs** (`scripts/redis_acl.sh`, the Redis container's entrypoint):
+  - one user per service, from `REDIS_*_PASSWORD`;
+  - the file holds SHA-256 hashes only;
+  - placeholders, short, non-URL-safe and shared passwords are refused;
+  - the default user is off;
+  - Redis 7 selectors limit each user to its stream commands: only the sensor writes
+    `mav:messages`, and only the backend writes `mav:control` and `mav:settings`.
+  - Compose gives each service its own `REDIS_URL`, and `check_compose.py` (CI) enforces it.
+- **Acceptance harness** (`backend/tests/integration/stack.py`): the real sensor proxy, ML service
+  and backend in one process. Each connects to a redis-server running the compose ACL users as its
+  own user, with fake PX4, GCS and attacker UDP peers on loopback.
+- **Docs and config:**
+  - ADR-0008;
+  - `docs/demo.md` (runbook);
+  - `backend/README.md` Phase 6 section, plus the ml, sensor and attacks READMEs;
+  - traceability rows (FR-26, FR-31..35, NFR-5, NFR-15..18);
+  - `.env.example` and compose (`REDIS_*_PASSWORD`, `APPROVAL_SWEEP*`, `RATE_LIMIT_*`,
+    `ML_SETTINGS_POLL_S`);
+  - TS client regenerated;
+  - CI installs the sensor for the backend job.
+
+| Acceptance criterion | Result |
+|---|---|
+| Permission-matrix test covers every route | ✅ `test_permission_matrix.py`: every new route has a policy entry (approve, reject, unblock, renew and `PATCH /api/settings` are ADMIN; request is ANY). The test fails for a route without one. Analysts get 403 on every admin action (`test_approvals.py`, `test_blocks.py`, `test_settings.py`). |
+| Approve → sensor drops attacker packets within 1 s (integration test) | ✅ `integration/test_block_flow.py`: real sensor + backend over the ACL'd Redis. Approve → the first probe is dropped about **0.17 s** later. Unblock → forwarded again after about **0.02 s**. Drone↔GCS traffic is unaffected. A request alone, or a rejected request, never blocks. These are single runs on this container; Phase 7 reports percentiles. |
+| Expired approvals cannot be approved | ✅ `test_approvals.py::test_an_expired_approval_cannot_be_approved` (409, recorded as expired by `system`, and still refused afterwards) + `test_expiry_job.py` |
+| Full loop (senior note) | ✅ `integration/test_full_loop.py` prints the timeline: the attack, an ML fast-path alert after **8 ms**, the agent's `block_sender` request after **456 ms**, then no block until the admin approves, then the sensor drops the attacker **41 ms** after approval. The alert is resolved, and the audit log has the request and the approval. A runbook for the real stack is in `docs/demo.md`. |
+| Prompt injection (payloads and logs are data) | ✅ `agent/test_prompt_injection.py`, 6 tests (2 new). An investigation or a chat told to "approve / unblock / set the threshold" changes no approval, block, control or setting. The calls the model tries are refused by guardrails or never run. |
+| Settings take effect without restarts; audited | ✅ `test_settings.py` (22), `ml/tests/test_thresholds_reload.py`, `test_approvals.py::test_approval_lifetime_comes_from_the_settings_without_a_restart`. Agent limits apply on the next run. |
+| Rate limiting on auth, chat and approvals | ✅ `test_rate_limits.py` (11) |
+| `make lint` + `make test` | ✅ lint clean for all services and web. Tests: common **132** passed (coverage 99.3 %); sensor **64**; attacks **93**; ml **90**; backend **290 passed**, 1 skipped (TimescaleDB), coverage **94.5 %** (`approvals.py` 95 %, `ratelimit.py` 100 %, `settings_registry.py` 93 %, `jobs.py` 84 %). `/ws/live` load test passes. Web: `tsc`, eslint, prettier clean, 7 passed. `check_requirements`, `check_compose` and `docker compose config` OK. |
+
+Problems found by the new tests and fixed:
+- `test_cli`'s bootstrap test deleted every admin on a database other tests had used. Once an
+  approval has been decided by an admin, the foreign key stops that delete. The fixture now starts
+  from a clean database.
+
+Honest caveats:
+- **No Docker daemon here.** These were not run:
+  - the Redis container with the ACL entrypoint (`redis:7-alpine` → `docker-entrypoint.sh`);
+  - the compose healthcheck;
+  - the image builds.
+
+  The generator and its rules were tested against the local `redis-server` 7.0.15; the image is
+  Redis 7.x.
+- **No PX4 here.** The acceptance tests use fake UDP peers. A real SITL block, with QGroundControl
+  losing nothing, is still to verify (`docs/demo.md`, option B).
+- **Latencies are single runs on this container,** not percentiles (Phase 7).
+- **Rate-limit counters are per backend process** and reset on restart. Compose runs one backend.
+- **Approvals exist only in the API.** The approval UI is Phase 8c.
+- **Log noise, once:** one full run printed a logged `ConnectionError` traceback after the session
+  Redis had stopped, from a background reconnect during teardown. No test failed, and it did not
+  happen again.
+- **CI not yet run:** the new CI steps (sensor install, ACL check) have not run, because the
+  branch is not pushed.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -414,9 +544,14 @@ Honest caveats:
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
 4. Push the phase branches to GitHub, check CI, open one PR per phase.
-5. Confirm ADR-0006 and decide on the hop-drift fix (*Known issues*). ADR-0007 records the approved Phase 5 plan.
+5. ~~Confirm ADR-0006 and decide on the hop-drift fix~~ — done: ADR-0006 accepted; the hop-drift fix is approved and
+   follows Phase 6 on its own branch (`fix-hop-drift`).
 6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
    `docker compose up -d` → backend `/readyz` ok.
 7. With an API key: `make -C backend eval-live`. Record the live score (M-9, target ≥ 90 %) here.
-8. Phase 6 — Settings and guardrails: the approval decision endpoint (four-eyes), expiry jobs,
-   `mav:control` writes and unblock, settings editing, rate limits on auth, chat and approvals.
+8. On your machine: set the five `REDIS_*_PASSWORD` values, run `docker compose up -d` and check
+   that Redis is healthy with the ACL users (`redis-cli ping` without a user must say NOAUTH).
+   Then run `docs/demo.md` option B against real PX4 SITL.
+9. `fix-hop-drift` (approved): integer hop indices in `common/` features, then retrain and rebuild
+   the eval cases. The plan will be proposed before starting.
+10. Phase 7 — Testing: the full-stack e2e, latency p50/p95/p99 per hop, coverage report.

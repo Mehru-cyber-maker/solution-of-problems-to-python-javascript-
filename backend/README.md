@@ -1,8 +1,10 @@
 # Backend: FastAPI API, stream consumers, `/ws/live` and the Sentinel agent
 
-**Status:** Phase 5 done: the API, persistence, live feed and agent tools (Phase 4), plus the
-Sentinel agent (LangGraph investigation and chat, ADR-0007). Approval decisions, `mav:control`,
-settings editing and rate limits follow in Phase 6 (ADR-0006).
+**Status:** Phase 6 done.
+- Phase 4: the API, persistence, live feed and agent tools.
+- Phase 5: the Sentinel agent (LangGraph investigation and chat, ADR-0007).
+- Phase 6 (ADR-0008): the approval workflow, blocks enforced through `mav:control`, live admin
+  settings (`mav:settings` for the ML service), rate limits and the backend's Redis ACL user.
 
 ## What is here
 | Path | What it does |
@@ -16,6 +18,11 @@ settings editing and rate limits follow in Phase 6 (ADR-0006).
 | `app/live.py` | `/ws/live`: one batch frame per 100 ms per client; slow clients lose `messages` (reported in `dropped`), never alerts or agent steps |
 | `app/pcaps.py` | PCAP list + pre-signed MinIO GET URLs (≤ 1 h, default 5 min), signed for the browser-reachable endpoint |
 | `app/embeddings.py` | Deterministic 384-dim hashing embeddings for incident similarity search |
+| `app/approvals.py` | The approval workflow: request (target from evidence), approve / reject, four-eyes, blocks, unblock / renew, expiry, the ordered `mav:control` outbox |
+| `app/jobs.py` | The sweep (`APPROVAL_SWEEP_S`): expire approvals and blocks, retry the outbox, publish a due settings snapshot |
+| `app/settings_registry.py`, `app/api/settings.py` | Every admin setting with type, bounds and consumer; validated all-or-none changes; the `mav:settings` snapshot |
+| `app/ratelimit.py` | Sliding-window rate limits (429 + `Retry-After`) on login, refresh, chat / agent runs, approvals, settings |
+| `app/migrations/versions/0003_*` | `blocks` (one active block per sender), `controls.seq` / `published_at` / `block_id`, the Phase 6 settings |
 | `agent/tools/` | The six agent tools behind `ToolBackend` (see below) |
 | `agent/graph.py`, `agent/chat.py` | The investigation and chat graphs (LangGraph) |
 | `agent/llm/` | `LlmClient`: Anthropic (default), Ollama (fallback), scripted (tests); fallback chain and request scrubbing |
@@ -34,7 +41,10 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
 | traffic | `GET /api/drones[/{id}]`, `GET /api/messages[/{stream_id}]` (filters, cursor), `GET /api/stats/traffic` |
 | alerts | `GET /api/alerts[/{id}]`, `GET /api/alerts/{id}/evidence`, `PATCH /api/alerts/{id}` (status + reason, audited) |
 | incidents | `GET/POST /api/incidents`, `GET /api/incidents/search?q=`, `GET/PATCH /api/incidents/{id}` |
-| workflow | `GET /api/approvals[/{id}]`, `GET /api/controls`, `GET /api/reports[/{id}]`, `GET /api/settings` |
+| approvals | `GET /api/approvals[/{id}]`, `POST /api/approvals` (request a block for an alert: `alert_id` + `reason`), `POST /api/approvals/{id}/approve` and `/reject` (admin, reason) |
+| blocks | `GET /api/blocks[/{id}]`, `POST /api/blocks/{id}/unblock` and `/renew` (admin, reason), `GET /api/controls` |
+| settings | `GET /api/settings` (values with type and bounds), `PATCH /api/settings` (admin, reason; several keys, all or none) |
+| reports | `GET /api/reports[/{id}]` |
 | agent | `GET /api/agent/runs[/{run_id}]` (filters: mode, status, alert, conversation), `GET /api/agent/runs/{run_id}/steps`, `POST /api/agent/runs` (investigate now, 202, audited), `POST /api/agent/chat` |
 | audit (admin) | `GET /api/audit` |
 | pcaps | `GET /api/pcaps`, `GET /api/pcaps/url?object_name=` (audited) |
@@ -45,14 +55,15 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
 `generate_report`. Arguments and results are strict Pydantic models that embed the data contracts.
 `call_tool(backend, name, args, ctx)` validates, runs and counts each call. Rules the code enforces:
 - **Only `block_sender` changes state**, and only by creating a *pending* approval (alert →
-  `awaiting_approval`, audited). It never writes `mav:control`; that is the Phase 6 approval endpoint.
+  `awaiting_approval`, audited). It uses the same code path as an analyst's request
+  (`app/approvals.request_block`) and never writes `mav:control`; only an admin's approval does.
 - **The block target comes from the alert's evidence packets**: the most frequent sender whose endpoint is
   not a configured drone/GCS endpoint (`SENSOR_*` variables). The model cannot pass a target (the
   arguments are `alert_id` and `reason` only, extra fields rejected). Known endpoints are never targets.
 - **Who acts comes from `ToolContext`** (`agent:<run_id>`), set by code, never by the model.
 - `run_anomaly_model` imports the `ml` package as a library and scores the window with the same features,
-  bundle and SHAP as the inference service. Thresholds come from the admin settings
-  (`detection.*_threshold`), otherwise from the bundle.
+  bundle and SHAP as the inference service. Thresholds: the admin settings (per attack type, then
+  global), then `ML_*_THRESHOLD`, then the bundle - the same precedence as the inference service.
 - `generate_report` renders deterministic Markdown that cites `msg:<id>`. The agent's text is quoted in its
   own section. The web UI must render reports without raw HTML.
 
@@ -82,6 +93,49 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
   - `LLM_PROVIDER=none` with `LLM_FALLBACK=none` gives deterministic reports only.
 - **Evals:** `make -C backend eval` (offline; writes `docs/evals/`) and `make -C backend eval-live`
   (real API calls). See `agent/evals/README.md`.
+
+### Approvals, blocks and settings (Phase 6, ADR-0008)
+- **Request:**
+  - an analyst asks for a block with `POST /api/approvals {alert_id, reason}`, or the agent asks
+    with `block_sender`;
+  - the target is the alert's first evidence sender that is not a configured drone or GCS
+    endpoint;
+  - one pending request per alert and target;
+  - the alert moves to `awaiting_approval`.
+- **Decide** (admin, reason required, audited):
+  - **approve** writes a `blocks` row and a `block_sender` control in one transaction, then
+    publishes `mav:control` (the sensor drops the sender within 1 s);
+  - **reject** leaves the traffic alone and moves the alert to `open` or `dismissed`.
+  - **Four-eyes** (`approvals.four_eyes`, on by default): a user's request needs a different
+    admin. A manual agent run counts as requested by the user who started it.
+- **Blocks:**
+  - one active block per sender;
+  - `unblock` publishes `unblock_sender`; `renew` publishes a later expiry.
+  - Approvals expire after `approvals.ttl_min` (15) and blocks after `blocks.ttl_min` (60). The
+    sensor enforces expiry on its own clock, so the backend's sweep only records it.
+- **Redis down:**
+  - a decision still stands, with `"published": false`;
+  - its control waits in the `controls` outbox, and the sweep sends queued controls in decision
+    order when Redis returns.
+- **Settings** (`PATCH /api/settings`): all or none, a reason, and one audit row per key with the
+  old and new value.
+  - Detection keys (global and per-attack-type thresholds, fast-path rule switches) are published
+    as a full snapshot to `mav:settings`. The ML service applies it within `ML_SETTINGS_POLL_S`.
+  - Agent limits and lifetimes apply on the next run or request.
+- **Rate limits** (per backend process, `RATE_LIMIT_*_PER_MIN`, 0 = off):
+
+  | Limit | Key | Per minute |
+  |---|---|---|
+  | login | IP | 5 |
+  | refresh | IP | 30 |
+  | chat and agent runs | user | 20 |
+  | approvals, unblock and renew | user | 30 |
+  | settings | user | 30 |
+
+  Over the limit the response is 429 with `Retry-After`.
+- **Redis:** the backend connects as ACL user `backend`
+  (`redis://backend:<REDIS_BACKEND_PASSWORD>@...`). It is the only service allowed to write
+  `mav:control` and `mav:settings` (`scripts/redis_acl.sh`).
 
 ## Run
 ```bash
@@ -113,6 +167,13 @@ make -C backend load PYTHON=$PWD/.venv/bin/python     # /ws/live at 1,000 msg/s 
   the agent tests use scripted LLMs (`agent/llm/scripted.py`) and faked Anthropic/Ollama clients.
 - `make -C backend eval` runs the offline eval set (needs `TEST_DATABASE_URL` or `EVAL_SERVER_URL`).
 - `tests/test_permission_matrix.py` fails when a route is added without an entry in its policy table.
+- **Phase 6 acceptance** (`tests/integration/test_block_flow.py`, `test_full_loop.py`):
+  - **Setup:** run the real sensor proxy, ML service and backend in one process, with fake PX4,
+    GCS and attacker UDP peers on loopback. Each service connects to a `redis-server` running the
+    compose ACL users as its own user.
+  - **Requirements:** the `sensor` and `ml` packages and `redis-server`.
+  - **Timelines:** add `-s` to see them.
+  - `tests/integration/test_redis_acl.py` checks the ACL permission matrix and the generator.
 
 ## Typed web client
 `make api-client` (repo root) exports the OpenAPI document to `web/src/lib/api/openapi.json` and generates

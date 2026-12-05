@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gzip
 import json
 import os
 import secrets
@@ -26,6 +27,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
@@ -40,6 +42,7 @@ from app.config import BackendConfig, TimescaleMode
 from app.db import migrate
 from app.main import create_app
 from app.security import hash_password
+from dronenet_common import MavMessage
 
 TABLES = (
     "refresh_tokens",
@@ -48,6 +51,7 @@ TABLES = (
     "reports",
     "agent_steps",
     "controls",
+    "blocks",
     "approvals",
     "incidents",
     "alerts",
@@ -55,9 +59,17 @@ TABLES = (
     "drones",
     "users",
 )
+MINI = Path(__file__).resolve().parents[2] / "fixtures" / "synth_mini"
 PASSWORD = "correct horse battery staple"  # noqa: S105 - test users only
 SECRET = "test-secret-" + "x" * 40
 T0 = 1_796_400_000.0  # 2026-12-04T15:20:00Z
+NO_RATE_LIMITS: dict[str, int] = {
+    "rate_limit_login_per_min": 0,
+    "rate_limit_refresh_per_min": 0,
+    "rate_limit_chat_per_min": 0,
+    "rate_limit_approvals_per_min": 0,
+    "rate_limit_settings_per_min": 0,
+}
 
 
 # ── PostgreSQL ──────────────────────────────────────────────────────────────────
@@ -129,9 +141,14 @@ def test_db(server_url: str) -> Iterator[TestDb]:
 
 
 def _default_settings() -> tuple[tuple[str, Any, str], ...]:
+    """The settings rows the migrations seed (0001 + 0003)."""
     import importlib
 
-    return importlib.import_module("app.migrations.versions.0001_initial").DEFAULT_SETTINGS  # type: ignore[no-any-return]
+    versions = "app.migrations.versions."
+    return (
+        *importlib.import_module(versions + "0001_initial").DEFAULT_SETTINGS,
+        *importlib.import_module(versions + "0003_blocks_and_settings").NEW_SETTINGS,
+    )
 
 
 @pytest.fixture
@@ -240,6 +257,9 @@ def cfg(db_clean: TestDb) -> BackendConfig:
         consumers_enabled=False,
         ws_enabled=False,
         timescale=TimescaleMode.REQUIRED if db_clean.timescale else TimescaleMode.OPTIONAL,
+        # Tests drive the sweep (app.jobs.sweep_once) and enable rate limits where they test them.
+        sweep_enabled=False,
+        **NO_RATE_LIMITS,
     )
 
 
@@ -271,6 +291,10 @@ async def make_api(cfg: BackendConfig, clock: FakeClock, **kwargs: Any) -> Async
     kwargs.setdefault("agent_cfg", TEST_AGENT_CFG)
     kwargs.setdefault("agent_llm", None)
     app = create_app(cfg, clock=clock, **kwargs)
+    # The configured system (never a block target): 2 drones + GCS, independent of SENSOR_* env.
+    from ml.config import MlConfig
+
+    app.state.sentinel.feature_context = MlConfig(drones=2).feature_context()
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -324,6 +348,13 @@ async def analyst_h(api: Api, users: Users) -> dict[str, str]:
     return await api.headers(users.analyst_email)
 
 
+@pytest.fixture
+async def admin2_h(api: Api, users: Users, pg: asyncpg.Connection) -> dict[str, str]:
+    """A second admin (four-eyes, concurrent changes)."""
+    await add_user(pg, "admin2@sentinel.test", "admin")
+    return await api.headers("admin2@sentinel.test")
+
+
 def with_cfg(cfg: BackendConfig, **changes: Any) -> BackendConfig:
     return replace(cfg, **changes)
 
@@ -349,3 +380,38 @@ async def running_server(app: Any) -> AsyncIterator[str]:
     finally:
         server.should_exit = True
         await asyncio.to_thread(thread.join, 15)
+
+
+# ── The mini dataset (agent tools, integration tests) ───────────────────────────────────────────
+@pytest.fixture(scope="session")
+def mini_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Train and save a small bundle (~3 s) with the same code the ml service uses."""
+    pytest.importorskip("ml.train", reason="the ml package is not installed")
+    from ml.config import MlConfig, disable_outbound_telemetry
+
+    disable_outbound_telemetry()
+    from ml.dataset import build_dataset
+    from ml.io import load_labels, load_messages
+    from ml.split import run_level_split
+    from ml.train import TrainOptions, train
+
+    dataset = build_dataset(
+        load_messages(MINI / "messages.jsonl.gz"),
+        load_labels(MINI / "labels.jsonl"),
+        MlConfig(drones=2).feature_context(),
+        source={"kind": "files", "synthetic": True},
+    )
+    bundle = train(
+        dataset,
+        run_level_split(dataset.frame),
+        TrainOptions(n_estimators=60),
+        now=1_764_720_000.0,
+    )
+    return bundle.save(tmp_path_factory.mktemp("model") / "current")
+
+
+@pytest.fixture(scope="session")
+def mini_entries() -> list[tuple[str, MavMessage]]:
+    with gzip.open(MINI / "messages.jsonl.gz", "rt", encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f]
+    return [(r["id"], MavMessage.model_validate(r["msg"])) for r in rows]
