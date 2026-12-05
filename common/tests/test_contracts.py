@@ -337,3 +337,21 @@ def test_detection_settings_cover_every_attack_type_but_normal() -> None:
     assert set(AttackThresholds.model_fields) == {t.value for t in AttackType} - {"normal"}
     props = load_schema("detection_settings")["properties"]["attack_thresholds"]["properties"]
     assert set(props) == set(AttackThresholds.model_fields)
+
+
+def test_label_first_malicious_ts_is_optional_and_left_out_when_unset() -> None:
+    """ADR-0017: start labels may say when the attack's signal begins; older labels stay valid."""
+    from dronenet_common import Label
+
+    data = example("label")
+    assert "first_malicious_ts" not in data  # an existing label: still valid, unchanged on output
+    assert "first_malicious_ts" not in Label.model_validate(data).to_json_dict()
+    timed = {**data, "first_malicious_ts": data["ts"] + 0.5}
+    validate("label", timed)
+    assert Label.model_validate(timed).to_json_dict()["first_malicious_ts"] == data["ts"] + 0.5
+    validate("label", {**data, "first_malicious_ts": None})
+    for bad in (-1.0, "soon"):
+        with pytest.raises(ValidationError):
+            validate("label", {**data, "first_malicious_ts": bad})
+        with pytest.raises(PydanticError):
+            Label.model_validate({**data, "first_malicious_ts": bad})

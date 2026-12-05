@@ -92,7 +92,11 @@ def test_prelude_then_attack_reaches_sitl_and_labels(redis, fast_clock, fake_sit
     assert stats.normal_packets > 0
     assert stats.attack_packets["command_injection"] > 0
     assert sitl.drain(), "the injected commands did not reach the fake SITL"
-    assert [lbl.phase.value for lbl in read_labels(redis)] == ["start", "end"]
+    labels = read_labels(redis)
+    assert [lbl.phase.value for lbl in labels] == ["start", "end"]
+    # an injection is malicious from its first frame, which is played at the start label's time
+    assert labels[0].first_malicious_ts is not None
+    assert labels[0].ts <= labels[0].first_malicious_ts < labels[1].ts
     assert stats.stopped_early is False
 
 

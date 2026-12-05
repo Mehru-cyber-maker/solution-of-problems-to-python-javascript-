@@ -105,6 +105,7 @@ class RunRecord:
     # filled from mav:labels after the run
     label_start: float | None = None
     label_end: float | None = None
+    label_first_malicious: float | None = None  # ADR-0017
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
