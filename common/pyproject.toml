@@ -11,6 +11,7 @@ dependencies = [
   "pydantic>=2.7,<3",
   "jsonschema>=4.23,<5",
   "referencing>=0.35",
+  "PyYAML>=6,<7",  # components.yaml (the Drone Anatomy catalogue)
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["dronenet_common*"]
+
+[tool.setuptools.package-data]
+dronenet_common = ["components.yaml"]
 
 [tool.black]
 line-length = 100

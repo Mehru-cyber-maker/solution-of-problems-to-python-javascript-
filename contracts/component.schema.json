@@ -23,6 +23,10 @@
       }
     },
     "role": { "type": "string", "minLength": 1 },
+    "hardware": {
+      "description": "Typical hardware for this component (optional, ADR-0015).",
+      "type": "array", "items": { "type": "string", "minLength": 1 }
+    },
     "mavlink_out": { "type": "array", "items": { "$ref": "#/$defs/mavlink_ref" } },
     "mavlink_in": { "type": "array", "items": { "$ref": "#/$defs/mavlink_ref" } },
     "px4_params": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
@@ -48,6 +52,10 @@
       "properties": {
         "threat_id": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$" },
         "name": { "type": "string", "minLength": 1 },
+        "background": {
+          "description": "Plain-language background shown in place of a demo, mainly for documented-only threats (optional, ADR-0015). Never commands or tooling.",
+          "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+        },
         "severity": { "$ref": "defs.schema.json#/$defs/severity" },
         "likelihood": { "$ref": "defs.schema.json#/$defs/likelihood" },
         "impact_tags": {
@@ -77,7 +85,11 @@
           "properties": {
             "features": { "type": "array", "items": { "type": "string" } },
             "rules": { "type": "array", "items": { "type": "string" } },
-            "models": { "type": "array", "items": { "type": "string" } }
+            "models": { "type": "array", "items": { "type": "string" } },
+            "summary": {
+              "description": "How the signal shows up, in words; ideas not implemented yet are marked as planned (optional, ADR-0015).",
+              "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+            }
           }
         },
         "mitigations": {
@@ -88,7 +100,11 @@
             "required": ["layer", "text"],
             "properties": {
               "layer": { "$ref": "defs.schema.json#/$defs/mitigation_layer" },
-              "text": { "type": "string", "minLength": 1 }
+              "text": { "type": "string", "minLength": 1 },
+              "active": {
+                "description": "true when this control is in place in this deployment (optional, default false; ADR-0015).",
+                "type": "boolean"
+              }
             }
           }
         },
