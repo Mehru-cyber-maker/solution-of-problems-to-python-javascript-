@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MavMessage",
+  "description": "Entry in Redis stream mav:messages: one decoded MAVLink frame seen by the sensor proxy. Its ID is the stream entry ID.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "ts", "src_ip", "src_port", "dst_port", "sys_id", "comp_id", "seq",
+    "msg_id", "msg_type", "length", "signed", "payload", "direction"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "ts": { "$ref": "defs.schema.json#/$defs/ts" },
+    "src_ip": { "$ref": "defs.schema.json#/$defs/ip" },
+    "src_port": { "$ref": "defs.schema.json#/$defs/port" },
+    "dst_port": { "$ref": "defs.schema.json#/$defs/port" },
+    "sys_id": { "$ref": "defs.schema.json#/$defs/mav_id" },
+    "comp_id": { "$ref": "defs.schema.json#/$defs/mav_id" },
+    "seq": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "msg_id": {
+      "description": "MAVLink message ID (24-bit in MAVLink 2).",
+      "type": "integer", "minimum": 0, "maximum": 16777215
+    },
+    "msg_type": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+    "length": { "description": "Payload length in bytes.", "type": "integer", "minimum": 0, "maximum": 255 },
+    "signed": { "type": "boolean" },
+    "payload": { "$ref": "defs.schema.json#/$defs/json_object" },
+    "direction": { "$ref": "defs.schema.json#/$defs/direction" },
+    "raw_hex": {
+      "description": "Optional whole frame as lowercase hex, for replay and forensics; null or absent when not captured.",
+      "anyOf": [{ "type": "string", "pattern": "^([0-9a-f]{2})+$" }, { "type": "null" }]
+    }
+  }
+}

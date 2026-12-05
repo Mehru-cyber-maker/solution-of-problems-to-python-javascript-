@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alert",
+  "description": "Entry in Redis stream mav:alerts, written by the ML inference service (or a fast-path rule).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "alert_id", "ts", "drone_id", "attack_type", "score", "evidence_msg_ids",
+    "shap_top_features", "model_version", "affected_components", "status"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "alert_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "ts": { "$ref": "defs.schema.json#/$defs/ts" },
+    "drone_id": { "$ref": "defs.schema.json#/$defs/mav_id" },
+    "attack_type": { "$ref": "defs.schema.json#/$defs/attack_type" },
+    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence_msg_ids": {
+      "description": "mav:messages stream IDs that triggered the alert. The block target is derived from these.",
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/stream_id" }
+    },
+    "shap_top_features": {
+      "description": "[feature_name, shap_value] pairs, most important first. Empty for rule-based alerts.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [{ "type": "string", "minLength": 1 }, { "type": "number" }],
+        "minItems": 2, "maxItems": 2, "items": false
+      }
+    },
+    "model_version": {
+      "description": "Model that produced the alert, e.g. xgb-2026-12-01-a1b2, or rule-<name> for fast-path rules.",
+      "type": "string", "minLength": 1
+    },
+    "affected_components": {
+      "description": "Component catalogue IDs (ADR-0002, docs/drone-anatomy.md §5).",
+      "type": "array", "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/component_id" }
+    },
+    "status": { "$ref": "defs.schema.json#/$defs/alert_status" }
+  }
+}

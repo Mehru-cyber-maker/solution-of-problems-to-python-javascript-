@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Component",
+  "description": "Entry of the component catalogue (common/dronenet_common/components.yaml) for the Drone Anatomy page. Spec: docs/drone-anatomy.md, ADR-0002.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "name", "mesh_node", "camera", "role", "mavlink_out", "mavlink_in",
+    "px4_params", "threats"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "id": { "$ref": "defs.schema.json#/$defs/component_id" },
+    "name": { "type": "string", "minLength": 1 },
+    "mesh_node": { "description": "Node name in the drone GLB model.", "type": "string", "minLength": 1 },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "target"],
+      "properties": {
+        "position": { "$ref": "#/$defs/vec3" },
+        "target": { "$ref": "#/$defs/vec3" }
+      }
+    },
+    "role": { "type": "string", "minLength": 1 },
+    "mavlink_out": { "type": "array", "items": { "$ref": "#/$defs/mavlink_ref" } },
+    "mavlink_in": { "type": "array", "items": { "$ref": "#/$defs/mavlink_ref" } },
+    "px4_params": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
+    "threats": { "type": "array", "items": { "$ref": "#/$defs/threat" } }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }],
+      "minItems": 3, "maxItems": 3, "items": false
+    },
+    "mavlink_ref": {
+      "description": "Message name with its ID, e.g. GPS_RAW_INT (24).",
+      "type": "string", "pattern": "^[A-Z0-9_]+ \\([0-9]+\\)$"
+    },
+    "threat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "threat_id", "name", "severity", "likelihood", "impact_tags", "attack_type", "simulated",
+        "scenario", "mavlink_messages", "detection", "mitigations", "references"
+      ],
+      "properties": {
+        "threat_id": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "severity": { "$ref": "defs.schema.json#/$defs/severity" },
+        "likelihood": { "$ref": "defs.schema.json#/$defs/likelihood" },
+        "impact_tags": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "defs.schema.json#/$defs/impact_tag" }
+        },
+        "attack_type": {
+          "description": "Simulated threats map to an attack type; documented-only threats have null.",
+          "anyOf": [{ "$ref": "defs.schema.json#/$defs/attack_type" }, { "type": "null" }]
+        },
+        "simulated": {
+          "description": "true = MAVLink-level, runnable in local SITL. false = documented only (RF/hardware/firmware).",
+          "type": "boolean"
+        },
+        "scenario": {
+          "description": "Predefined scenario file for simulated threats; null for documented-only threats.",
+          "anyOf": [
+            { "type": "string", "pattern": "^scenarios/[a-z0-9_]+\\.yaml$" },
+            { "type": "null" }
+          ]
+        },
+        "mavlink_messages": { "type": "array", "items": { "$ref": "#/$defs/mavlink_ref" } },
+        "detection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["features", "rules", "models"],
+          "properties": {
+            "features": { "type": "array", "items": { "type": "string" } },
+            "rules": { "type": "array", "items": { "type": "string" } },
+            "models": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "mitigations": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["layer", "text"],
+            "properties": {
+              "layer": { "$ref": "defs.schema.json#/$defs/mitigation_layer" },
+              "text": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "references": { "type": "array", "items": { "type": "string" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "simulated": { "const": false } } },
+          "then": { "properties": { "scenario": { "type": "null" }, "attack_type": { "type": "null" } } },
+          "else": {
+            "properties": {
+              "scenario": { "type": "string" },
+              "attack_type": { "not": { "anyOf": [{ "type": "null" }, { "const": "normal" }] } }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

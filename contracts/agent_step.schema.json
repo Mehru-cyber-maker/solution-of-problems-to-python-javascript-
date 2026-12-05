@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentStep",
+  "description": "Entry in Redis stream agent:steps: one step of a Sentinel agent run. Persisted to agent_steps and relayed on /ws/live.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "step_id", "run_id", "seq", "ts", "mode", "node", "kind", "summary", "data"],
+  "properties": {
+    "schema_version": { "$ref": "defs.schema.json#/$defs/schema_version" },
+    "step_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "run_id": { "$ref": "defs.schema.json#/$defs/uuid" },
+    "seq": { "description": "Step number within the run, from 0.", "type": "integer", "minimum": 0 },
+    "ts": { "$ref": "defs.schema.json#/$defs/ts" },
+    "mode": { "$ref": "defs.schema.json#/$defs/agent_mode" },
+    "node": { "description": "LangGraph node name.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "kind": { "$ref": "defs.schema.json#/$defs/agent_step_kind" },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "data": { "$ref": "defs.schema.json#/$defs/json_object" }
+  }
+}

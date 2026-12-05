@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "label_id": "a0b1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c4d",
+  "scenario_id": "inj-001",
+  "run_id": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
+  "attack_type": "replay",
+  "phase": "start",
+  "ts": 1732874399.9,
+  "target_sys_id": 1,
+  "attacker": { "ip": "127.0.0.1", "port": 14999, "sys_id": 42 },
+  "params": { "rate_hz": 50 }
+}

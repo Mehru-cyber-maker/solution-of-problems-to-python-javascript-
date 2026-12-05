@@ -1,0 +1,53 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+
+# Node / web
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+
+# ML artefacts and data (models > 50 MB and large captures never go in git)
+mlruns/
+mlartifacts/
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.pkl
+data/
+!fixtures/**
+
+# Captures: only small, curated fixtures are committed
+*.pcap
+*.pcapng
+*.tlog
+!fixtures/**/*.pcap
+!fixtures/**/*.tlog
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

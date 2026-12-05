@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "cmp_gnss",
+  "name": "GNSS receiver",
+  "mesh_node": "cmp_gnss",
+  "camera": { "position": [0.4, 0.6, 0.9], "target": [0, 0.2, 0] },
+  "role": "Provides position, velocity and time to the flight controller's estimator (EKF2).",
+  "mavlink_out": ["GPS_RAW_INT (24)"],
+  "mavlink_in": [],
+  "px4_params": [],
+  "threats": [
+    {
+      "threat_id": "T-GNSS-01",
+      "name": "Position telemetry tampering: false lat/lon/alt delivered to the GCS",
+      "severity": "II",
+      "likelihood": "B",
+      "impact_tags": ["navigation_integrity"],
+      "attack_type": "gps_tampering",
+      "simulated": true,
+      "scenario": "scenarios/gps_tampering.yaml",
+      "mavlink_messages": ["GLOBAL_POSITION_INT (33)", "GPS_RAW_INT (24)"],
+      "detection": { "features": ["implied_speed"], "rules": ["gps_physics"], "models": ["xgboost"] },
+      "mitigations": [{ "layer": "prevent", "text": "MAVLink 2 signing" }],
+      "references": ["MAVLink common message set"]
+    },
+    {
+      "threat_id": "T-GNSS-02",
+      "name": "Over-the-air GNSS spoofing (documented only)",
+      "severity": "I",
+      "likelihood": "C",
+      "impact_tags": ["navigation_integrity", "loss_of_control"],
+      "attack_type": null,
+      "simulated": false,
+      "scenario": null,
+      "mavlink_messages": [],
+      "detection": { "features": ["gps_imu_residual"], "rules": ["gps_physics"], "models": [] },
+      "mitigations": [{ "layer": "prevent", "text": "Multi-constellation receiver with spoofing detection" }],
+      "references": ["RTCA DO-326A"]
+    }
+  ]
+}
