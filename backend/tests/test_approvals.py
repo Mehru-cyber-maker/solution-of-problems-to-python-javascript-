@@ -105,6 +105,26 @@ async def test_a_request_is_idempotent_while_pending(
     assert await pg.fetchval("SELECT count(*) FROM approvals") == 1
 
 
+async def test_no_new_request_for_a_sender_that_is_already_blocked(
+    api: Api,
+    analyst_h: dict[str, str],
+    admin_h: dict[str, str],
+    pg: asyncpg.Connection,
+    redis: Any,
+) -> None:
+    """A blocked attacker keeps sending (the sensor still sees and drops it), so new alerts cite it.
+    They must not queue a request no admin could approve: the existing block is renewed instead."""
+    api.state.redis = redis
+    a = await pending(api, analyst_h, await seed_alert(api))
+    assert (await approve(api, admin_h, a["id"])).status_code == 200
+    later = await seed_alert(api)  # the same attacker, a new alert
+    r = await request_block(api, analyst_h, later.alert_id)
+    assert r.status_code == 409, r.text
+    assert "already blocked" in r.json()["detail"]
+    assert await pg.fetchval("SELECT count(*) FROM approvals") == 1
+    assert len(await audit_rows(pg, "approval.request")) == 1
+
+
 # ── mandatory reason, admin only ─────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("body", [{}, {"reason": ""}, {"reason": "  ok "}, {"reason": "x" * 501}])
 async def test_a_decision_needs_a_reason(

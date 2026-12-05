@@ -146,6 +146,15 @@ async def request_block(
     target_evidence = [
         r.msg_id for r in suspects if (str(r.src_ip), r.src_port, r.sys_id) == (ip_, port, sys_id)
     ]
+    active = await active_block_for(db, target)
+    if active is not None and active.expires_at.timestamp() > now:
+        # The sensor already drops this sender. A new request could never be approved (``approve``
+        # refuses it too); an admin renews the existing block instead.
+        return refused(
+            f"this sender is already blocked (block {active.id}, until "
+            f"{active.expires_at.isoformat()}); renew that block instead",
+            target,
+        )
     existing = (
         await db.execute(
             select(Approval)
