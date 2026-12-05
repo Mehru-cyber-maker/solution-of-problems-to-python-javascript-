@@ -31,7 +31,7 @@ from app.deps import (
     client_ip,
     public_router,
 )
-from app.ratelimit import limit
+from app.ratelimit import check_login_account, count_failed_login, limit
 from app.security import (
     Role,
     hash_password,
@@ -130,9 +130,11 @@ async def login(
 ) -> TokenOut:
     now = _now(state)
     ip = client_ip(request)
+    check_login_account(state, body.email)  # before any password work, from any address
     user = (await db.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
     ok = verify_password(user.password_hash if user else None, body.password)
     if not ok or user is None or not user.is_active:
+        count_failed_login(state, body.email)
         await audit.record(
             db,
             actor=body.email,

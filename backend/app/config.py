@@ -86,6 +86,7 @@ class BackendConfig:
     sweep_interval_s: float = 5.0
     # Rate limits per minute (NFR-16, app/ratelimit.py); 0 switches one off.
     rate_limit_login_per_min: int = 5
+    rate_limit_login_account_per_min: int = 10  # failed logins per e-mail, from any address
     rate_limit_refresh_per_min: int = 30
     rate_limit_chat_per_min: int = 20
     rate_limit_approvals_per_min: int = 30
@@ -134,6 +135,7 @@ class BackendConfig:
             sweep_enabled=_bool(get("APPROVAL_SWEEP", "true")),
             sweep_interval_s=float(get("APPROVAL_SWEEP_S", "5")),
             rate_limit_login_per_min=int(get("RATE_LIMIT_LOGIN_PER_MIN", "5")),
+            rate_limit_login_account_per_min=int(get("RATE_LIMIT_LOGIN_ACCOUNT_PER_MIN", "10")),
             rate_limit_refresh_per_min=int(get("RATE_LIMIT_REFRESH_PER_MIN", "30")),
             rate_limit_chat_per_min=int(get("RATE_LIMIT_CHAT_PER_MIN", "20")),
             rate_limit_approvals_per_min=int(get("RATE_LIMIT_APPROVALS_PER_MIN", "30")),
@@ -166,6 +168,7 @@ class BackendConfig:
             raise ConfigError("DEMO_TIMEOUT_S must be 10..600 seconds")
         limits = (
             self.rate_limit_login_per_min,
+            self.rate_limit_login_account_per_min,
             self.rate_limit_refresh_per_min,
             self.rate_limit_chat_per_min,
             self.rate_limit_approvals_per_min,
