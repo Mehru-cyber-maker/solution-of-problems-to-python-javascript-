@@ -21,6 +21,7 @@
 | `app/approvals.py` | The approval workflow: request (target from evidence), approve / reject, four-eyes, blocks, unblock / renew, expiry, the ordered `mav:control` outbox |
 | `app/jobs.py` | The sweep (`APPROVAL_SWEEP_S`): expire approvals and blocks, retry the outbox, publish a due settings snapshot |
 | `app/settings_registry.py`, `app/api/settings.py` | Every admin setting with type, bounds and consumer; validated all-or-none changes; the `mav:settings` snapshot |
+| `app/components.py`, `app/demo.py`, `app/api/components.py` | Drone Anatomy (ADR-0015): live component risk (`score × severity weight`), metrics and SHAP from the model bundle's evaluation, and the demo runner (`python -m attacks run` in a child process with an allow-listed environment) |
 | `app/ratelimit.py` | Sliding-window rate limits (429 + `Retry-After`) on login, refresh, chat / agent runs, approvals, settings |
 | `app/migrations/versions/0003_*` | `blocks` (one active block per sender), `controls.seq` / `published_at` / `block_id`, the Phase 6 settings |
 | `agent/tools/` | The six agent tools behind `ToolBackend` (see below) |
@@ -48,6 +49,8 @@ All `/api/*` routes need a bearer token; admin-only routes are marked. OpenAPI: 
 | agent | `GET /api/agent/runs[/{run_id}]` (filters: mode, status, alert, conversation), `GET /api/agent/runs/{run_id}/steps`, `POST /api/agent/runs` (investigate now, 202, audited), `POST /api/agent/chat` |
 | audit (admin) | `GET /api/audit` |
 | pcaps | `GET /api/pcaps`, `GET /api/pcaps/url?object_name=` (audited) |
+| components | `GET /api/components` (catalogue + live risk), `GET /api/components/{id}` (threats, live risk, detection metrics from `ML_MODEL_DIR/evaluation.json`, recent alerts), `GET /api/components/{id}/shap` (ADR-0015) |
+| demo (`DEMO_MODE=true` only, else 404) | `GET /api/demo/scenarios`, `GET /api/demo/runs/current`, `POST /api/demo/scenarios/{scenario_id}/run` (admin; catalogued scenarios only; one at a time; timeout; audited) |
 | live | `WS /ws/live`, subprotocols `["dronenet.v1", "bearer.<access token>"]` (ADR-0006); 4401 = token expired |
 
 ### Agent tools (`agent/tools/`, FR-42)

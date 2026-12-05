@@ -141,13 +141,14 @@ def test_db(server_url: str) -> Iterator[TestDb]:
 
 
 def _default_settings() -> tuple[tuple[str, Any, str], ...]:
-    """The settings rows the migrations seed (0001 + 0003)."""
+    """The settings rows the migrations seed (0001 + 0003 + 0004)."""
     import importlib
 
     versions = "app.migrations.versions."
     return (
         *importlib.import_module(versions + "0001_initial").DEFAULT_SETTINGS,
         *importlib.import_module(versions + "0003_blocks_and_settings").NEW_SETTINGS,
+        *importlib.import_module(versions + "0004_telemetry_physics_rule").NEW_SETTINGS,
     )
 
 

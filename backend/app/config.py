@@ -7,8 +7,9 @@ an access-token lifetime above 15 minutes (NFR-14).
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from os import environ
 
@@ -72,6 +73,13 @@ class BackendConfig:
     minio_presign_ttl_s: int = 300
     # Agent tool run_anomaly_model: the Phase 3c model bundle.
     ml_model_dir: str = "models/current"
+    # Drone Anatomy "Run demo" (ADR-0015): off unless DEMO_MODE=true; admin only; catalogued
+    # scenarios only, played by the attack simulator in a child process, one at a time.
+    demo_mode: bool = False
+    demo_repo_root: str = "."  # the directory holding scenarios/
+    demo_python: str = field(default_factory=lambda: sys.executable)
+    demo_timeout_s: float = 180.0  # the simulator caps a run at ATTACK_MAX_DURATION_S (120 s)
+    demo_redis_url: str = ""  # the simulator's own Redis user (labels); empty = its default
     # Approval sweep: expire approvals/blocks and retry the mav:control outbox (ADR-0008).
     sweep_enabled: bool = True
     sweep_interval_s: float = 5.0
@@ -116,6 +124,11 @@ class BackendConfig:
             minio_bucket_pcaps=get("MINIO_BUCKET_PCAPS", "pcaps"),
             minio_presign_ttl_s=int(get("MINIO_PRESIGN_TTL_S", "300")),
             ml_model_dir=get("ML_MODEL_DIR", "models/current"),
+            demo_mode=_bool(get("DEMO_MODE", "false")),
+            demo_repo_root=get("DEMO_REPO_ROOT", "."),
+            demo_python=get("DEMO_PYTHON") or sys.executable,
+            demo_timeout_s=float(get("DEMO_TIMEOUT_S", "180")),
+            demo_redis_url=get("DEMO_REDIS_URL"),
             sweep_enabled=_bool(get("APPROVAL_SWEEP", "true")),
             sweep_interval_s=float(get("APPROVAL_SWEEP_S", "5")),
             rate_limit_login_per_min=int(get("RATE_LIMIT_LOGIN_PER_MIN", "5")),
@@ -145,6 +158,8 @@ class BackendConfig:
             raise ConfigError("MINIO_PRESIGN_TTL_S must be 1..3600 seconds (short-lived URLs)")
         if not 0.5 <= self.sweep_interval_s <= 60:
             raise ConfigError("APPROVAL_SWEEP_S must be 0.5..60 seconds")
+        if not 10 <= self.demo_timeout_s <= 600:
+            raise ConfigError("DEMO_TIMEOUT_S must be 10..600 seconds")
         limits = (
             self.rate_limit_login_per_min,
             self.rate_limit_refresh_per_min,

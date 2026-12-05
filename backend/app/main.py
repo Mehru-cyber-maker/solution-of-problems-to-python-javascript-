@@ -52,6 +52,11 @@ TAGS = [
     {"name": "settings", "description": "Admin settings: thresholds, rules, lifetimes, limits"},
     {"name": "pcaps", "description": "Packet captures via short-lived pre-signed URLs"},
     {"name": "audit", "description": "Append-only audit log (admin)"},
+    {
+        "name": "components",
+        "description": "Drone Anatomy: component catalogue, live risk, metrics and SHAP",
+    },
+    {"name": "demo", "description": "Run a catalogued attack scenario (admin, DEMO_MODE only)"},
     {"name": "health", "description": "Health, readiness and Prometheus metrics"},
 ]
 
@@ -101,6 +106,8 @@ def create_app(
         finally:
             if state.agent is not None:
                 await state.agent.aclose()
+            if state.demo is not None:
+                await state.demo.aclose()
             for task in state.background:
                 task.cancel()
             await asyncio.gather(*state.background, return_exceptions=True)

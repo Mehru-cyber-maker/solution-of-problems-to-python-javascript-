@@ -38,7 +38,7 @@ Kind = Literal["threshold", "int", "bool"]
 Consumer = Literal["ml", "approvals", "agent"]
 
 ATTACK_TYPES: tuple[str, ...] = tuple(t.value for t in AttackType if t is not AttackType.NORMAL)
-RULES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints")
+RULES: tuple[str, ...] = ("unknown_sysid_command", "sysid_two_endpoints", "telemetry_physics")
 
 
 @dataclass(frozen=True)
@@ -121,6 +121,13 @@ DEFINITIONS: tuple[SettingDef, ...] = (
         "bool",
         True,
         "Fast-path rule: one sys_id seen from two endpoints, interleaved, alerts at once",
+        "ml",
+    ),
+    SettingDef(
+        "detection.rules.telemetry_physics",
+        "bool",
+        True,
+        "Fast-path rule: physically inconsistent telemetry (altitude, attitude, battery) alerts",
         "ml",
     ),
     SettingDef(

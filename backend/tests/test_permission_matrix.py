@@ -65,6 +65,12 @@ POLICY: dict[tuple[str, str], str] = {
     ("GET", "/api/pcaps"): ANY,
     ("GET", "/api/pcaps/url"): ANY,
     ("GET", "/api/audit"): ADMIN,
+    ("GET", "/api/components"): ANY,
+    ("GET", "/api/components/{component_id}"): ANY,
+    ("GET", "/api/components/{component_id}/shap"): ANY,
+    ("GET", "/api/demo/scenarios"): ANY,
+    ("GET", "/api/demo/runs/current"): ANY,
+    ("POST", "/api/demo/scenarios/{scenario_id}/run"): ADMIN,  # also needs DEMO_MODE=true
 }
 # WebSocket routes authenticate inside the handler (subprotocol token; tests/test_ws_live.py).
 WS_POLICY = {"/ws/live": ANY}
@@ -79,6 +85,8 @@ PARAMS = {
     "block_id": str(uuid.uuid4()),
     "run_id": str(uuid.uuid4()),
     "report_id": str(uuid.uuid4()),
+    "component_id": "cmp_gnss",
+    "scenario_id": "not-catalogued",  # access is checked before the catalogue: 404 for admins
 }
 QUERY = {
     "/api/incidents/search": {"q": "flooding"},
