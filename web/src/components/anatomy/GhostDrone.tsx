@@ -1,12 +1,16 @@
 "use client";
 
 import { evidenceEndpoints, ghostTrack, type GhostTrack } from "@/lib/anatomy/ghost";
+import { collectPages } from "@/lib/api/pages";
 import type { AlertOut } from "@/lib/api/sentinel";
 import { useApiData } from "@/lib/hooks/useApiData";
 
 /** Seconds of GPS fixes before and after the alert that the figure covers. */
 const BEFORE_S = 8;
 const AFTER_S = 4;
+/** The API's largest page, and a bound on the fixes drawn: a dense recording is paged, not cut silently (U-2). */
+const PAGE = 500;
+const MAX_FIXES = 5_000;
 const W = 320;
 const H = 200;
 const PAD = 18;
@@ -18,17 +22,22 @@ const PAD = 18;
  */
 export function GhostDrone({ alert, onClose }: { alert: AlertOut; onClose: () => void }) {
   const track = useApiData(`ghost:${alert.alert_id}`, async (api) => {
-    const [evidence, page] = await Promise.all([
+    const [evidence, fixes] = await Promise.all([
       api.alertEvidence(alert.alert_id),
-      api.listMessages({
-        drone_id: alert.drone_id,
-        msg_type: "GLOBAL_POSITION_INT",
-        since: alert.ts - BEFORE_S,
-        until: alert.ts + AFTER_S,
-        limit: 500,
-      }),
+      collectPages(
+        (cursor) =>
+          api.listMessages({
+            drone_id: alert.drone_id,
+            msg_type: "GLOBAL_POSITION_INT",
+            since: alert.ts - BEFORE_S,
+            until: alert.ts + AFTER_S,
+            limit: PAGE,
+            ...(cursor ? { cursor } : {}),
+          }),
+        MAX_FIXES,
+      ),
     ]);
-    return ghostTrack(page.items, evidenceEndpoints(evidence));
+    return { ...ghostTrack(fixes.items, evidenceEndpoints(evidence)), truncated: fixes.truncated };
   });
   return (
     <figure
@@ -60,7 +69,7 @@ export function GhostDrone({ alert, onClose }: { alert: AlertOut; onClose: () =>
   );
 }
 
-function Plot({ track }: { track: GhostTrack }) {
+function Plot({ track }: { track: GhostTrack & { truncated: boolean } }) {
   const all = [...track.reported, ...track.estimate];
   if (all.length < 2) {
     return (
@@ -166,6 +175,12 @@ function Plot({ track }: { track: GhostTrack }) {
           ? "no genuine fix to compare against."
           : `largest gap to the inertial estimate ${Math.round(track.maxGapM)} m.`}
       </p>
+      {track.truncated ? (
+        <p className="mt-1 text-xs text-warning" role="status" data-testid="ghost-truncated">
+          ⚠ Only the first {MAX_FIXES.toLocaleString("en")} fixes of this window are drawn; the
+          recording has more.
+        </p>
+      ) : null}
     </>
   );
 }

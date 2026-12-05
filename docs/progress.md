@@ -1181,6 +1181,20 @@ Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hi
 - The live-LLM eval of prompt `sentinel-v2` (`make -C backend eval-live`, M-9): it needs an API key.
 - Recorded PX4 SITL traffic: the hard cases and the e2e traffic are synthetic (ADR-0004, ADR-0018).
 
+## Phase 9 — U-1 and U-2 from the review (2026-12-05, branch `phase-9-ux-fixes`)
+- **U-1 (case-sensitive e-mail login) was not a defect.** A probe against the API confirmed it:
+  - creating `Mixed.Case@Sentinel.Test` stores `mixed.case@sentinel.test`;
+  - logging in as `mixed.case@SENTINEL.test` succeeds;
+  - creating `MIXED.case@sentinel.test` is refused as a duplicate (409).
+
+  The API's `Email` type has lower-cased every address since Phase 4, and existing tests cover it. The 9-1
+  review misread `auth.py`. `docs/review.md` now says so, with the evidence. No code or migration change.
+- **U-2 fixed.** The ghost drone used to fetch one page of at most 500 GPS fixes. It now follows the API's
+  cursor through `collectPages` (`web/src/lib/api/pages.ts`, 4 unit tests), up to 5,000 fixes. If the
+  window holds more, a visible note says so (`ghost-truncated`) instead of cutting silently.
+- Results: web lint and type-check clean; unit tests 166 passed (4 new); Playwright `anatomy` + `a11y`
+  15/15 on the mock build.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
