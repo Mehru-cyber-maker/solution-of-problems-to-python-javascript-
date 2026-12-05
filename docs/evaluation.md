@@ -8,7 +8,7 @@
 
 | Item | Value |
 |---|---|
-| Commit | `6ee614eeb795-dirty` |
+| Commit | `fe904bfbe5bd` |
 | MLflow run | `03055df8fc784cbcb91e1dc12f99668f` |
 | Model version | `xgb-2026-12-05-1ce0` (anomaly: `iforest-2026-12-05-1ce0`) |
 | Dataset hash | `d68948458cd40787f790e8bd4e80a1d5f5eef0fe8273790d7f0f9802bd3f808a` |
@@ -33,9 +33,12 @@ All metrics are on **held-out runs only** (run-level, time-aware split; FR-17). 
 | M-5 | Fast-path p95, rule (b) one sys_id, two endpoints (22 runs) | < 200 ms | 979 ms | ❌ not met |
 | M-5 | Fast-path p95, rule (c) telemetry physics (6 runs) | < 200 ms | 1 ms | ✅ met |
 | M-5 | Fast-path p95, rule (d) replayed command (6 runs) | < 200 ms | 801 ms | ❌ not met |
+| M-5 | Fast-path p95, rule (d), from the first repeated frame (6 runs) | < 200 ms | 0 ms | ✅ met |
 | M-6 | ML macro-F1 > baseline | higher | 0.980 vs 0.425 | ✅ met |
 
 Latency here is measured in data time: from the label `start` to the close of the first alerted 1 s window (100 ms hop) or the first fast-path hit. Compute time per window is measured separately by `make -C ml bench` (NFR-4), and end-to-end latency across services in Phase 7.
+
+Rule (d) (ADR-0017) can only fire at a replay's first repeated frame, which the replay scenarios send 0.5-0.8 s after their label `start`. Its first row is measured from the label `start`, like every other row; the second row is measured from the first repeated frame in the recorded traffic. Neither replaces the other.
 
 Fast-path rule (a) fires on the attacker's first command. Rule (b) needs the legitimate sender to transmit again after the intruder (interleaving), so its delay is bounded by that sender's rate - about 1 s when the impersonated sender is the GCS (1 Hz heartbeat).
 
@@ -151,7 +154,7 @@ Mean |SHAP| per feature on held-out windows (TreeSHAP, margin space); top 5 per 
 
 ![Global SHAP importance](img/eval/shap_global.png)
 
-_Evaluation took 290.8 s._
+_Evaluation took 284.9 s._
 
 <!-- e2e:begin -->
 
