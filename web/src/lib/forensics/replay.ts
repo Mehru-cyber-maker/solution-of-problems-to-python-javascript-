@@ -1,8 +1,8 @@
 /**
- * Forensics replay (FR-56): a recorded window of messages and alerts played back as `/ws/live` frames at
+ * Forensics replay (FR-55): a recorded window of messages and alerts played back as `/ws/live` frames at
  * 0.5×–8×, so the same airspace model and scene as the live page can show it. Times are epoch ms.
  */
-import type { Alert, DataSource, MessageEnvelope, WsFrame } from "@/lib/data/types";
+import type { AgentStep, Alert, DataSource, MessageEnvelope, WsFrame } from "@/lib/data/types";
 
 export const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -84,11 +84,13 @@ export interface ReplayOptions {
 
 /**
  * Frames of the window from the clock's current position on. Alerts are replayed as they were raised (status
- * `open`), so the attacker is flagged the way it was at the time, whatever happened to the alert later.
+ * `open`), so the attacker is flagged the way it was at the time, whatever happened to the alert later; agent
+ * steps arrive at the time they were taken.
  */
 export function createReplaySource(
   messages: readonly MessageEnvelope[],
   alerts: readonly Alert[],
+  steps: readonly AgentStep[],
   clock: ReplayClock,
   options: ReplayOptions = {},
 ): DataSource {
@@ -100,12 +102,14 @@ export function createReplaySource(
     });
   const msgAt = (m: MessageEnvelope) => m.msg.ts * 1000;
   const alertAt = (a: Alert) => a.ts * 1000;
+  const stepAt = (st: AgentStep) => st.ts * 1000;
   return {
     kind: "mock",
     start({ onFrame, onState }) {
       let last = clock.position();
       let mi = after(messages, last, msgAt);
       let ai = after(alerts, last, alertAt);
+      let si = after(steps, last, stepAt);
       let seq = 0;
       onState("open");
       const stop = every(() => {
@@ -113,16 +117,18 @@ export function createReplaySource(
         if (t <= last) return;
         const end = after(messages, t, msgAt);
         const aend = after(alerts, t, alertAt);
+        const send = after(steps, t, stepAt);
         const frame: WsFrame = {
           type: "batch",
           seq: seq++,
           messages: messages.slice(mi, end),
           alerts: alerts.slice(ai, aend).map((a) => ({ ...a, status: "open" })),
-          agent_steps: [],
+          agent_steps: steps.slice(si, send),
           dropped: 0,
         };
         mi = end;
         ai = aend;
+        si = send;
         last = t;
         onFrame(frame);
       }, REPLAY_FRAME_MS);

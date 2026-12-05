@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { ADMIN, signIn, watchErrors } from "./helpers";
 
-/** FR-56: replay a window around an alert in the airspace view, with speed control and alert markers. */
+/** FR-55: replay a window around an alert (messages, alerts and agent steps), with speed control and markers. */
 
 const hms = (s: string) => {
   const [h, m, sec] = s.split(":").map(Number);
@@ -44,6 +44,13 @@ test("plays, changes speed and seeks to an alert marker", async ({ page }) => {
   await expect
     .poll(async () => hms(at ?? "") - hms((await time.innerText()).slice(0, 8)))
     .toBeGreaterThanOrEqual(2);
+
+  // Playing past the alert brings in the agent's investigation steps as they were taken.
+  await expect(page.getByTestId("replay-steps")).toContainText("No investigation step yet");
+  await page.getByTestId("replay-play").click();
+  await expect(page.getByTestId("replay-steps").getByTestId("agent-timeline").first()).toBeVisible({
+    timeout: 10_000,
+  });
   expect(errors).toEqual([]);
 });
 

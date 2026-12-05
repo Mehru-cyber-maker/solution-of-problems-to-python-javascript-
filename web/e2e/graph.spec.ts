@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { ADMIN, signIn, watchErrors } from "./helpers";
 
-/** FR-55: the network graph flags the attacker in both views; the node list carries the same information. */
+/** FR-51: the network graph flags the attacker in both views; the node list carries the same information. */
 
 test("2D: the injection attacker is flagged with a shape and a label, and its detail links to the alerts", async ({
   page,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Alert, MessageEnvelope, WsFrame } from "@/lib/data/types";
+import type { AgentStep, Alert, MessageEnvelope, WsFrame } from "@/lib/data/types";
 
 import { ReplayClock, createReplaySource, density } from "./replay";
 
@@ -51,14 +51,15 @@ describe("replay clock", () => {
 });
 
 describe("replay source", () => {
-  it("emits each message and alert once, in order, and replays alerts as raised", () => {
+  it("emits each message, alert and agent step once, in order, and replays alerts as raised", () => {
     let real = 0;
     const clock = new ReplayClock(0, 10_000, () => real);
     const messages = [100, 200, 1_500, 3_000, 9_999].map(msg);
     const alert = { ts: 1.6, status: "resolved", alert_id: "a" } as Alert;
+    const steps = [1.7, 2.4].map((ts, seq) => ({ ts, seq, step_id: `s${seq}` }) as AgentStep);
     let tick = () => undefined as void;
     const frames: WsFrame[] = [];
-    const stop = createReplaySource(messages, [alert], clock, {
+    const stop = createReplaySource(messages, [alert], steps, clock, {
       every: (fn) => {
         tick = fn;
         return () => undefined;
@@ -73,6 +74,7 @@ describe("replay source", () => {
     stop();
     expect(frames.flatMap((f) => f.messages.map((m) => m.id))).toEqual(messages.map((m) => m.id));
     expect(frames.flatMap((f) => f.alerts)).toEqual([{ ...alert, status: "open" }]);
+    expect(frames.flatMap((f) => f.agent_steps.map((st) => st.step_id))).toEqual(["s0", "s1"]);
   });
 
   it("counts messages per bin", () => {

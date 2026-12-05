@@ -6,10 +6,12 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { toAlert } from "@/lib/alerts/view";
 import { ApiError, MAX_LIMIT, type SentinelApi } from "@/lib/api/sentinel";
 import { useApi } from "@/lib/data/LiveProvider";
-import type { MessageEnvelope } from "@/lib/data/types";
+import type { AgentStep, MessageEnvelope } from "@/lib/data/types";
 import { ReplayClock, SPEEDS, density, type Speed } from "@/lib/forensics/replay";
 import { useApiData } from "@/lib/hooks/useApiData";
 
+import { AgentTimeline } from "../agent/AgentTimeline";
+import { InspectorHost } from "../agent/Inspect";
 import { AirspaceView } from "../airspace/AirspaceView";
 import { LiveBackendPending } from "../shell/LiveBackendPending";
 import { Icon } from "../ui/Icon";
@@ -20,6 +22,8 @@ import { ReplayScope } from "./ReplayScope";
 const MAX_MESSAGES = 60_000;
 const LENGTHS = [30, 60, 120, 300] as const;
 const BINS = 120;
+/** Investigations replayed per window: the newest alerts' runs. */
+const MAX_RUNS = 20;
 
 const hms = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
@@ -44,17 +48,31 @@ async function loadWindow(api: SentinelApi, requested: Window) {
     cursor = page.next_cursor ?? undefined;
   } while (cursor && messages.length < MAX_MESSAGES);
   const alerts = await api.listAlerts({ since: w.start / 1000, until: w.end / 1000, limit: 500 });
+  // The investigations those alerts started, with the steps taken inside the window.
+  const runs = await Promise.all(
+    alerts.items
+      .slice(0, MAX_RUNS)
+      .map((a) => api.listRuns({ alert_id: a.alert_id, mode: "investigation", limit: 5 })),
+  );
+  const stepLists = await Promise.all(
+    runs.flatMap((page) => page.items).map((r) => api.runSteps(r.run_id)),
+  );
+  const steps: AgentStep[] = stepLists
+    .flat()
+    .filter((st) => st.ts * 1000 >= w.start && st.ts * 1000 <= w.end)
+    .sort((a, b) => a.ts - b.ts || a.seq - b.seq);
   return {
     window: w,
     // The API returns newest first; the replay needs time order.
     messages: messages.reverse(),
     alerts: alerts.items.map(toAlert).sort((a, b) => a.ts - b.ts),
+    steps,
     truncated: cursor !== undefined,
   };
 }
 
 /**
- * Forensics (FR-56): pick a window (around an alert, or the last minutes), scrub through it, and replay it in the
+ * Forensics (FR-55): pick a window (around an alert, or the last minutes), scrub through it, and replay it in the
  * 3D airspace at 0.5×–8× with the alerts marked on the timeline. The URL carries the alert or window, so a
  * replay can be linked from a report.
  */
@@ -130,7 +148,12 @@ export function ForensicsView() {
   const toggle = () => {
     if (!clock) return;
     if (clock.playing) clock.pause();
-    else clock.play();
+    else {
+      const before = clock.position();
+      clock.play();
+      // At the end, play starts over: rebuild the replayed model from the start, as after a seek.
+      if (clock.position() < before) setGen((g) => g + 1);
+    }
     setPlaying(clock.playing);
     setPos(clock.position());
   };
@@ -141,6 +164,15 @@ export function ForensicsView() {
 
   const alerts = data.data?.alerts ?? [];
   const shown = loaded ? Math.min(loaded.end, Math.max(loaded.start, scrub ?? pos)) : 0;
+  // The investigation steps taken up to the replay position, by run.
+  const runsSoFar = [
+    ...(data.data?.steps ?? [])
+      .filter((st) => st.ts * 1000 <= shown)
+      .reduce(
+        (m, st) => m.set(st.run_id, [...(m.get(st.run_id) ?? []), st]),
+        new Map<string, AgentStep[]>(),
+      ),
+  ];
   const pct = (ms: number) =>
     loaded ? ((ms - loaded.start) / (loaded.end - loaded.start)) * 100 : 0;
   const selectValue =
@@ -315,10 +347,41 @@ export function ForensicsView() {
           key={`${key}:${gen}`}
           messages={data.data.messages}
           alerts={data.data.alerts}
+          steps={data.data.steps}
           clock={clock}
         >
           <AirspaceView title="Replay" paused={!playing} className="lg:h-[72vh]" />
         </ReplayScope>
+      ) : null}
+
+      {data.data && !data.loading ? (
+        <InspectorHost>
+          <section
+            aria-labelledby="replay-steps-title"
+            className="glass flex flex-col gap-3 p-4"
+            data-testid="replay-steps"
+          >
+            <h2 id="replay-steps-title" className="font-display text-lg font-semibold">
+              Sentinel at this point
+            </h2>
+            {runsSoFar.length === 0 ? (
+              <p className="text-sm text-ink-muted">
+                No investigation step yet at {hms(shown)} UTC
+                {data.data.steps.length > 0
+                  ? `; ${data.data.steps.length} step(s) later in this window.`
+                  : "."}
+              </p>
+            ) : (
+              runsSoFar.map(([runId, steps]) => (
+                <AgentTimeline
+                  key={runId}
+                  steps={steps}
+                  label={`Investigation ${runId.slice(0, 8)} up to ${hms(shown)} UTC`}
+                />
+              ))
+            )}
+          </section>
+        </InspectorHost>
       ) : null}
     </div>
   );

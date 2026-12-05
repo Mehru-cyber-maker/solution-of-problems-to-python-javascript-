@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { ANALYST, signIn, watchErrors } from "./helpers";
 
-/** FR-57: reports render as Markdown without raw HTML, cite messages, and download as a PDF. */
+/** FR-51, FR-44: reports render as Markdown without raw HTML, cite messages, and download as a PDF. */
 
 test("renders a report with citations and downloads it as a PDF", async ({ page }) => {
   const errors = watchErrors(page);

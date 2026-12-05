@@ -1,5 +1,5 @@
 /**
- * The network graph's data (FR-55): who talks to whom, from the live airspace model (ADR-0012). The force
+ * The network graph's data (FR-51): who talks to whom, from the live airspace model (ADR-0012). The force
  * layout library adds positions to the node objects and swaps link endpoints for node objects, so the same
  * objects are kept between updates (the layout stays put) and a new data object is handed over only when the
  * set of nodes or links, or a node's flag, changes.

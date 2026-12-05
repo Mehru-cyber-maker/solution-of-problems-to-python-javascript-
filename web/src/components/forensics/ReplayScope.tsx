@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPipelineFeed, type FeedBatch } from "@/lib/airspace/feed";
 import { LiveContext, useApi } from "@/lib/data/LiveProvider";
 import { createLiveStore } from "@/lib/data/store";
-import type { Alert, MessageEnvelope } from "@/lib/data/types";
+import type { AgentStep, Alert, MessageEnvelope } from "@/lib/data/types";
 import { createReplaySource, type ReplayClock } from "@/lib/forensics/replay";
 
 type Listener = (b: FeedBatch) => void;
@@ -18,11 +18,13 @@ type Listener = (b: FeedBatch) => void;
 export function ReplayScope({
   messages,
   alerts,
+  steps,
   clock,
   children,
 }: {
   messages: readonly MessageEnvelope[];
   alerts: readonly Alert[];
+  steps: readonly AgentStep[];
   clock: ReplayClock;
   children: ReactNode;
 }) {
@@ -39,7 +41,7 @@ export function ReplayScope({
   useEffect(() => {
     const { ingestBatch, setConnection, reset } = store.getState();
     reset();
-    const feed = createPipelineFeed(createReplaySource(messages, alerts, clock));
+    const feed = createPipelineFeed(createReplaySource(messages, alerts, steps, clock));
     return feed.start({
       onBatch: (batch) => {
         ingestBatch(batch.frames, batch.model);
@@ -47,7 +49,7 @@ export function ReplayScope({
       },
       onState: setConnection,
     });
-  }, [store, listeners, messages, alerts, clock]);
+  }, [store, listeners, messages, alerts, steps, clock]);
 
   return (
     <LiveContext.Provider value={{ store, subscribe, inWorker: false, api }}>

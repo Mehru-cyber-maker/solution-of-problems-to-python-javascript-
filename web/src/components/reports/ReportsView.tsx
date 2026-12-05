@@ -16,7 +16,7 @@ import { MarkdownView } from "./MarkdownView";
 const when = (ts: number) => new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 19);
 
 /**
- * Reports (FR-57): every investigation report, newest first, rendered from the backend's Markdown with
+ * Reports (FR-51; citations FR-44): every investigation report, newest first, rendered from the backend's Markdown with
  * clickable citations, and downloadable as a PDF built in the browser.
  */
 export function ReportsView() {

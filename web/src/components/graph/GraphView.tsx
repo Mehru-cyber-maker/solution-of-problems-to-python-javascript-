@@ -26,7 +26,7 @@ function touches(n: GraphNode, m: MessageEnvelope["msg"]): boolean {
 }
 
 /**
- * Network graph (FR-55): every endpoint the proxy has seen and who it talks to, from the same live model as the
+ * Network graph (FR-51): every endpoint the proxy has seen and who it talks to, from the same live model as the
  * airspace. A list next to the graph carries the same information for keyboards and screen readers.
  */
 export function GraphView() {
