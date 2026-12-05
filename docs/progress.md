@@ -3,8 +3,10 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 9-1 done (branch `phase-9-review`: senior review in `docs/review.md`, dependency audit,
-  secrets scan, 10 fixes). Next: Phase 9-2 (detection fixes, new training runs, retrain, e2e, before/after). Phase 8d done: 8d-1 (branch `phase-8d-catalogue`: catalogue, `telemetry_physics` rule, `/api/components`, demo runner) and 8d-2 (branch `phase-8d-anatomy`: the `/anatomy` page), both in ADR-0015. Next: Phase 9 (improve). Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 9 done. 9-2 (branch `phase-9-detection`): the detection fixes, a retrain on new
+  training-only runs, and a full e2e that meets every target; before/after table in `docs/evaluation.md`. Next:
+  Phase 10 (demo and report). Phase 9-1 done (branch `phase-9-review`: senior review in `docs/review.md`, dependency audit,
+  secrets scan, 10 fixes). Phase 8d done: 8d-1 (branch `phase-8d-catalogue`: catalogue, `telemetry_physics` rule, `/api/components`, demo runner) and 8d-2 (branch `phase-8d-anatomy`: the `/anatomy` page), both in ADR-0015. Next: Phase 9 (improve). Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-05
 
 ## Phase checklist
@@ -24,11 +26,11 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
 | 8c | Graph, alerts, agent panel, replay | ✅ Implemented — mock data: Playwright 42/42, Lighthouse 99/100 (ADR-0013). Real backend: Playwright 6/6 against the backend + Redis as local processes (ADR-0014). PCAP download with a real MinIO to check on the developer machine |
 | 8d | Drone Anatomy & Attack Surface | ✅ Implemented — catalogue, physics rule, components API, demo runner, `/anatomy` page (ADR-0015). Mock data: Playwright 49/49 (7 new), Lighthouse `/anatomy` 91 perf / 100 a11y. A real demo run and 60 fps on a real GPU to check on the developer machine |
-| 9 | Improve | 🔶 9-1 done: review (`docs/review.md`), `pip-audit` 37 → 0, secrets scan in pre-commit/CI, 10 fixes with tests. 9-2 (detection) next |
+| 9 | Improve | ✅ 9-1: review (`docs/review.md`), `pip-audit` 37 → 0, secrets scan in pre-commit/CI, 10 fixes with tests. 9-2: D-1 to D-3 fixed, retrain on training-only hard-case runs (ADR-0016/0017/0018); full e2e `e2e-20261205T190444Z-a4dd` meets every target, including the Phase 7 misses. Live-LLM eval of `sentinel-v2` to run with an API key |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, `docs/review.md`, ADR-0001…0015.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, `docs/review.md`, ADR-0001…0018.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -1108,6 +1110,77 @@ or *Accepted* in `docs/review.md` §2. Among those, U-1 (case-sensitive e-mail l
   the consumers' new `isolate` argument. It is fixed and tested (`fix(agent)` commit).
 - Not run here: `make e2e`. Phase 9-1 does not change detection behaviour; the full e2e run comes with 9-2.
 
+## Phase 9-2 — Detection fixes, retrain, full e2e (2026-12-05, branch `phase-9-detection`)
+The approved plan, for review findings D-1 to D-3 and the two Phase 7 targets not met. The before/after
+table is in `docs/evaluation.md` (*Phase 9-2: before and after*).
+
+### What changed
+| Part | Change | Record |
+|---|---|---|
+| 9-2a | Live-traffic generator fixed (one sequence counter per sender; GPS velocity = path derivative). A repeated HEARTBEAT is never replay evidence. New fast-path rule (d) `replayed_command`. Second label point `first_malicious_ts`; both latencies reported | ADR-0017 |
+| 9-2b | Features v3: the 3 physics residuals (24 features). Five families of training-only hard-case runs (generator v3), including `gcs_busy` hard negatives. Test groups unchanged and checked by a test; calibration and thresholds on the validation split | ADR-0018 |
+| 9-2c | Flood policy: a `flooding` investigation waits `AGENT_FLOOD_HOLD_S`. `get_traffic_stats` measures each endpoint's `flood_s`, and `block_sender` needs a sustained outside flooder. Prompt `sentinel-v2`; eval set 22 cases (2 floods) | ADR-0016 |
+| 9-2d | Full e2e twice, before/after table, web figures regenerated | this section |
+
+### Models (same 70 held-out test groups)
+| | Phase 7 | Retrain 1 | Final |
+|---|---|---|---|
+| Model | `xgb-2026-12-04-9428` | `xgb-2026-12-05-18a1` | `xgb-2026-12-05-1ce0` |
+| Macro-F1 | 0.989 | 0.975 | 0.980 |
+| Recall `command_injection` (M-2 ≥ 0.95) | 0.982 | 0.950 ❌ | 0.953 |
+| False alarms / h | 0.00 | 0.34 | 0.34 |
+
+Retrain 1 missed M-2. The validation split (not the test set) showed legitimate mission uploads typed `replay`;
+the `gcs_busy` family fixed it. Iteration then stopped, so the test set would not be tuned on.
+Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hidden.
+
+### End to end
+- **First run, `e2e-20261205T181343Z-f407`: found a bug.** GPS-tampering correct-type p95 was 2,523 ms
+  (Phase 7: 90 ms), and 17 of 20 runs were typed `replay` first.
+  - 14 of those came from rule (b), which treated any frame seen before as replay, however long ago.
+  - The simulator's GPS frames are deterministic, so a later run re-sent bytes from minutes before.
+  - Fixed in `8909280` with a regression test that fails on the old code. The bug dates from Phase 3c.
+  - The result file is kept.
+- **Final run, `e2e-20261205T190444Z-a4dd` (42.3 min): every target met.**
+  - NFR-1 / M-5 worst type p95 180 ms, p99 198 ms.
+  - 160/160 runs detected with the correct type; `spoofed_sysid` 20/20 (Phase 7: 3/20).
+  - Replay p95 175 ms (Phase 7: 584 ms).
+  - 0 false alarms in 10 min.
+  - The first flood run led to a block request, which was approved and enforced.
+  - 230/230 agent reports passed the citation checker.
+  - The ML reproduction gave the same hash and the same macro-F1.
+
+### Results (cloud container)
+- Lint is clean for every service (common, sensor, attacks, ml, backend, e2e, web). `check:generated` passes
+  after regenerating the web headline and anatomy figures.
+- Tests:
+
+  | Suite | Result |
+  |---|---|
+  | common | 181 passed |
+  | sensor | 66 passed |
+  | attacks | 128 passed |
+  | ml | 120 passed |
+  | e2e package | 31 passed |
+  | backend | 339 passed, 1 skipped (TimescaleDB-only); coverage 95 % |
+  | web unit | 162 passed |
+
+- The full backend suite found two problems after the e2e run. Both are fixed with tests:
+  - The migration round-trip test still expected head `0004`. Rule (d) added `0005` in 9-2a.
+  - The full-loop test's post-block probe repeats the first attack frame, which rule (d) now types `replay`.
+    Its investigation queued a second block request for the attacker that was already blocked; no admin
+    could approve it. `request_block` now refuses a request for a sender with an active block, the same way
+    `approve` does (`516141d`). This was changed after the cited e2e run; it does not touch detection, and
+    only removes requests that could never be approved.
+- `detect-secrets-hook` over the tracked files: clean against the baseline. The baseline's line number for
+  the known `.env.example` placeholder moved (the flood settings).
+- Not run here: Playwright and Lighthouse. Phase 9-2 changes no page code; only the generated figures
+  changed, and `check:generated` covers them. CI runs Playwright.
+
+### Not verified here
+- The live-LLM eval of prompt `sentinel-v2` (`make -C backend eval-live`, M-9): it needs an API key.
+- Recorded PX4 SITL traffic: the hard cases and the e2e traffic are synthetic (ADR-0004, ADR-0018).
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -1131,8 +1204,7 @@ or *Accepted* in `docs/review.md` §2. Among those, U-1 (case-sensitive e-mail l
    `mav:control` should count as "Redis up"; see *Known issues*). It will be proposed separately.
 10. ~~Phase 7 — Testing~~ — done (see above). On your machine: `E2E_TARGET=compose make e2e` with the compose
     stack, and with an API key `make e2e E2E_LLM=live` (record the sample here).
-11. Phase 9 (Improve): the three Phase 7 failures above. Each changes detection behaviour, so each needs a plan
-    and, for the model, a retrain plus `make e2e` again.
+11. ~~Phase 9 (Improve): the three Phase 7 failures above~~ — done in 9-2 (see above).
 12. ~~Phase 8a — 3D website foundation~~ — done (see above). On your machine: `npm run dev` in `web/`, open
     `/?render=3d` and check the FPS overlay stays near 60 while scrolling; record it here.
 13. ~~Phase 8b — Live 3D airspace~~ — done (see above). On your machine: measure M-13 (instructions above).
@@ -1140,7 +1212,8 @@ or *Accepted* in `docs/review.md` §2. Among those, U-1 (case-sensitive e-mail l
 15. ~~Phase 8c-2 — the pages on the real backend~~ — done (see above). On your machine: a PCAP download with
     `docker compose up` (MinIO), and the live UI through the compose web container.
 16. ~~Phase 8d — Drone Anatomy~~ — done (see above).
-17. Phase 9-2 (approved plan): a fast-path rule for replay plus a `first_malicious` label point; the `spoofed_sysid`
+17. ~~Phase 9-2~~ — done (see above). With an API key: `make -C backend eval-live` against `sentinel-v2`.
+    Then Phase 10 (demo script, architecture diagrams, report outline, viva questions). The approved 9-2 plan was: a fast-path rule for replay plus a `first_malicious` label point; the `spoofed_sysid`
     typing fix; the 3 physics residuals as features; new training runs for the hard cases, with the held-out test
     runs untouched; thresholds tuned on the validation split; ADR-0016 (block a sustained flood after approval)
     plus eval cases; a full `make e2e`; a before/after table in `docs/evaluation.md`.
