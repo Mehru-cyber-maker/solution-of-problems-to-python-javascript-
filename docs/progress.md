@@ -3,8 +3,8 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 8a done (branch `phase-8a-web`, based on `phase-7-testing`): web foundation and landing page on mock data. Phase 7 left 2 targets not met (see the Phase 7 section)
-- **Last updated:** 2026-12-04
+- **Current phase:** Phase 8b done (branch `phase-8b-airspace`, based on `phase-8a-web`): Live 3D airspace on mock data. Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Last updated:** 2026-12-05
 
 ## Phase checklist
 | Phase | Name | Status |
@@ -20,14 +20,14 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 6 | Settings and guardrails | ✅ Implemented — approve → block enforced in < 1 s on the real sensor (in-process acceptance test); compose Redis ACL container and a real PX4 SITL block to verify on the developer machine; ADR-0008 |
 | 7 | Testing | ✅ Implemented — `make e2e` / `make e2e-quick` (ADR-0010); full run `e2e-20261204T194438Z-67fc` cited in `docs/evaluation.md`. **Not met:** correct-type detection of `spoofed_sysid` (3/20) and correct-type latency p95 for `spoofed_sysid` and `replay`. Compose driver and real PX4 SITL to run on the developer machine |
 | 8a | 3D website foundation | ✅ Implemented — Playwright 19/19 and Lighthouse ≥ 97 perf / 100 a11y on mock data (ADR-0011). 60 fps on a real GPU and Lighthouse on a real phone to check on the developer machine |
-| 8b | Live 3D airspace | ☐ |
+| 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
 | 8c | Graph, alerts, agent panel, replay | ☐ |
 | 8d | Drone Anatomy & Attack Surface | ☐ (spec in `docs/drone-anatomy.md`, mock preview exists) |
 | 9 | Improve | ☐ |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0011.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0012.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -773,6 +773,52 @@ After the fixes every `ci` job is green on `phase-1-scaffold` … `phase-8a-web`
 migration tests and the new `web-e2e` job (Playwright + Lighthouse). `fix-hop-drift` is not matched by the
 `phase-*` push filter; it gets CI when its PR is opened.
 
+## Phase 8b — Live 3D airspace (2026-12-05, branch `phase-8b-airspace`)
+
+Decisions "1111" approved before coding (ADR-0012): malicious = cited evidence or a flagged sender; the Web Worker
+owns the data source; an in-house virtual list; `?load=N` for the cap test and CPU budgets (not fps) gated in CI.
+
+### What was built
+- `/airspace`: ground station, drones placed from `GLOBAL_POSITION_INT` (metres around the drones' first fixes,
+  fitted into the scene), one node per other sender, curved links, packets as instanced particles flowing along
+  them (cyan spheres / red octahedra in 3D; circles / triangles in 2D and the legend), flagged attackers pulse.
+- Node roles from the proxy's addressing (`dst_port` of drone→GCS traffic is the GCS port; `dst_port` of
+  GCS→drone traffic is the drone's port), so the GPS spoofer that reuses drone 3's sys ID is its own node.
+- Web Worker (`src/lib/airspace/worker.ts`) owns the mock replay or `/ws/live`, validates frames, runs the
+  model and posts one batch per 100 ms; routes travel as transferable typed arrays; the token stays in page
+  memory and is handed over (refresh on request). Main-thread fallback when workers are unavailable.
+- Particle pool (`ParticleField`): fixed typed arrays, ring overwrite, cap `NEXT_PUBLIC_MAX_PARTICLES` (5,000),
+  sampling with the rate shown ("drawing 1 in N"), a quarter of the budget kept for malicious packets, packets
+  in flight recoloured when an alert arrives. Only instance translations are written per frame.
+- Packet inspector (all fields, `msg_ref`, payload as text, verdict and why), opened by clicking a particle or
+  a feed row (keyboard), Escape closes and returns focus. Virtualised feed (last 2,000 messages, newest first)
+  with drone / type / malicious-only filters. Pause freezes the scene clock and the feed.
+- Reduced motion: no particles, link rates instead. 2D view (Canvas 2D) on the same engine.
+- `?load=N` (mock only): synthetic copies of drone telemetry to reach the cap; a badge shows it is on.
+- Fixed on the way: the `?render=` override was read once per tab, so the redirect after sign-in ignored it
+  (8a bug); the sidebar no longer marks built pages with a phase badge.
+
+### Bugs the new tests found (fixed)
+- The drone filter's accessible name included the selected option ("Drone All drones"): labels now use `for`.
+- The inspector's scrollable field list was not keyboard-focusable (axe `scrollable-region-focusable`).
+- `?load=` was read during the first render after sign-in, before the address bar changed: now read in the
+  effect that starts the feed.
+
+### Results (cloud container, headless Chromium, mock build)
+- `make -C web lint` ✅ · `make -C web test` ✅ 105 tests (16 files; 27 new) · `make -C web check-generated` ✅
+- `make -C web e2e` ✅ 30/30 (new: `airspace.spec.ts` 9, `perf.spec.ts` 1, an axe check with the inspector open).
+- `make -C web lighthouse` ✅ `/` and `/login`: performance 99, accessibility 100.
+- Perf (`/airspace?render=3d&load=4000`, software WebGL): about 4,560 live particles with sampling on; main-thread
+  p95 — particle step 0.2 ms, instance upload 0.1 ms, feed batch 0.2 ms (budgets 4 / 3 / 8 ms). Recorded, not
+  gated: 20 fps median, 12 fps p5 and a long task every frame — SwiftShader renders on the CPU, so these say
+  nothing about a laptop GPU.
+
+### Not verified here
+- **M-13 / NFR-26 frame rate on a real GPU** (median ≥ 55, p5 ≥ 45 fps): `npm run dev`, open
+  `/airspace?render=3d&load=4000`, wait for "drawing 1 in …", read the FPS overlay for a minute, record it here.
+- Live mode against the backend (`/ws/live` through the worker, token refresh on 4401).
+- React re-render cost of the page (≤ 10/s) is not in the gated budgets.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -781,8 +827,9 @@ migration tests and the new `web-e2e` job (Playwright + Lighthouse). `fix-hop-dr
    `normal prelude: live` in the log), build the dataset with
    `python -m ml build-dataset --redis-url …` instead of `make -C ml data dataset`, then `make -C ml train evaluate`
    and compare with the synthetic numbers (`ml/README.md`).
-4. ~~Push the phase branches to GitHub, check CI~~ — done (see *CI on GitHub*). Open one PR per phase after
-   the owner reviews the drafted descriptions.
+4. ~~Push the phase branches to GitHub, check CI~~ — done (see *CI on GitHub*). ~~Open one PR per phase~~ —
+   done: 11 stacked PRs (#1–#11), CI green on all of them, including `fix-hop-drift` (#9). Push
+   `phase-8b-airspace` and open its PR on top of #11 when the owner asks.
 5. ~~Confirm ADR-0006 and decide on the hop-drift fix~~ — done: ADR-0006 accepted; the hop-drift fix is approved and
    follows Phase 6 on its own branch (`fix-hop-drift`).
 6. On your machine: `make -C backend test` with Docker (runs the TimescaleDB tests via testcontainers), and
@@ -799,4 +846,5 @@ migration tests and the new `web-e2e` job (Playwright + Lighthouse). `fix-hop-dr
     and, for the model, a retrain plus `make e2e` again.
 12. ~~Phase 8a — 3D website foundation~~ — done (see above). On your machine: `npm run dev` in `web/`, open
     `/?render=3d` and check the FPS overlay stays near 60 while scrolling; record it here.
-13. Phase 8b — Live 3D airspace.
+13. ~~Phase 8b — Live 3D airspace~~ — done (see above). On your machine: measure M-13 (instructions above).
+14. Phase 8c — Graph, alerts, agent panel, replay, reports, and the real backend.

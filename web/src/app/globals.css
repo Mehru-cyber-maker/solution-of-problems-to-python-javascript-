@@ -95,6 +95,42 @@
   -webkit-backdrop-filter: blur(var(--blur-strong)) saturate(150%);
 }
 
+/* A small bordered control (toolbar buttons, toggles); at least 40 px tall for touch (WCAG 2.5.8). */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-glass);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  &:hover {
+    background: var(--color-glass-strong);
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--color-normal);
+    color: var(--color-normal);
+  }
+}
+
+/* An icon-only button. */
+@utility btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  color: var(--color-ink-muted);
+  &:hover {
+    background: var(--color-glass);
+    color: var(--color-ink);
+  }
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { PlannedPage } from "@/components/shell/PlannedPage";
+import { AirspaceView } from "@/components/airspace/AirspaceView";
 
 export const metadata: Metadata = { title: "Live airspace" };
 
 export default function Page() {
-  return <PlannedPage href="/airspace" />;
+  return <AirspaceView />;
 }
