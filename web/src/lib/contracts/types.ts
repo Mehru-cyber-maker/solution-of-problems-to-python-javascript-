@@ -263,6 +263,10 @@ export interface Component {
     target: Vec3;
   };
   role: string;
+  /**
+   * Typical hardware for this component (optional, ADR-0015).
+   */
+  hardware?: string[];
   mavlink_out: MavlinkRef[];
   mavlink_in: MavlinkRef[];
   px4_params: string[];
@@ -271,6 +275,10 @@ export interface Component {
 export interface Threat1 {
   threat_id: string;
   name: string;
+  /**
+   * Plain-language background shown in place of a demo, mainly for documented-only threats (optional, ADR-0015). Never commands or tooling.
+   */
+  background?: string | null;
   severity: Severity;
   likelihood: Likelihood;
   /**
@@ -294,6 +302,10 @@ export interface Threat1 {
     features: string[];
     rules: string[];
     models: string[];
+    /**
+     * How the signal shows up, in words; ideas not implemented yet are marked as planned (optional, ADR-0015).
+     */
+    summary?: string | null;
   };
   /**
    * @minItems 1
@@ -302,10 +314,18 @@ export interface Threat1 {
     {
       layer: MitigationLayer;
       text: string;
+      /**
+       * true when this control is in place in this deployment (optional, default false; ADR-0015).
+       */
+      active?: boolean;
     },
     ...{
       layer: MitigationLayer;
       text: string;
+      /**
+       * true when this control is in place in this deployment (optional, default false; ADR-0015).
+       */
+      active?: boolean;
     }[],
   ];
   references: string[];
@@ -369,6 +389,10 @@ export interface DetectionSettings {
      * One sys_id seen from two endpoints, interleaved.
      */
     sysid_two_endpoints: boolean;
+    /**
+     * Physically inconsistent telemetry (baro vs GPS altitude, attitude vs body rates, battery discharge vs throttle); ADR-0015. Optional: absent = on.
+     */
+    telemetry_physics?: boolean;
   };
 }
 /**

@@ -206,6 +206,7 @@ class RuleSwitches(Contract):
 
     unknown_sysid_command: Bool
     sysid_two_endpoints: Bool
+    telemetry_physics: Bool = True  # ADR-0015; optional so older snapshots stay valid
 
 
 class DetectionSettings(VersionedContract):
@@ -242,16 +243,19 @@ class Detection(Contract):
     features: list[str]
     rules: list[str]
     models: list[str]
+    summary: Annotated[str, StringConstraints(min_length=1)] | None = None
 
 
 class Mitigation(Contract):
     layer: MitigationLayer
     text: Annotated[str, StringConstraints(min_length=1)]
+    active: Bool = False
 
 
 class Threat(Contract):
     threat_id: Annotated[str, StringConstraints(pattern=r"^T-[A-Z]+-[0-9]{2}$")]
     name: Annotated[str, StringConstraints(min_length=1)]
+    background: Annotated[str, StringConstraints(min_length=1)] | None = None
     severity: Severity
     likelihood: Likelihood
     impact_tags: Annotated[list[ImpactTag], Field(min_length=1), AfterValidator(_unique)]
@@ -282,6 +286,7 @@ class Component(VersionedContract):
     mesh_node: Annotated[str, StringConstraints(min_length=1)]
     camera: Camera
     role: Annotated[str, StringConstraints(min_length=1)]
+    hardware: list[Annotated[str, StringConstraints(min_length=1)]] = Field(default_factory=list)
     mavlink_out: list[MavlinkRef]
     mavlink_in: list[MavlinkRef]
     px4_params: list[Annotated[str, StringConstraints(pattern=r"^[A-Z0-9_]+$")]]

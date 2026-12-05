@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from dronenet_common import Alert as AlertContract
 from dronenet_common import AttackType
+from dronenet_common import Component as ComponentContract
 
 T = TypeVar("T")
 
@@ -408,3 +409,93 @@ class ChatOut(BaseModel):
     checker: dict[str, Any] | None
     usage: dict[str, Any]
     duration_s: float
+
+
+# ── components (Drone Anatomy, ADR-0015) ────────────────────────────────────────
+RiskLevel = Literal["none", "low", "medium", "high"]
+
+
+class ComponentRisk(BaseModel):
+    """Live risk: max over the component's active alerts of score x severity weight."""
+
+    score: float = Field(ge=0, le=1)
+    level: RiskLevel
+    active_alerts: int = Field(description="open, investigating or awaiting_approval")
+    top_alert_id: uuid.UUID | None
+    top_attack_type: AttackType | None
+
+
+class ComponentOut(BaseModel):
+    component: ComponentContract
+    risk: ComponentRisk
+
+
+class DetectionMetrics(BaseModel):
+    """Numbers for one attack type from the deployed model bundle's evaluation.json."""
+
+    attack_type: AttackType
+    precision: float | None
+    recall: float | None
+    f1: float | None
+    roc_auc: float | None
+    support: int | None
+    baseline_f1: float | None = Field(description="rule-based baseline on the same test windows")
+    detection_rate: float | None = Field(description="share of held-out runs detected")
+    latency_p50_ms: float | None
+    latency_p95_ms: float | None
+
+
+class ComponentMetrics(BaseModel):
+    model_version: str | None = Field(description="null when no evaluation is available")
+    synthetic: bool | None
+    false_alarms_per_hour: float | None
+    per_type: list[DetectionMetrics]
+
+
+class ComponentDetail(ComponentOut):
+    metrics: ComponentMetrics
+    recent_alerts: list[AlertOut]
+
+
+class ShapFeature(BaseModel):
+    feature: str
+    attack_type: AttackType
+    value: float = Field(description="mean |SHAP| of the feature for that predicted class")
+    components: list[str]
+
+
+class ComponentShap(BaseModel):
+    component_id: str
+    model_version: str | None
+    share: dict[str, float] = Field(
+        description="attack type -> this component's share of the class's global |SHAP| (0..1)"
+    )
+    features: list[ShapFeature] = Field(description="global features tagged with this component")
+    by_component: dict[str, dict[str, float]] = Field(
+        description="attack type -> component -> global |SHAP| split equally across feature tags"
+    )
+
+
+# ── demo runs (Drone Anatomy "Run demo", admin + DEMO_MODE only) ────────────────
+class DemoRunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: Annotated[str, StringConstraints(min_length=3, max_length=500)] = "Drone Anatomy demo"
+
+
+class DemoRunOut(BaseModel):
+    run_id: uuid.UUID
+    scenario_id: str
+    scenario: str
+    status: Literal["running", "completed", "failed", "timeout"]
+    started_at: float
+    finished_at: float | None
+    exit_code: int | None
+    requested_by: str
+
+
+class DemoScenarioOut(BaseModel):
+    scenario_id: str
+    scenario: str
+    attack_type: AttackType
+    threat_ids: list[str]
+    component_ids: list[str]

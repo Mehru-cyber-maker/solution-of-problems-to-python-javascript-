@@ -10,6 +10,7 @@ from app.api import (
     alerts,
     auth,
     blocking,
+    components,
     health,
     pcaps,
     sentinel,
@@ -38,5 +39,7 @@ ROUTERS: list[APIRouter] = [
     settings.settings,
     workflow.audit_log,
     pcaps.router,
+    components.components,
+    components.demo,
     live.router,  # /ws/live authenticates in the handler (subprotocol token, ADR-0006)
 ]

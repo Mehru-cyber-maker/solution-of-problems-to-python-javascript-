@@ -121,13 +121,14 @@ the offline banner, and sign-out clearing the cookie.
 
 ## Generated files
 
-| File                         | Generator                | Source                                                      |
-| ---------------------------- | ------------------------ | ----------------------------------------------------------- |
-| `src/lib/contracts/types.ts` | `npm run gen:contracts`  | `../contracts/*.schema.json`                                |
-| `public/mock/flight.json`    | `npm run gen:mock`       | `../fixtures` recorded flight                               |
-| `public/models/drone.glb`    | `npm run gen:drone`      | `scripts/build-drone-glb.mjs` (procedural, meshopt, < 1 MB) |
-| `src/content/headline.json`  | `npm run gen:headline`   | the e2e run cited in `../docs/evaluation.md`                |
-| `src/lib/api/schema.d.ts`    | `make api-client` (root) | backend OpenAPI                                             |
+| File                          | Generator                | Source                                                      |
+| ----------------------------- | ------------------------ | ----------------------------------------------------------- |
+| `src/lib/contracts/types.ts`  | `npm run gen:contracts`  | `../contracts/*.schema.json`                                |
+| `public/mock/flight.json`     | `npm run gen:mock`       | `../fixtures` recorded flight                               |
+| `public/models/drone.glb`     | `npm run gen:drone`      | `scripts/build-drone-glb.mjs` (procedural, meshopt, < 1 MB) |
+| `src/content/headline.json`   | `npm run gen:headline`   | the e2e run cited in `../docs/evaluation.md`                |
+| `src/content/components.json` | `npm run gen:components` | `../common/dronenet_common/components.yaml` (ADR-0015)      |
+| `src/lib/api/schema.d.ts`     | `make api-client` (root) | backend OpenAPI                                             |
 
 ## Layout
 

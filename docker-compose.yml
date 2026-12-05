@@ -272,6 +272,11 @@ services:
       MINIO_BUCKET_PCAPS: ${MINIO_BUCKET_PCAPS:-pcaps}
       MINIO_PRESIGN_TTL_S: ${MINIO_PRESIGN_TTL_S:-300}
       ML_MODEL_DIR: /app/models/current
+      # Drone Anatomy "Run demo" (ADR-0015): admin only, catalogued scenarios only, off by default.
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_REPO_ROOT: /app
+      DEMO_TIMEOUT_S: ${DEMO_TIMEOUT_S:-180}
+      DEMO_REDIS_URL: ${DEMO_REDIS_URL:-}
       # The legitimate system (never a block target), as the sensor and ml see it.
       SENSOR_DRONES: ${SENSOR_DRONES:-3}
       SENSOR_DRONE_HOST: ${SENSOR_DRONE_HOST:-127.0.0.1}

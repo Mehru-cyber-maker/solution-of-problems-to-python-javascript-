@@ -103,6 +103,10 @@
         "sysid_two_endpoints": {
           "description": "One sys_id seen from two endpoints, interleaved.",
           "type": "boolean"
+        },
+        "telemetry_physics": {
+          "description": "Physically inconsistent telemetry (baro vs GPS altitude, attitude vs body rates, battery discharge vs throttle); ADR-0015. Optional: absent = on.",
+          "type": "boolean"
         }
       }
     }

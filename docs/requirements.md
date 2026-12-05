@@ -133,7 +133,7 @@ Each requirement's owner phase and planned test are in the traceability matrix (
 | FR-21 | An autoencoder anomaly detector shall be trained and compared with the Isolation Forest. | C |
 | FR-22 | Every model shall be logged to MLflow with dataset hash, feature list, parameters, metrics and seed; alerts carry `model_version`. | M |
 | FR-23 | The inference service shall score a sliding 1 s window every 100 ms and publish alerts to `mav:alerts` with evidence message IDs, SHAP top features and `affected_components`. | M |
-| FR-24 | Fast-path rules shall raise alerts for (a) an unknown sys_id sending commands and (b) one sys_id seen from two endpoints, without waiting for the ML window. | M |
+| FR-24 | Fast-path rules shall raise alerts for (a) an unknown sys_id sending commands, (b) one sys_id seen from two endpoints and (c) physically inconsistent drone telemetry (ADR-0015), without waiting for the ML window. | M |
 | FR-25 | Alerts shall be de-duplicated: one open alert per (drone, attack type, attacker endpoint); repeats add evidence instead of creating new alerts. | M |
 | FR-26 | Detection thresholds shall be read from admin settings (database), not code, and take effect without a restart. | M |
 
@@ -411,7 +411,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-6 | M | 3a, 6 | `sensor/tests/test_control.py::test_protected_endpoints_are_never_blocked` | T1, M-8 |
 | FR-7 | S | 3a | `sensor/tests/test_pcap.py` | US-N5 |
 | FR-8 | M | 3b | `attacks/tests/test_scenarios.py` (each of 8 types loads and runs against a fake SITL) | M-1 |
-| FR-9 | S | 3b | `attacks/tests/test_scenarios.py::test_component_scenarios_map_to_the_expected_core_type` | US-N7 |
+| FR-9 | S | 3b | `attacks/tests/test_scenarios.py::test_component_scenarios_map_to_the_expected_core_type` + `attacks/tests/test_catalogue.py` (every catalogued scenario loads, within caps, local target) | US-N7 |
 | FR-10 | M | 3b | `attacks/tests/test_labels.py` (start/end pairing, Ctrl-C, crash) | FR-15 |
 | FR-11 | M | 3b | `attacks/tests/test_guard.py` (IPv4/IPv6, DNS names, compose subnet, refusals) | NFR-21 |
 | FR-12 | M | 3b | `attacks/tests/test_limits.py` | NFR-21 |
@@ -426,7 +426,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-21 | C | 11 | `ml/tests/test_autoencoder.py` | — |
 | FR-22 | M | 3c | `ml/tests/test_mlflow_logging.py` (local SQLite store) | M-16 |
 | FR-23 | M | 3c | `ml/tests/test_inference_engine.py` (sliding window, contract-valid alerts, components) + `ml/tests/test_service.py` | M-5 |
-| FR-24 | M | 3c | `ml/tests/test_fast_path_rules.py` | M-5 |
+| FR-24 | M | 3c, 8d | `ml/tests/test_fast_path_rules.py`, `ml/tests/test_telemetry_physics_rule.py`, `common/tests/test_physics.py` | M-5 |
 | FR-25 | M | 3c | `ml/tests/test_inference_engine.py::test_dedup_one_alert_per_key_with_growing_evidence` | T10 |
 | FR-26 | M | 3c, 6 | `ml/tests/test_thresholds_reload.py` (mav:settings applied without a restart) + `backend/tests/test_settings.py` (snapshot published on change, retried by the sweep) | US-A4 |
 | FR-27 | M | 4 | `backend/tests/test_auth.py` (login, expiry, refresh rotation; the web UI's refresh cookie, ADR-0014) + `web/e2e-live/live.spec.ts` (sign-in, reload, sign-out against the real backend) | US-A5 |
@@ -436,12 +436,12 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-31 | M | 6 | `backend/tests/test_approvals.py` (states, reason, admin-only, four-eyes) + `backend/tests/test_expiry_job.py` (15 min expiry) | US-A1, US-A2 |
 | FR-32 | M | 6 | `backend/tests/test_approvals.py::test_analyst_requests_admin_approves_and_mav_control_gets_the_evidence_sender` + `::test_a_request_cannot_carry_a_target` + `backend/tests/agent/test_prompt_injection.py` + `backend/tests/integration/test_redis_acl.py` (only the backend writes `mav:control`) | T1, T5 |
 | FR-33 | M | 6 | `backend/tests/test_blocks.py` (renew, unblock, ordered outbox) + `backend/tests/test_expiry_job.py` (1 h expiry) | US-A3 |
-| FR-34 | M | 4, 6 | `backend/tests/test_audit_log.py` (append-only, logins) + audit assertions in `backend/tests/test_approvals.py`, `test_blocks.py`, `test_expiry_job.py`, `test_settings.py` (request, approve, reject, refusal, expiry, unblock, renew, settings change with old/new) | T6 |
+| FR-34 | M | 4, 6 | `backend/tests/test_audit_log.py` (append-only, logins) + audit assertions in `backend/tests/test_approvals.py`, `test_blocks.py`, `test_expiry_job.py`, `test_settings.py` (request, approve, reject, refusal, expiry, unblock, renew, settings change with old/new), `test_components.py` (demo run start/finish) | T6 |
 | FR-35 | M | 6 | `backend/tests/test_settings.py` (registry bounds, validation, agent limits, approval/block lifetimes) | US-A4 |
 | FR-36 | S | 4 | `backend/tests/test_pcap_urls.py` (TTL, RBAC, storage outage → 503) | US-N5, T7 |
 | FR-37 | S | 4 | `backend/tests/integration/test_incident_search.py` (deterministic embeddings) | US-N8 |
-| FR-38 | M | 8d | `backend/tests/test_components_api.py` (schema-valid, §9 rules) | US-N7 |
-| FR-39 | S | 8d | `backend/tests/test_demo_endpoint.py` (DEMO_MODE off → 404, catalogue-only, audit) | US-A6, T13 |
+| FR-38 | M | 8d | `backend/tests/test_components.py` (catalogue, live risk, metrics and SHAP from evaluation.json) + `common/tests/test_catalogue.py` (schema-valid, §9 rules, spec parity) | US-N7 |
+| FR-39 | S | 8d | `backend/tests/test_components.py` (DEMO_MODE off → 404, admin only, catalogue-only, one at a time, timeout, audit, no secrets in the child env) | US-A6, T13 |
 | FR-40 | M | 4 | `backend/tests/test_health_metrics.py` + compose healthchecks | NFR-12, NFR-31 |
 | FR-41 | M | 5 | `backend/tests/agent/test_graph.py` (every node emits steps); `backend/tests/agent/test_chat_and_api.py::test_trigger_starts_one_investigation_per_alert_even_when_redelivered` | US-N2 |
 | FR-42 | M | 4, 5 | `backend/tests/agent/test_tools.py` (read-only tools; block_sender creates pending approval) | NFR-15 |

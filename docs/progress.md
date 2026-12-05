@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 8c done. 8c-1 (branch `phase-8c-pages`): Network graph, Alerts + agent panel, Forensics replay and Reports on mock data. 8c-2 (branch `phase-8c-backend`): the same pages on the real backend, refresh cookie (ADR-0014), offline banner, Playwright against the real stack. Next: 8d (Drone Anatomy). Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 8d in progress. 8d-1 (branch `phase-8d-catalogue`, ADR-0015) done: component catalogue, `telemetry_physics` fast-path rule, `/api/components` and the demo runner. Next: 8d-2 (branch `phase-8d-anatomy`), the `/anatomy` page. Phase 8c done (8c-1 mock pages, 8c-2 real backend, ADR-0014). Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-05
 
 ## Phase checklist
@@ -22,12 +22,12 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 8a | 3D website foundation | ✅ Implemented — Playwright 19/19 and Lighthouse ≥ 97 perf / 100 a11y on mock data (ADR-0011). 60 fps on a real GPU and Lighthouse on a real phone to check on the developer machine |
 | 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
 | 8c | Graph, alerts, agent panel, replay | ✅ Implemented — mock data: Playwright 42/42, Lighthouse 99/100 (ADR-0013). Real backend: Playwright 6/6 against the backend + Redis as local processes (ADR-0014). PCAP download with a real MinIO to check on the developer machine |
-| 8d | Drone Anatomy & Attack Surface | ☐ (spec in `docs/drone-anatomy.md`, mock preview exists) |
+| 8d | Drone Anatomy & Attack Surface | ⏳ 8d-1 implemented (catalogue, physics rule, components API, demo runner; ADR-0015). 8d-2 (the `/anatomy` page) next |
 | 9 | Improve | ☐ |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0014.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0015.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -80,6 +80,9 @@ Phase 0 acceptance (heartbeat received) is **not yet met** — tick it here once
 - **The reference analyst recommends `monitor` for most flooding alerts**, so flooding's block-enforcement check
   only ran on the third flooding run. This is by design (a flood is not a sender to explain away), but it
   means flooding blocks are rarely requested.
+- **Run demo does not reach the sensor under compose yet (ADR-0015).** The backend container is on the bridge
+  network; the sensor uses host networking. Natively run stacks are fine. Phase 10 decides; `DEMO_MODE` stays
+  `false` in compose until then.
 - **Redis ACL residual risk (ADR-0008).** Consumer-group commands need read-write key access, so
   `ml` and `backend` could XACK another service's group. Neither can XADD, XDEL or trim streams
   they do not own.
@@ -936,6 +939,60 @@ against the real stack as local processes, reusing the Phase 7 harness.
 - The `web-e2e-live` CI job runs for the first time on the pull request.
 - The live UI through `docker compose` (web container + backend container); the same-site cookie needs both on
   `localhost`.
+
+## Phase 8d-1 — Component catalogue, physics rule, components API, demo runner (2026-12-05, branch `phase-8d-catalogue`)
+
+Plan "1111" approved before coding: (1) physics checks as a toggleable fast-path rule, no retrain (they become
+features in Phase 9); (2) a procedural anatomy model (8d-2); (3) "Run demo" as a backend child process limited to
+catalogued scenarios; (4) two stacked PRs, this one with data, ML and backend, then the page. Decisions in ADR-0015.
+
+### What was built
+- **Catalogue** `common/dronenet_common/components.yaml`: 12 components, 25 threats (15 simulated, 10 documented
+  only), camera presets, detection features/rules/models, mitigations (`active` only for Sentinel's own
+  detect/respond controls). Loaded and validated by `dronenet_common.catalogue` (schema + model + cross-checks);
+  four optional schema fields (`hardware`, `background`, `detection.summary`, mitigation `active`).
+  `web/src/content/components.json` is generated from it (`npm run gen:components`, in `check:generated`).
+- **Physics** `dronenet_common.physics`: baro vs GPS altitude (either VFR_HUD convention), attitude change vs
+  integrated body rates, battery discharge vs throttle (dt floored at 1 s).
+- **Fast-path rule (c) `telemetry_physics`** (`ml/ml/rules.py`): drone sys_ids only, replays skipped, the
+  suspect is the unknown endpoint of the two messages compared; `gps_tampering` when the suspect is
+  GLOBAL_POSITION_INT, else `telemetry_tampering`. Admin switch `detection.rules.telemetry_physics`
+  (migration 0004, optional field in `RuleSwitches` / `detection_settings.schema.json`).
+- **Feature → component tags** (`FEATURE_COMPONENTS`) and `shap_by_component`.
+- **Backend:**
+  - `GET /api/components[/{id}[/shap]]`: live risk = max active alert `score × severity weight`; metrics and SHAP
+    only from `ML_MODEL_DIR/evaluation.json` (`null` when missing).
+  - `POST /api/demo/scenarios/{id}/run`, `GET /api/demo/scenarios`, `GET /api/demo/runs/current`: admin,
+    `DEMO_MODE` only, catalogued scenarios only, one at a time (409), timeout → SIGINT → kill, allow-listed child
+    environment, `demo.run` / `demo.finish` audited.
+  - Backend image now contains `attacks/` and `scenarios/`; compose and `.env.example` gain `DEMO_*`.
+- OpenAPI client and contract TS types regenerated.
+
+### Bugs the new tests found (fixed)
+- **Altitude convention.** The first version compared VFR_HUD altitude with GLOBAL_POSITION_INT AMSL altitude
+  only. On the committed fixture, VFR_HUD is above home, so normal flight fired 65 false alerts
+  (`test_on_the_mini_fixture_rules_never_fire_on_normal_sessions`). It now takes the closer of `alt` and
+  `relative_alt`: 0 false alerts, and every telemetry-tampering run plus one GPS run on the fixture is caught.
+
+### Results (cloud container)
+- Lint ✅ for common, attacks, ml, sensor, e2e, backend, web (eslint, tsc, prettier); `check-docs` ✅;
+  `check:generated` ✅.
+- Tests: common 176 ✅ · attacks 109 ✅ · ml 104 ✅ · sensor 66 ✅ · e2e 30 ✅ · backend 314 passed, 1 skipped ✅
+  (local PostgreSQL 16 + pgvector, no TimescaleDB, as before) · web 140 ✅.
+- `make e2e-quick` (`e2e-20261205T143255Z-5fa5`, not committed; same model as the cited run):
+  - false alarms 0 in 2 min of normal flight (M-4 ✅);
+  - correct-type p95: `telemetry_tampering` 1.4 ms (cited full run: 115 ms), `gps_tampering` 27 ms (90 ms);
+  - **not met, unchanged known issues:** `spoofed_sysid` 1/3 typed correctly (first type `telemetry_tampering`,
+    from the existing two-endpoints rule; the physics rule never checks the GCS sys_id), `replay` p95 687 ms
+    (cited 584 ms, 3 runs).
+  - The run regenerated the e2e section of `docs/evaluation.md` and a latency figure; both were restored, so the
+    docs still cite the full run.
+
+### Not verified here
+- A real demo run against the sensor: tests replace the child command with a short Python sleep. With a native
+  stack and `DEMO_MODE=true`, run `POST /api/demo/scenarios/telemetry_tampering_imu/run` and check the alert
+  and the `end` label.
+- The rule on real PX4 SITL telemetry (real attitude rates at 50 Hz, real battery sag).
 
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.

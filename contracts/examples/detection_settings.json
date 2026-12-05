@@ -16,6 +16,7 @@
   },
   "rules": {
     "unknown_sysid_command": true,
-    "sysid_two_endpoints": true
+    "sysid_two_endpoints": true,
+    "telemetry_physics": true
   }
 }

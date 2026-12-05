@@ -112,6 +112,7 @@ def render(res: dict[str, Any], report_path: Path) -> str:
     for rule, label in (
         ("unknown_sysid_command", "(a) unknown sys_id command"),
         ("sysid_two_endpoints", "(b) one sys_id, two endpoints"),
+        ("telemetry_physics", "(c) telemetry physics"),
     ):
         r = per_rule.get(rule)
         if r:

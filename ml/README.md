@@ -10,7 +10,7 @@ decisions: [ADR-0004](../docs/adr/0004-synthetic-dataset-and-run-level-split.md)
 |---|---|---|
 | `ml/dataset.py` | joins `mav:messages` + `mav:labels` into labelled 1 s / 100 ms windows (parquet) + dataset card and hash | FR-15 |
 | `ml/split.py` | run-level, time-aware fit / calibration / test split; leakage check; generalisation split | FR-17 |
-| `ml/rules.py` | rule baseline (window features) and fast-path rules (per message) | FR-18, FR-24 |
+| `ml/rules.py` | rule baseline (window features) and fast-path rules (per message), incl. (c) `telemetry_physics`: altitude, attitude and battery consistency (ADR-0015) | FR-18, FR-24 |
 | `ml/train.py`, `ml/bundle.py` | XGBoost (9 classes, balanced weights, sigmoid-calibrated) + Isolation Forest (normal only); thresholds from the calibration split; hash-checked bundle | FR-19, FR-20 |
 | `ml/explain.py` | per-alert top SHAP features and global importance (TreeSHAP) | FR-20 |
 | `ml/tracking.py` | MLflow: params, metrics, dataset hash, artifacts; registry `sentinel-classifier`, alias `serving` | FR-22 |
@@ -62,7 +62,7 @@ reads the newest snapshot every `ML_SETTINGS_POLL_S` and applies it between two 
 - **thresholds:** global classifier threshold, Isolation Forest threshold, and one classifier threshold per
   attack type (the predicted type's threshold applies; a type without one uses the global threshold). Each value
   comes from the snapshot if set there, else `ML_*`, else the bundle;
-- **fast-path rules:** `unknown_sysid_command` and `sysid_two_endpoints` on/off (a switched-off rule keeps its
+- **fast-path rules:** `unknown_sysid_command`, `sysid_two_endpoints` and `telemetry_physics` on/off (a switched-off rule keeps its
   history, so switching it back on needs no warm-up).
 
 An invalid snapshot is logged, counted (`ml_settings_invalid_total`) and ignored; the settings in force stay.

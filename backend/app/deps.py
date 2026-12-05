@@ -41,6 +41,7 @@ class AppState:
     # dronenet_common.features.FeatureContext: the configured drones and GCS (app.approvals)
     feature_context: Any | None = None
     limiter: Any | None = None  # app.ratelimit.RateLimiter (created on first use)
+    demo: Any | None = None  # app.demo.DemoRunner (created on first use, DEMO_MODE only)
     settings_dirty: bool = True  # a mav:settings snapshot is due (start-up, failed publish)
     background: list[Any] = field(default_factory=list)
 

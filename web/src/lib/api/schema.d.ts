@@ -347,6 +347,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Components with live risk */
+        get: operations["list_components_api_components_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/components/{component_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One component: threats, live risk, detection metrics, recent alerts */
+        get: operations["get_component_api_components__component_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/components/{component_id}/shap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Global SHAP of the deployed model, grouped by component */
+        get: operations["get_component_shap_api_components__component_id__shap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/controls": {
         parameters: {
             query?: never;
@@ -358,6 +409,57 @@ export interface paths {
         get: operations["list_controls_api_controls_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/runs/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current or last demo run (null if none since start-up) */
+        get: operations["current_demo_run_api_demo_runs_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scenarios the demo may run (the catalogue's simulated threats) */
+        get: operations["list_demo_scenarios_api_demo_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/scenarios/{scenario_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a catalogued scenario against the local simulation (admin; audited) */
+        post: operations["run_demo_scenario_api_demo_scenarios__scenario_id__run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1027,6 +1129,21 @@ export interface components {
              */
             reason: string;
         };
+        /** Camera */
+        Camera: {
+            /** Position */
+            position: [
+                number,
+                number,
+                number
+            ];
+            /** Target */
+            target: [
+                number,
+                number,
+                number
+            ];
+        };
         /** ChatIn */
         ChatIn: {
             /**
@@ -1074,6 +1191,109 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Component */
+        Component: {
+            camera: components["schemas"]["Camera"];
+            /** Hardware */
+            hardware?: string[];
+            /** Id */
+            id: string;
+            /** Mavlink In */
+            mavlink_in: string[];
+            /** Mavlink Out */
+            mavlink_out: string[];
+            /** Mesh Node */
+            mesh_node: string;
+            /** Name */
+            name: string;
+            /** Px4 Params */
+            px4_params: string[];
+            /** Role */
+            role: string;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Threats */
+            threats: components["schemas"]["Threat"][];
+        };
+        /** ComponentDetail */
+        ComponentDetail: {
+            component: components["schemas"]["Component"];
+            metrics: components["schemas"]["ComponentMetrics"];
+            /** Recent Alerts */
+            recent_alerts: components["schemas"]["AlertOut"][];
+            risk: components["schemas"]["ComponentRisk"];
+        };
+        /** ComponentMetrics */
+        ComponentMetrics: {
+            /** False Alarms Per Hour */
+            false_alarms_per_hour: number | null;
+            /**
+             * Model Version
+             * @description null when no evaluation is available
+             */
+            model_version: string | null;
+            /** Per Type */
+            per_type: components["schemas"]["DetectionMetrics"][];
+            /** Synthetic */
+            synthetic: boolean | null;
+        };
+        /** ComponentOut */
+        ComponentOut: {
+            component: components["schemas"]["Component"];
+            risk: components["schemas"]["ComponentRisk"];
+        };
+        /**
+         * ComponentRisk
+         * @description Live risk: max over the component's active alerts of score x severity weight.
+         */
+        ComponentRisk: {
+            /**
+             * Active Alerts
+             * @description open, investigating or awaiting_approval
+             */
+            active_alerts: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "none" | "low" | "medium" | "high";
+            /** Score */
+            score: number;
+            /** Top Alert Id */
+            top_alert_id: string | null;
+            top_attack_type: components["schemas"]["AttackType"] | null;
+        };
+        /** ComponentShap */
+        ComponentShap: {
+            /**
+             * By Component
+             * @description attack type -> component -> global |SHAP| split equally across feature tags
+             */
+            by_component: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Component Id */
+            component_id: string;
+            /**
+             * Features
+             * @description global features tagged with this component
+             */
+            features: components["schemas"]["ShapFeature"][];
+            /** Model Version */
+            model_version: string | null;
+            /**
+             * Share
+             * @description attack type -> this component's share of the class's global |SHAP| (0..1)
+             */
+            share: {
+                [key: string]: number;
+            };
+        };
         /** ControlOut */
         ControlOut: {
             /**
@@ -1106,6 +1326,93 @@ export interface components {
             /** Ts */
             ts: number;
         };
+        /** DemoRunIn */
+        DemoRunIn: {
+            /**
+             * Reason
+             * @default Drone Anatomy demo
+             */
+            reason: string;
+        };
+        /** DemoRunOut */
+        DemoRunOut: {
+            /** Exit Code */
+            exit_code: number | null;
+            /** Finished At */
+            finished_at: number | null;
+            /** Requested By */
+            requested_by: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Scenario */
+            scenario: string;
+            /** Scenario Id */
+            scenario_id: string;
+            /** Started At */
+            started_at: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "timeout";
+        };
+        /** DemoScenarioOut */
+        DemoScenarioOut: {
+            attack_type: components["schemas"]["AttackType"];
+            /** Component Ids */
+            component_ids: string[];
+            /** Scenario */
+            scenario: string;
+            /** Scenario Id */
+            scenario_id: string;
+            /** Threat Ids */
+            threat_ids: string[];
+        };
+        /** Detection */
+        Detection: {
+            /** Features */
+            features: string[];
+            /** Models */
+            models: string[];
+            /** Rules */
+            rules: string[];
+            /** Summary */
+            summary?: string | null;
+        };
+        /**
+         * DetectionMetrics
+         * @description Numbers for one attack type from the deployed model bundle's evaluation.json.
+         */
+        DetectionMetrics: {
+            attack_type: components["schemas"]["AttackType"];
+            /**
+             * Baseline F1
+             * @description rule-based baseline on the same test windows
+             */
+            baseline_f1: number | null;
+            /**
+             * Detection Rate
+             * @description share of held-out runs detected
+             */
+            detection_rate: number | null;
+            /** F1 */
+            f1: number | null;
+            /** Latency P50 Ms */
+            latency_p50_ms: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms: number | null;
+            /** Precision */
+            precision: number | null;
+            /** Recall */
+            recall: number | null;
+            /** Roc Auc */
+            roc_auc: number | null;
+            /** Support */
+            support: number | null;
+        };
         /**
          * Direction
          * @enum {string}
@@ -1127,6 +1434,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * ImpactTag
+         * @enum {string}
+         */
+        ImpactTag: "loss_of_control" | "navigation_integrity" | "datalink" | "payload_isr" | "data_exposure" | "safety_failsafe";
         /** IncidentIn */
         IncidentIn: {
             /** Alert Ids */
@@ -1197,6 +1509,12 @@ export interface components {
              */
             alert_id: string;
         };
+        /**
+         * Likelihood
+         * @description MIL-STD-882E probability level, rated assuming unsigned MAVLink.
+         * @enum {string}
+         */
+        Likelihood: "A" | "B" | "C" | "D" | "E";
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -1251,6 +1569,22 @@ export interface components {
             /** Ts */
             ts: number;
         };
+        /** Mitigation */
+        Mitigation: {
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            layer: components["schemas"]["MitigationLayer"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * MitigationLayer
+         * @enum {string}
+         */
+        MitigationLayer: "prevent" | "detect" | "respond" | "recover";
         /** Page[AgentRunOut] */
         Page_AgentRunOut_: {
             /** Items */
@@ -1498,6 +1832,50 @@ export interface components {
             published: boolean;
             /** Settings */
             settings: components["schemas"]["SettingOut"][];
+        };
+        /**
+         * Severity
+         * @description MIL-STD-882E hazard severity category.
+         * @enum {string}
+         */
+        Severity: "I" | "II" | "III" | "IV";
+        /** ShapFeature */
+        ShapFeature: {
+            attack_type: components["schemas"]["AttackType"];
+            /** Components */
+            components: string[];
+            /** Feature */
+            feature: string;
+            /**
+             * Value
+             * @description mean |SHAP| of the feature for that predicted class
+             */
+            value: number;
+        };
+        /** Threat */
+        Threat: {
+            attack_type: components["schemas"]["AttackType"] | null;
+            /** Background */
+            background?: string | null;
+            detection: components["schemas"]["Detection"];
+            /** Impact Tags */
+            impact_tags: components["schemas"]["ImpactTag"][];
+            likelihood: components["schemas"]["Likelihood"];
+            /** Mavlink Messages */
+            mavlink_messages: string[];
+            /** Mitigations */
+            mitigations: components["schemas"]["Mitigation"][];
+            /** Name */
+            name: string;
+            /** References */
+            references: string[];
+            /** Scenario */
+            scenario: string | null;
+            severity: components["schemas"]["Severity"];
+            /** Simulated */
+            simulated: boolean;
+            /** Threat Id */
+            threat_id: string;
         };
         /** TokenOut */
         TokenOut: {
@@ -2382,6 +2760,88 @@ export interface operations {
             };
         };
     };
+    list_components_api_components_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentOut"][];
+                };
+            };
+        };
+    };
+    get_component_api_components__component_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_component_shap_api_components__component_id__shap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentShap"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_controls_api_controls_get: {
         parameters: {
             query?: {
@@ -2404,6 +2864,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Page_ControlOut_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_demo_run_api_demo_runs_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoRunOut"] | null;
+                };
+            };
+        };
+    };
+    list_demo_scenarios_api_demo_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoScenarioOut"][];
+                };
+            };
+        };
+    };
+    run_demo_scenario_api_demo_scenarios__scenario_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DemoRunIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoRunOut"];
+                };
+            };
+            /** @description a demo run is already in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

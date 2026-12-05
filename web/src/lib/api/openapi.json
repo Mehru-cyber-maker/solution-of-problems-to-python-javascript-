@@ -983,6 +983,51 @@
         "title": "BlockRenewIn",
         "type": "object"
       },
+      "Camera": {
+        "additionalProperties": false,
+        "properties": {
+          "position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "target": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Target",
+            "type": "array"
+          }
+        },
+        "required": [
+          "position",
+          "target"
+        ],
+        "title": "Camera",
+        "type": "object"
+      },
       "ChatIn": {
         "additionalProperties": false,
         "properties": {
@@ -1096,6 +1141,301 @@
         "title": "ChatOut",
         "type": "object"
       },
+      "Component": {
+        "additionalProperties": false,
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/Camera"
+          },
+          "hardware": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Hardware",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^cmp_[a-z0-9_]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "mavlink_in": {
+            "items": {
+              "pattern": "^[A-Z0-9_]+ \\([0-9]+\\)$",
+              "type": "string"
+            },
+            "title": "Mavlink In",
+            "type": "array"
+          },
+          "mavlink_out": {
+            "items": {
+              "pattern": "^[A-Z0-9_]+ \\([0-9]+\\)$",
+              "type": "string"
+            },
+            "title": "Mavlink Out",
+            "type": "array"
+          },
+          "mesh_node": {
+            "minLength": 1,
+            "title": "Mesh Node",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "px4_params": {
+            "items": {
+              "pattern": "^[A-Z0-9_]+$",
+              "type": "string"
+            },
+            "title": "Px4 Params",
+            "type": "array"
+          },
+          "role": {
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "threats": {
+            "items": {
+              "$ref": "#/components/schemas/Threat"
+            },
+            "title": "Threats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "name",
+          "mesh_node",
+          "camera",
+          "role",
+          "mavlink_out",
+          "mavlink_in",
+          "px4_params",
+          "threats"
+        ],
+        "title": "Component",
+        "type": "object"
+      },
+      "ComponentDetail": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/Component"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ComponentMetrics"
+          },
+          "recent_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertOut"
+            },
+            "title": "Recent Alerts",
+            "type": "array"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/ComponentRisk"
+          }
+        },
+        "required": [
+          "component",
+          "risk",
+          "metrics",
+          "recent_alerts"
+        ],
+        "title": "ComponentDetail",
+        "type": "object"
+      },
+      "ComponentMetrics": {
+        "properties": {
+          "false_alarms_per_hour": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarms Per Hour"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no evaluation is available",
+            "title": "Model Version"
+          },
+          "per_type": {
+            "items": {
+              "$ref": "#/components/schemas/DetectionMetrics"
+            },
+            "title": "Per Type",
+            "type": "array"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synthetic"
+          }
+        },
+        "required": [
+          "model_version",
+          "synthetic",
+          "false_alarms_per_hour",
+          "per_type"
+        ],
+        "title": "ComponentMetrics",
+        "type": "object"
+      },
+      "ComponentOut": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/Component"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/ComponentRisk"
+          }
+        },
+        "required": [
+          "component",
+          "risk"
+        ],
+        "title": "ComponentOut",
+        "type": "object"
+      },
+      "ComponentRisk": {
+        "description": "Live risk: max over the component's active alerts of score x severity weight.",
+        "properties": {
+          "active_alerts": {
+            "description": "open, investigating or awaiting_approval",
+            "title": "Active Alerts",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "top_alert_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Alert Id"
+          },
+          "top_attack_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttackType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "level",
+          "active_alerts",
+          "top_alert_id",
+          "top_attack_type"
+        ],
+        "title": "ComponentRisk",
+        "type": "object"
+      },
+      "ComponentShap": {
+        "properties": {
+          "by_component": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "description": "attack type -> component -> global |SHAP| split equally across feature tags",
+            "title": "By Component",
+            "type": "object"
+          },
+          "component_id": {
+            "title": "Component Id",
+            "type": "string"
+          },
+          "features": {
+            "description": "global features tagged with this component",
+            "items": {
+              "$ref": "#/components/schemas/ShapFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "share": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "attack type -> this component's share of the class's global |SHAP| (0..1)",
+            "title": "Share",
+            "type": "object"
+          }
+        },
+        "required": [
+          "component_id",
+          "model_version",
+          "share",
+          "features",
+          "by_component"
+        ],
+        "title": "ComponentShap",
+        "type": "object"
+      },
       "ControlOut": {
         "properties": {
           "action": {
@@ -1175,6 +1515,295 @@
         "title": "ControlOut",
         "type": "object"
       },
+      "DemoRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "Drone Anatomy demo",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "DemoRunIn",
+        "type": "object"
+      },
+      "DemoRunOut": {
+        "properties": {
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "timeout"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "scenario_id",
+          "scenario",
+          "status",
+          "started_at",
+          "finished_at",
+          "exit_code",
+          "requested_by"
+        ],
+        "title": "DemoRunOut",
+        "type": "object"
+      },
+      "DemoScenarioOut": {
+        "properties": {
+          "attack_type": {
+            "$ref": "#/components/schemas/AttackType"
+          },
+          "component_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Component Ids",
+            "type": "array"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "threat_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Threat Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "scenario",
+          "attack_type",
+          "threat_ids",
+          "component_ids"
+        ],
+        "title": "DemoScenarioOut",
+        "type": "object"
+      },
+      "Detection": {
+        "additionalProperties": false,
+        "properties": {
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "features",
+          "rules",
+          "models"
+        ],
+        "title": "Detection",
+        "type": "object"
+      },
+      "DetectionMetrics": {
+        "description": "Numbers for one attack type from the deployed model bundle's evaluation.json.",
+        "properties": {
+          "attack_type": {
+            "$ref": "#/components/schemas/AttackType"
+          },
+          "baseline_f1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rule-based baseline on the same test windows",
+            "title": "Baseline F1"
+          },
+          "detection_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "share of held-out runs detected",
+            "title": "Detection Rate"
+          },
+          "f1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F1"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "roc_auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roc Auc"
+          },
+          "support": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support"
+          }
+        },
+        "required": [
+          "attack_type",
+          "precision",
+          "recall",
+          "f1",
+          "roc_auc",
+          "support",
+          "baseline_f1",
+          "detection_rate",
+          "latency_p50_ms",
+          "latency_p95_ms"
+        ],
+        "title": "DetectionMetrics",
+        "type": "object"
+      },
       "Direction": {
         "enum": [
           "drone_to_gcs",
@@ -1224,6 +1853,18 @@
         },
         "title": "HTTPValidationError",
         "type": "object"
+      },
+      "ImpactTag": {
+        "enum": [
+          "loss_of_control",
+          "navigation_integrity",
+          "datalink",
+          "payload_isr",
+          "data_exposure",
+          "safety_failsafe"
+        ],
+        "title": "ImpactTag",
+        "type": "string"
       },
       "IncidentIn": {
         "additionalProperties": false,
@@ -1464,6 +2105,18 @@
         "title": "InvestigateIn",
         "type": "object"
       },
+      "Likelihood": {
+        "description": "MIL-STD-882E probability level, rated assuming unsigned MAVLink.",
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E"
+        ],
+        "title": "Likelihood",
+        "type": "string"
+      },
       "LoginIn": {
         "additionalProperties": false,
         "properties": {
@@ -1609,6 +2262,40 @@
         ],
         "title": "MavMessage",
         "type": "object"
+      },
+      "Mitigation": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/MitigationLayer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "text"
+        ],
+        "title": "Mitigation",
+        "type": "object"
+      },
+      "MitigationLayer": {
+        "enum": [
+          "prevent",
+          "detect",
+          "respond",
+          "recover"
+        ],
+        "title": "MitigationLayer",
+        "type": "string"
       },
       "Page_AgentRunOut_": {
         "properties": {
@@ -2314,6 +3001,157 @@
           "published"
         ],
         "title": "SettingsPatchOut",
+        "type": "object"
+      },
+      "Severity": {
+        "description": "MIL-STD-882E hazard severity category.",
+        "enum": [
+          "I",
+          "II",
+          "III",
+          "IV"
+        ],
+        "title": "Severity",
+        "type": "string"
+      },
+      "ShapFeature": {
+        "properties": {
+          "attack_type": {
+            "$ref": "#/components/schemas/AttackType"
+          },
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "value": {
+            "description": "mean |SHAP| of the feature for that predicted class",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "feature",
+          "attack_type",
+          "value",
+          "components"
+        ],
+        "title": "ShapFeature",
+        "type": "object"
+      },
+      "Threat": {
+        "additionalProperties": false,
+        "properties": {
+          "attack_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttackType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "detection": {
+            "$ref": "#/components/schemas/Detection"
+          },
+          "impact_tags": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactTag"
+            },
+            "minItems": 1,
+            "title": "Impact Tags",
+            "type": "array"
+          },
+          "likelihood": {
+            "$ref": "#/components/schemas/Likelihood"
+          },
+          "mavlink_messages": {
+            "items": {
+              "pattern": "^[A-Z0-9_]+ \\([0-9]+\\)$",
+              "type": "string"
+            },
+            "title": "Mavlink Messages",
+            "type": "array"
+          },
+          "mitigations": {
+            "items": {
+              "$ref": "#/components/schemas/Mitigation"
+            },
+            "minItems": 1,
+            "title": "Mitigations",
+            "type": "array"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "pattern": "^scenarios/[a-z0-9_]+\\.yaml$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "simulated": {
+            "title": "Simulated",
+            "type": "boolean"
+          },
+          "threat_id": {
+            "pattern": "^T-[A-Z]+-[0-9]{2}$",
+            "title": "Threat Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threat_id",
+          "name",
+          "severity",
+          "likelihood",
+          "impact_tags",
+          "attack_type",
+          "simulated",
+          "scenario",
+          "mavlink_messages",
+          "detection",
+          "mitigations",
+          "references"
+        ],
+        "title": "Threat",
         "type": "object"
       },
       "TokenOut": {
@@ -4191,6 +5029,130 @@
         ]
       }
     },
+    "/api/components": {
+      "get": {
+        "operationId": "list_components_api_components_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComponentOut"
+                  },
+                  "title": "Response List Components Api Components Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Components with live risk",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/components/{component_id}": {
+      "get": {
+        "operationId": "get_component_api_components__component_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "One component: threats, live risk, detection metrics, recent alerts",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/components/{component_id}/shap": {
+      "get": {
+        "operationId": "get_component_shap_api_components__component_id__shap_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentShap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Global SHAP of the deployed model, grouped by component",
+        "tags": [
+          "components"
+        ]
+      }
+    },
     "/api/controls": {
       "get": {
         "operationId": "list_controls_api_controls_get",
@@ -4259,6 +5221,137 @@
         "summary": "mav:control entries, newest first",
         "tags": [
           "controls"
+        ]
+      }
+    },
+    "/api/demo/runs/current": {
+      "get": {
+        "operationId": "current_demo_run_api_demo_runs_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DemoRunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Demo Run Api Demo Runs Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The current or last demo run (null if none since start-up)",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/scenarios": {
+      "get": {
+        "operationId": "list_demo_scenarios_api_demo_scenarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoScenarioOut"
+                  },
+                  "title": "Response List Demo Scenarios Api Demo Scenarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Scenarios the demo may run (the catalogue's simulated threats)",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/scenarios/{scenario_id}/run": {
+      "post": {
+        "operationId": "run_demo_scenario_api_demo_scenarios__scenario_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DemoRunIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "a demo run is already in progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run a catalogued scenario against the local simulation (admin; audited)",
+        "tags": [
+          "demo"
         ]
       }
     },
@@ -5639,6 +6732,14 @@
     {
       "description": "Append-only audit log (admin)",
       "name": "audit"
+    },
+    {
+      "description": "Drone Anatomy: component catalogue, live risk, metrics and SHAP",
+      "name": "components"
+    },
+    {
+      "description": "Run a catalogued attack scenario (admin, DEMO_MODE only)",
+      "name": "demo"
     },
     {
       "description": "Health, readiness and Prometheus metrics",

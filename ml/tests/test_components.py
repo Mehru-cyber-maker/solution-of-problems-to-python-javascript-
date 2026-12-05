@@ -66,3 +66,14 @@ def test_telemetry_tampering_is_refined_by_message_type() -> None:
     assert tt("BATTERY_STATUS") == ["cmp_battery"]
     assert tt("ATTITUDE", "VFR_HUD") == ["cmp_imu", "cmp_baro"]
     assert tt("HEARTBEAT") == ["cmp_imu", "cmp_baro", "cmp_battery"]
+
+
+def test_component_ids_and_rules_match_the_catalogue() -> None:
+    from dronenet_common.catalogue import load_catalogue
+    from ml.rules import RULE_NAMES
+
+    cat = load_catalogue()
+    assert cat.ids == COMPONENT_IDS
+    rules = {r for _, t in cat.threats() for r in t.detection.rules}
+    assert rules <= set(RULE_NAMES)
+    assert "telemetry_physics" in rules

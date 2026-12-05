@@ -11,10 +11,14 @@ WORKDIR /app
 COPY contracts/ contracts/
 COPY common/ common/
 COPY ml/ ml/
+COPY attacks/ attacks/
+COPY scenarios/ scenarios/
 COPY backend/ backend/
 # The agent's run_anomaly_model tool imports the ml package as a library (same features, bundle
 # and SHAP as the inference service); the bundle itself is mounted at ML_MODEL_DIR.
-RUN pip install ./common ./ml ./backend
+# The attack simulator and the scenario files are for the Drone Anatomy "Run demo" (ADR-0015),
+# which runs only with DEMO_MODE=true and only the scenarios the component catalogue lists.
+RUN pip install ./common ./ml ./attacks ./backend
 
 RUN useradd --create-home --uid 10001 sentinel
 USER sentinel

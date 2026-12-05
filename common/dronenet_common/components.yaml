@@ -1,0 +1,690 @@
+# Component catalogue for the Drone Anatomy page (Phase 8d). Source: docs/drone-anatomy.md - keep them in sync.
+# Schema: contracts/component.schema.json (+ optional fields, ADR-0015). Loaded by dronenet_common.catalogue.
+#
+# Rules this file follows (tested in common/, attacks/ and ml/):
+# - Only MAVLink-level threats are simulated, each with a predefined scenario file that passes the localhost
+#   guard. RF, hardware and firmware threats are documented only: no scenario, no attack type, no command, no
+#   tooling - background, detection ideas and mitigations only.
+# - detection.features / rules / models name things that exist: features in dronenet_common.features or
+#   dronenet_common.physics, fast-path rules in ml.rules, models in the deployed bundle. Ideas that are not
+#   implemented yet are only in detection.summary, marked "Planned".
+# - mitigations[].active is true only for controls that are in place in this deployment (Sentinel detection
+#   and human-approved blocks). MAVLink 2 signing is off by default in PX4, so it is not active here.
+# - camera presets point at the part centres in web/scripts/build-anatomy-glb.mjs (tested in web/).
+schema_version: 1
+components:
+  - id: cmp_fc
+    name: Flight controller
+    mesh_node: cmp_fc
+    camera: { position: [0.25, 0.46, 0.58], target: [0, 0.06, 0] }
+    role: >-
+      Runs PX4: the state estimator (EKF2), the attitude and position controllers, the commander (arming, modes,
+      failsafes) and the MAVLink stack. Every command ends here.
+    hardware: [Pixhawk 6C / 6X (FMUv6), Holybro Durandal, CUAV V5+]
+    mavlink_out: [HEARTBEAT (0), SYS_STATUS (1), ATTITUDE (30), AUTOPILOT_VERSION (148)]
+    mavlink_in: [COMMAND_LONG (76), SET_MODE (11), PARAM_SET (23), MISSION_COUNT (44), MISSION_ITEM_INT (73)]
+    px4_params: [NAV_DLL_ACT, NAV_RCL_ACT, COM_LOW_BAT_ACT, GF_ACTION]
+    threats:
+      - threat_id: T-FC-01
+        name: "Unauthenticated command injection: force-disarm or mode change from an unknown sender"
+        severity: I
+        likelihood: B
+        impact_tags: [loss_of_control]
+        attack_type: command_injection
+        simulated: true
+        scenario: scenarios/command_injection.yaml
+        mavlink_messages: [COMMAND_LONG (76), SET_MODE (11)]
+        detection:
+          features: [unknown_sys_id_count, unsigned_command_count, command_ratio, unknown_endpoint_count]
+          rules: [unknown_sysid_command]
+          models: [xgboost, iforest]
+          summary: >-
+            An unsigned COMMAND_LONG (MAV_CMD_COMPONENT_ARM_DISARM, 400, with the force value 21196) from sys_id 42,
+            which no drone or ground station uses. The fast-path rule fires on the first such command; the model
+            confirms it from the window's sender and command features.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 message signing }
+          - { layer: prevent, text: "Proxy allow-list: accept commands only from the pinned ground-station endpoint" }
+          - { layer: detect, text: "Sentinel fast-path rule unknown_sysid_command and the XGBoost classifier", active: true }
+          - { layer: respond, text: "Sentinel investigates and requests a block of the sender; an admin approves it", active: true }
+          - { layer: recover, text: "PX4 rejects disarm in flight unless forced; land or RTL failsafes" }
+        references: [MAVLink common message set (COMMAND_LONG 76, MAV_CMD 400), PX4 commander documentation]
+      - threat_id: T-FC-02
+        name: Replay of previously valid commands
+        severity: II
+        likelihood: B
+        impact_tags: [loss_of_control, datalink]
+        attack_type: replay
+        simulated: true
+        scenario: scenarios/replay.yaml
+        mavlink_messages: [COMMAND_LONG (76)]
+        detection:
+          features: [duplicate_frame_count, seq_repeat_count, unsigned_command_count, endpoints_per_sysid_max]
+          rules: [sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            Captured ground-station frames (COMMAND_LONG with MAV_CMD_DO_SET_MODE, 176) are sent again byte for
+            byte, at 10x speed, from another endpoint: identical frames inside one window, repeated sequence
+            numbers, and the ground station's sys_id on two endpoints. Replayed drone telemetry would also show
+            time_boot_regressions.
+        mitigations:
+          - { layer: prevent, text: "MAVLink 2 signing: its 48-bit timestamp rejects replayed frames" }
+          - { layer: detect, text: "Sentinel duplicate-frame and clock-regression features, rule sysid_two_endpoints", active: true }
+          - { layer: respond, text: Human-approved block of the replaying endpoint, active: true }
+        references: [MAVLink 2 message signing specification]
+      - threat_id: T-FC-03
+        name: "Parameter tampering: failsafes disabled (NAV_DLL_ACT, NAV_RCL_ACT, COM_LOW_BAT_ACT, GF_ACTION set to 0)"
+        severity: I
+        likelihood: C
+        impact_tags: [safety_failsafe, loss_of_control]
+        attack_type: param_tampering
+        simulated: true
+        scenario: scenarios/param_tampering.yaml
+        mavlink_messages: [PARAM_SET (23)]
+        detection:
+          features: [unknown_param_write_count, unsigned_command_count, unknown_endpoint_count]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: >-
+            A PARAM_SET on a safety-critical parameter from an endpoint that is not the ground station.
+            Planned: compare a parameter read-back after flight with the approved set.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: "Parameter write allow-list: only the ground station may write parameters" }
+          - { layer: detect, text: "Sentinel feature unknown_param_write_count and rule unknown_sysid_command", active: true }
+          - { layer: respond, text: Human-approved block of the writer, active: true }
+          - { layer: recover, text: Read back and restore the approved parameter set after the flight }
+        references: [MAVLink parameter protocol (PARAM_SET 23), PX4 parameter reference (failsafe parameters)]
+      - threat_id: T-FC-04
+        name: Malicious firmware or bootloader implant
+        background: >-
+          Firmware loaded through a compromised supply chain or maintenance laptop can change any behaviour of the
+          autopilot. This is outside a MAVLink-level simulation, so it is documented only.
+        severity: I
+        likelihood: E
+        impact_tags: [loss_of_control, safety_failsafe]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: [AUTOPILOT_VERSION (148)]
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: >-
+            Planned: compare the firmware version and hash reported in AUTOPILOT_VERSION (148) with the approved
+            baseline.
+        mitigations:
+          - { layer: prevent, text: Signed firmware and secure boot }
+          - { layer: prevent, text: Supply-chain control for flight hardware and maintenance laptops }
+          - { layer: detect, text: Firmware version check against the approved baseline before flight }
+        references: [RTCA DO-326A / EUROCAE ED-202A, NIST SP 800-82]
+
+  - id: cmp_gnss
+    name: GNSS receiver and GPS mast
+    mesh_node: cmp_gnss
+    camera: { position: [0.33, 0.97, 0.22], target: [0, 0.46, -0.22] }
+    role: Absolute position and time for navigation and geofencing.
+    hardware: [u-blox M9N / F9P module on a mast, Holybro M10 GPS]
+    mavlink_out: [GPS_RAW_INT (24), GLOBAL_POSITION_INT (33)]
+    mavlink_in: []
+    px4_params: [EKF2_GPS_CTRL, GF_ACTION]
+    threats:
+      - threat_id: T-GNSS-01
+        name: "Position telemetry tampering: false latitude, longitude and altitude delivered to the ground station"
+        severity: II
+        likelihood: B
+        impact_tags: [navigation_integrity]
+        attack_type: gps_tampering
+        simulated: true
+        scenario: scenarios/gps_tampering.yaml
+        mavlink_messages: [GLOBAL_POSITION_INT (33), GPS_RAW_INT (24)]
+        detection:
+          features: [gps_max_speed, gps_max_accel, gps_max_residual, endpoints_per_sysid_max]
+          rules: [sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            The injected fixes imply a speed and acceleration no multirotor can reach, and the position drifts away
+            from where the reported velocity predicts. The ghost-drone view shows the reported path against that
+            prediction.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: detect, text: "Sentinel GPS physics features (implied speed, acceleration, velocity residual)", active: true }
+          - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
+          - { layer: recover, text: "Cross-check with the inertial estimate; hold or land if they disagree" }
+        references: [MAVLink common message set (GLOBAL_POSITION_INT 33, GPS_RAW_INT 24)]
+      - threat_id: T-GNSS-02
+        name: Over-the-air GNSS spoofing
+        background: >-
+          A transmitter imitates satellite signals so the receiver computes a false position. Transmitting on GNSS
+          bands is illegal in most countries, so this is documented only and never simulated.
+        severity: II
+        likelihood: C
+        impact_tags: [navigation_integrity]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: [ESTIMATOR_STATUS (230)]
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: >-
+            Planned: GPS-versus-inertial innovation from ESTIMATOR_STATUS (230), position and clock drift, and
+            unusually uniform signal strength across satellites.
+        mitigations:
+          - { layer: prevent, text: "Multi-constellation receiver with Galileo OSNMA navigation message authentication" }
+          - { layer: prevent, text: Controlled-reception-pattern antenna }
+          - { layer: recover, text: Inertial navigation fallback }
+        references: [Galileo OSNMA, RTCA DO-326A]
+      - threat_id: T-GNSS-03
+        name: Over-the-air GNSS jamming
+        background: >-
+          Radio noise on GNSS frequencies makes the receiver lose its fix. Documented only: jamming is illegal and
+          outside a software simulation.
+        severity: II
+        likelihood: C
+        impact_tags: [navigation_integrity, safety_failsafe]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: [GPS_RAW_INT (24)]
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: >-
+            Planned: fix_type dropping, eph growing and satellites lost in GPS_RAW_INT (24), and the receiver's
+            jamming indicator where it reports one.
+        mitigations:
+          - { layer: prevent, text: Anti-jam antenna }
+          - { layer: recover, text: "Inertial or visual-odometry fallback, then a hold or land failsafe" }
+        references: [MAVLink common message set (GPS_RAW_INT 24)]
+
+  - id: cmp_imu
+    name: IMU (accelerometer and gyroscope)
+    mesh_node: cmp_imu
+    camera: { position: [0.41, 0.46, 0.62], target: [0.09, 0.1, 0.05] }
+    role: High-rate motion sensing for attitude control.
+    hardware: [Bosch BMI088, InvenSense ICM-42688-P (on the flight controller board)]
+    mavlink_out: [ATTITUDE (30), RAW_IMU (27), HIGHRES_IMU (105)]
+    mavlink_in: []
+    px4_params: [IMU_GYRO_CUTOFF]
+    threats:
+      - threat_id: T-IMU-01
+        name: "IMU telemetry tampering: the operator sees false motion"
+        severity: III
+        likelihood: C
+        impact_tags: [navigation_integrity]
+        attack_type: telemetry_tampering
+        simulated: true
+        scenario: scenarios/telemetry_tampering_imu.yaml
+        mavlink_messages: [ATTITUDE (30)]
+        detection:
+          features: [attitude_rate_residual, seq_gap_count, endpoints_per_sysid_max]
+          rules: [telemetry_physics, sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            The reported roll jumps by far more than the reported roll rate allows between two ATTITUDE messages.
+            attitude_rate_residual feeds the telemetry_physics rule now and becomes a model feature in Phase 9.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: detect, text: "Sentinel rule telemetry_physics (attitude versus rate)", active: true }
+          - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
+        references: [MAVLink common message set (ATTITUDE 30)]
+      - threat_id: T-IMU-02
+        name: Acoustic or resonance injection into MEMS sensors
+        background: >-
+          Sound at a MEMS gyroscope's resonant frequency can corrupt its readings (Son et al., USENIX Security
+          2015). A hardware attack, documented only.
+        severity: I
+        likelihood: E
+        impact_tags: [loss_of_control]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: "Planned: vibration metrics and disagreement between redundant IMUs."
+        mitigations:
+          - { layer: prevent, text: Mechanical damping and acoustic isolation of the IMU }
+          - { layer: detect, text: Redundant IMUs with voting }
+        references: [Son et al., "Rocking Drones with Intentional Sound Noise on Gyroscopic Sensors", USENIX Security 2015]
+
+  - id: cmp_mag
+    name: Magnetometer (compass)
+    mesh_node: cmp_mag
+    camera: { position: [0.33, 0.87, 0.22], target: [0, 0.36, -0.22] }
+    role: Heading reference for the estimator, usually in the GPS puck away from motor currents.
+    hardware: [IST8310, RM3100 (in the GPS module)]
+    mavlink_out: [SCALED_IMU (26)]
+    mavlink_in: []
+    px4_params: [EKF2_MAG_TYPE]
+    threats:
+      - threat_id: T-MAG-01
+        name: Magnetic interference or heading corruption
+        background: >-
+          A strong magnet or current near the compass bends the measured field and the heading. A physical attack,
+          documented only.
+        severity: II
+        likelihood: D
+        impact_tags: [navigation_integrity]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: "Planned: heading versus GPS course-over-ground disagreement; EKF2 innovation checks."
+        mitigations:
+          - { layer: prevent, text: Multiple compasses mounted away from power wiring }
+          - { layer: recover, text: GPS-heading fallback }
+        references: [PX4 EKF2 documentation]
+
+  - id: cmp_baro
+    name: Barometer
+    mesh_node: cmp_baro
+    camera: { position: [0.06, 0.49, 0.67], target: [-0.09, 0.1, 0.05] }
+    role: Altitude from air pressure, fused with GPS altitude by the estimator.
+    hardware: [MS5611, BMP388 (on the flight controller board)]
+    mavlink_out: [VFR_HUD (74), SCALED_PRESSURE (29)]
+    mavlink_in: []
+    px4_params: [EKF2_BARO_CTRL]
+    threats:
+      - threat_id: T-BARO-01
+        name: Altitude telemetry tampering
+        severity: II
+        likelihood: C
+        impact_tags: [navigation_integrity]
+        attack_type: telemetry_tampering
+        simulated: true
+        scenario: scenarios/telemetry_tampering_alt.yaml
+        mavlink_messages: [VFR_HUD (74)]
+        detection:
+          features: [baro_gps_alt_residual, seq_gap_count, endpoints_per_sysid_max]
+          rules: [telemetry_physics, sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            The altitude in VFR_HUD disagrees with the GPS altitude in GLOBAL_POSITION_INT by far more than sensor
+            error. baro_gps_alt_residual feeds the telemetry_physics rule now and becomes a model feature in
+            Phase 9.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: detect, text: "Sentinel rule telemetry_physics (barometric versus GPS altitude)", active: true }
+          - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
+        references: [MAVLink common message set (VFR_HUD 74, GLOBAL_POSITION_INT 33)]
+
+  - id: cmp_telemetry
+    name: Telemetry radio (datalink)
+    mesh_node: cmp_telemetry
+    camera: { position: [-0.35, 0.63, 0.26], target: [-0.28, 0.06, -0.22] }
+    role: The MAVLink link to the ground station (a SiK 433/915 MHz radio on real drones, UDP in SITL).
+    hardware: [SiK telemetry radio V3, RFD900x]
+    mavlink_out: [HEARTBEAT (0), RADIO_STATUS (109)]
+    mavlink_in: [HEARTBEAT (0), PARAM_REQUEST_LIST (21)]
+    px4_params: [NAV_DLL_ACT, COM_DL_LOSS_T]
+    threats:
+      - threat_id: T-TEL-01
+        name: "Flooding: link denial of service that triggers the datalink-loss failsafe"
+        severity: II
+        likelihood: B
+        impact_tags: [datalink]
+        attack_type: flooding
+        simulated: true
+        scenario: scenarios/flooding.yaml
+        mavlink_messages: [HEARTBEAT (0), PARAM_REQUEST_LIST (21)]
+        detection:
+          features: [msg_rate, iat_mean, iat_std, iat_min, size_mean, size_std]
+          rules: []
+          models: [xgboost, iforest]
+          summary: >-
+            High-rate HEARTBEAT and PARAM_REQUEST_LIST spam: the message rate jumps and inter-arrival times collapse.
+            No fast-path rule covers it, so detection waits for the first full 1 s window.
+        mitigations:
+          - { layer: prevent, text: Rate limiting per sender in the proxy }
+          - { layer: detect, text: Sentinel XGBoost classifier and Isolation Forest on rate and timing features, active: true }
+          - { layer: respond, text: Human-approved block of the flooding endpoint, active: true }
+          - { layer: recover, text: "NAV_DLL_ACT datalink-loss failsafe set to return to launch" }
+        references: [PX4 parameter reference (NAV_DLL_ACT)]
+      - threat_id: T-TEL-02
+        name: Ground-station impersonation (the attacker uses sys_id 255)
+        severity: I
+        likelihood: B
+        impact_tags: [loss_of_control, datalink]
+        attack_type: spoofed_sysid
+        simulated: true
+        scenario: scenarios/spoofed_sysid.yaml
+        mavlink_messages: [HEARTBEAT (0)]
+        detection:
+          features: [endpoints_per_sysid_max, unknown_endpoint_count, seq_gap_count]
+          rules: [sysid_two_endpoints]
+          models: [xgboost]
+          summary: The ground station's sys_id arrives from two endpoints at once, with broken sequence numbers.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: Pin the ground-station endpoint in the proxy }
+          - { layer: detect, text: Sentinel rule sysid_two_endpoints, active: true }
+          - { layer: respond, text: Human-approved block of the impersonating endpoint, active: true }
+        references: [MAVLink microservices (heartbeat)]
+      - threat_id: T-TEL-03
+        name: Eavesdropping on unencrypted telemetry
+        background: >-
+          MAVLink is not encrypted, so anyone receiving the radio link can read position and status. Signing
+          authenticates messages but does not encrypt them. Passive listening cannot be detected; documented only.
+        severity: IV
+        likelihood: A
+        impact_tags: [data_exposure]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: Not detectable passively.
+        mitigations:
+          - { layer: prevent, text: Link-layer encryption (MAVLink 2 signing alone does not encrypt) }
+        references: [MAVLink 2 message signing specification]
+
+  - id: cmp_rc
+    name: RC receiver
+    mesh_node: cmp_rc
+    camera: { position: [0.83, 0.45, 0.11], target: [0.28, 0.06, -0.22] }
+    role: Pilot stick inputs from the radio transmitter; the manual override path.
+    hardware: [FrSky R-XSR, ExpressLRS receiver]
+    mavlink_out: [RC_CHANNELS (65)]
+    mavlink_in: [RC_CHANNELS_OVERRIDE (70)]
+    px4_params: [NAV_RCL_ACT, COM_RC_IN_MODE]
+    threats:
+      - threat_id: T-RC-01
+        name: RC override injection over MAVLink (RC_CHANNELS_OVERRIDE)
+        severity: I
+        likelihood: C
+        impact_tags: [loss_of_control]
+        attack_type: command_injection
+        simulated: true
+        scenario: scenarios/rc_override.yaml
+        mavlink_messages: [RC_CHANNELS_OVERRIDE (70)]
+        detection:
+          features: [unknown_sys_id_count, unsigned_command_count, command_ratio]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: >-
+            Override messages from a sender that is not the ground station. Planned: stick inputs that do not fit
+            the flight mode.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: Disable MAVLink RC override when it is not needed }
+          - { layer: detect, text: Sentinel rule unknown_sysid_command, active: true }
+          - { layer: respond, text: Human-approved block of the sender, active: true }
+        references: [MAVLink common message set (RC_CHANNELS_OVERRIDE 70)]
+      - threat_id: T-RC-02
+        name: Over-the-air RC jamming or link takeover
+        background: >-
+          Interference or a stronger transmitter on the RC band breaks or takes over the pilot link. Documented
+          only: transmitting on RC bands is outside this project.
+        severity: II
+        likelihood: C
+        impact_tags: [loss_of_control, safety_failsafe]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: [RC_CHANNELS (65)]
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: "Planned: RSSI drop and RC-loss events in RC_CHANNELS (65)."
+        mitigations:
+          - { layer: prevent, text: Frequency-hopping RC link }
+          - { layer: recover, text: NAV_RCL_ACT RC-loss failsafe }
+        references: [PX4 parameter reference (NAV_RCL_ACT)]
+
+  - id: cmp_esc
+    name: ESCs and motors
+    mesh_node: cmp_esc
+    camera: { position: [0.92, 0.26, 1.09], target: [0.5, 0.05, 0.5] }
+    role: Electronic speed controllers turn the flight controller's outputs into motor power.
+    hardware: [BLHeli_32 / AM32 ESCs, 2306 brushless motors]
+    mavlink_out: [SERVO_OUTPUT_RAW (36)]
+    mavlink_in: [COMMAND_LONG (76)]
+    px4_params: [COM_MOT_TEST_EN]
+    threats:
+      - threat_id: T-ESC-01
+        name: Motor-test or disarm command while airborne
+        severity: I
+        likelihood: C
+        impact_tags: [loss_of_control]
+        attack_type: command_injection
+        simulated: true
+        scenario: scenarios/motor_test.yaml
+        mavlink_messages: [COMMAND_LONG (76)]
+        detection:
+          features: [unknown_sys_id_count, unsigned_command_count, command_ratio]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: >-
+            COMMAND_LONG with MAV_CMD_DO_MOTOR_TEST (209) from an unknown sender. Planned: an actuator command while
+            armed and airborne (flight-phase rule).
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: "PX4 refuses a motor test while armed (COM_MOT_TEST_EN)" }
+          - { layer: detect, text: Sentinel rule unknown_sysid_command, active: true }
+          - { layer: respond, text: Human-approved block of the sender, active: true }
+        references: [MAVLink common message set (MAV_CMD_DO_MOTOR_TEST 209)]
+      - threat_id: T-ESC-02
+        name: ESC firmware tampering
+        background: Modified ESC firmware can cut or vary motor power on a trigger. A firmware attack, documented only.
+        severity: I
+        likelihood: E
+        impact_tags: [loss_of_control]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: "Planned: motor response versus commanded output residual."
+        mitigations:
+          - { layer: prevent, text: Signed ESC firmware and supply-chain control }
+        references: [RTCA DO-326A / EUROCAE ED-202A]
+
+  - id: cmp_battery
+    name: Battery and power module
+    mesh_node: cmp_battery
+    camera: { position: [0.31, -0.22, 0.66], target: [0, -0.13, -0.02] }
+    role: Power for the whole vehicle; the power module reports voltage and current.
+    hardware: [4S LiPo, Holybro PM02 power module]
+    mavlink_out: [SYS_STATUS (1), BATTERY_STATUS (147)]
+    mavlink_in: []
+    px4_params: [COM_LOW_BAT_ACT, BAT1_N_CELLS]
+    threats:
+      - threat_id: T-BAT-01
+        name: "False battery telemetry: a fake low level aborts the mission, a fake full level hides a real problem"
+        severity: II
+        likelihood: C
+        impact_tags: [safety_failsafe]
+        attack_type: telemetry_tampering
+        simulated: true
+        scenario: scenarios/telemetry_tampering_battery.yaml
+        mavlink_messages: [BATTERY_STATUS (147), SYS_STATUS (1)]
+        detection:
+          features: [battery_discharge_residual, seq_gap_count, endpoints_per_sysid_max]
+          rules: [telemetry_physics, sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            The pack voltage changes faster than the throttle can explain. battery_discharge_residual feeds the
+            telemetry_physics rule now and becomes a model feature in Phase 9.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: detect, text: "Sentinel rule telemetry_physics (discharge versus throttle)", active: true }
+          - { layer: respond, text: Human-approved block of the injecting endpoint, active: true }
+          - { layer: recover, text: "Onboard failsafes use the local sensors, not ground-station data" }
+        references: [MAVLink common message set (BATTERY_STATUS 147, SYS_STATUS 1)]
+
+  - id: cmp_companion
+    name: Companion computer
+    mesh_node: cmp_companion
+    camera: { position: [0.21, 0.5, 0.8], target: [0, 0.16, 0.16] }
+    role: >-
+      A Raspberry Pi or Jetson running a MAVLink router, vision or autonomy software (component ID 191,
+      MAV_COMP_ID_ONBOARD_COMPUTER).
+    hardware: [Raspberry Pi 5, NVIDIA Jetson Orin Nano]
+    mavlink_out: [HEARTBEAT (0), COMMAND_LONG (76)]
+    mavlink_in: [HEARTBEAT (0)]
+    px4_params: [MAV_1_CONFIG]
+    threats:
+      - threat_id: T-CC-01
+        name: A compromised companion sends commands with the drone's real sys_id (insider path)
+        severity: I
+        likelihood: C
+        impact_tags: [loss_of_control]
+        attack_type: command_injection
+        simulated: true
+        scenario: scenarios/companion_injection.yaml
+        mavlink_messages: [COMMAND_LONG (76)]
+        detection:
+          features: [endpoints_per_sysid_max, unsigned_command_count, command_ratio]
+          rules: [sysid_two_endpoints]
+          models: [xgboost]
+          summary: >-
+            Arming and mode commands from comp_id 191 on a second endpoint for the drone's sys_id. Planned: a
+            per-(sys_id, comp_id) fingerprint model, since a companion normally never sends arming commands.
+        mitigations:
+          - { layer: prevent, text: "Least-privilege MAVLink routing and per-component signing keys" }
+          - { layer: prevent, text: Host hardening of the companion computer }
+          - { layer: detect, text: Sentinel rule sysid_two_endpoints, active: true }
+          - { layer: respond, text: Human-approved block of the endpoint, active: true }
+        references: [MAVLink component IDs (MAV_COMP_ID_ONBOARD_COMPUTER 191)]
+      - threat_id: T-CC-02
+        name: Telemetry or video exfiltration from a compromised host
+        background: >-
+          A compromised companion can copy telemetry or video off the vehicle over its own network link. Outside
+          the MAVLink path, documented only.
+        severity: IV
+        likelihood: C
+        impact_tags: [data_exposure]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: "Planned: network monitoring for unexpected outbound flows."
+        mitigations:
+          - { layer: prevent, text: Egress filtering and disk encryption on the companion }
+        references: [NIST SP 800-82]
+
+  - id: cmp_payload
+    name: Camera and gimbal
+    mesh_node: cmp_payload
+    camera: { position: [0.19, -0.28, 1.06], target: [0, -0.22, 0.34] }
+    role: The mission sensor and its stabilised mount.
+    hardware: [Gremsy Pixy gimbal, SIYI A8 mini]
+    mavlink_out: [GIMBAL_DEVICE_ATTITUDE_STATUS (285)]
+    mavlink_in: [COMMAND_LONG (76)]
+    px4_params: [MNT_MODE_IN]
+    threats:
+      - threat_id: T-PAY-01
+        name: Gimbal or camera command injection points the sensor away from the target
+        severity: III
+        likelihood: C
+        impact_tags: [payload_isr]
+        attack_type: command_injection
+        simulated: true
+        scenario: scenarios/gimbal_injection.yaml
+        mavlink_messages: [COMMAND_LONG (76)]
+        detection:
+          features: [unknown_sys_id_count, unsigned_command_count, command_ratio]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: "MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW (1000) from an unknown sender."
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: Gimbal-manager control ownership }
+          - { layer: detect, text: Sentinel rule unknown_sysid_command, active: true }
+          - { layer: respond, text: Human-approved block of the sender, active: true }
+        references: [MAVLink gimbal protocol v2 (MAV_CMD 1000)]
+      - threat_id: T-PAY-02
+        name: Video link interception or hijack
+        background: >-
+          An analogue or unencrypted digital video link can be received or overpowered by a third party. Outside the
+          MAVLink path, documented only.
+        severity: III
+        likelihood: C
+        impact_tags: [payload_isr, data_exposure]
+        attack_type: null
+        simulated: false
+        scenario: null
+        mavlink_messages: []
+        detection:
+          features: []
+          rules: []
+          models: []
+          summary: No MAVLink-level signal.
+        mitigations:
+          - { layer: prevent, text: Encrypted video link }
+        references: [NIST SP 800-82]
+
+  - id: cmp_mission
+    name: Mission and geofence (logical, in flight-controller memory)
+    mesh_node: cmp_mission
+    camera: { position: [0.21, 0.53, 0.5], target: [-0.03, 0.1, -0.06] }
+    role: The uploaded waypoints and the geofence the vehicle must stay inside.
+    hardware: []
+    mavlink_out: [MISSION_CURRENT (42)]
+    mavlink_in: [MISSION_COUNT (44), MISSION_ITEM_INT (73), PARAM_SET (23)]
+    px4_params: [GF_ACTION, GF_MAX_HOR_DIST, GF_MAX_VER_DIST]
+    threats:
+      - threat_id: T-MIS-01
+        name: "Waypoint tampering: the mission is re-uploaded mid-flight"
+        severity: I
+        likelihood: C
+        impact_tags: [navigation_integrity, loss_of_control]
+        attack_type: mission_tampering
+        simulated: true
+        scenario: scenarios/mission_tampering.yaml
+        mavlink_messages: [MISSION_COUNT (44), MISSION_ITEM_INT (73)]
+        detection:
+          features: [unknown_mission_write_count, unsigned_command_count]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: >-
+            A mission upload from an endpoint that is not the ground station. Planned: compare the uploaded mission
+            with the approved mission hash.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: Mission lock in flight and an approved-mission hash check }
+          - { layer: detect, text: "Sentinel feature unknown_mission_write_count and rule unknown_sysid_command", active: true }
+          - { layer: respond, text: Human-approved block of the uploader, active: true }
+        references: [MAVLink mission protocol (MISSION_COUNT 44, MISSION_ITEM_INT 73)]
+      - threat_id: T-MIS-02
+        name: Geofence disabled through PARAM_SET on GF_ACTION
+        severity: I
+        likelihood: C
+        impact_tags: [safety_failsafe]
+        attack_type: param_tampering
+        simulated: true
+        scenario: scenarios/geofence_disable.yaml
+        mavlink_messages: [PARAM_SET (23)]
+        detection:
+          features: [unknown_param_write_count, unsigned_command_count]
+          rules: [unknown_sysid_command]
+          models: [xgboost]
+          summary: The same signals as T-FC-03, on the geofence action parameter.
+        mitigations:
+          - { layer: prevent, text: MAVLink 2 signing }
+          - { layer: prevent, text: "Parameter write allow-list: only the ground station may write parameters" }
+          - { layer: detect, text: "Sentinel feature unknown_param_write_count and rule unknown_sysid_command", active: true }
+          - { layer: respond, text: Human-approved block of the writer, active: true }
+        references: [PX4 parameter reference (GF_ACTION)]
