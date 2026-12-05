@@ -1061,7 +1061,7 @@ Review of the whole codebase at `b6dbd31`, ranked by severity with `file:line`: 
   Upgraded to pyjwt 2.15.1, fastapi 0.165.2 + starlette 1.10.0, pyarrow 23.0.1, and `setuptools>=84.1` to build.
   FastAPI 0.165 nests included routers, so the permission-matrix test now flattens them with `iter_route_contexts`.
 - `npm audit`: 0 vulnerabilities.
-- Secrets: `detect-secrets` found 32 hits, all placeholders or test values. They are recorded in
+- Secret scan (detect-secrets) found 32 hits, all placeholders or test values. They are recorded in
   `.secrets.baseline` (`is_secret: false`), and the hook now runs in pre-commit, and so in CI. Git history: only
   the fake key in an agent test.
 
