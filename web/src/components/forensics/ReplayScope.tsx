@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { createPipelineFeed, type FeedBatch } from "@/lib/airspace/feed";
-import { LiveContext, useApi } from "@/lib/data/LiveProvider";
+import { LiveContext, useApi, useApiReachable } from "@/lib/data/LiveProvider";
 import { createLiveStore } from "@/lib/data/store";
 import type { AgentStep, Alert, MessageEnvelope } from "@/lib/data/types";
 import { createReplaySource, type ReplayClock } from "@/lib/forensics/replay";
@@ -29,6 +29,7 @@ export function ReplayScope({
   children: ReactNode;
 }) {
   const api = useApi();
+  const apiReachable = useApiReachable();
   const [store] = useState(createLiveStore);
   const [listeners] = useState(() => new Set<Listener>());
   const [subscribe] = useState(() => (fn: Listener) => {
@@ -52,7 +53,7 @@ export function ReplayScope({
   }, [store, listeners, messages, alerts, steps, clock]);
 
   return (
-    <LiveContext.Provider value={{ store, subscribe, inWorker: false, api }}>
+    <LiveContext.Provider value={{ store, subscribe, inWorker: false, api, apiReachable }}>
       {children}
     </LiveContext.Provider>
   );

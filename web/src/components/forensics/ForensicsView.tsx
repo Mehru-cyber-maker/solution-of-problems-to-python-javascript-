@@ -13,7 +13,6 @@ import { useApiData } from "@/lib/hooks/useApiData";
 import { AgentTimeline } from "../agent/AgentTimeline";
 import { InspectorHost } from "../agent/Inspect";
 import { AirspaceView } from "../airspace/AirspaceView";
-import { LiveBackendPending } from "../shell/LiveBackendPending";
 import { Icon } from "../ui/Icon";
 import { ATTACK_LABEL } from "../ui/labels";
 import { ReplayScope } from "./ReplayScope";
@@ -84,7 +83,7 @@ export function ForensicsView() {
   const ids = useId();
   const [length, setLength] = useState<(typeof LENGTHS)[number]>(60);
 
-  const recent = useApiData(api ? "forensics:alerts" : null, (a) => a.listAlerts({ limit: 50 }));
+  const recent = useApiData("forensics:alerts", (a) => a.listAlerts({ limit: 50 }));
   const alertId = params.get("alert");
   const fromParam = Number(params.get("from"));
   const win: Window | null = useMemo(() => {
@@ -129,8 +128,6 @@ export function ForensicsView() {
     [data.data, loaded],
   );
   const peak = Math.max(1, ...bins);
-
-  if (!api) return <LiveBackendPending page="Forensics" />;
 
   const choose = (value: string) => {
     const next = new URLSearchParams();
@@ -404,12 +401,17 @@ function PcapList({ api }: { api: SentinelApi }) {
       <h3 className="text-xs font-medium uppercase tracking-wide text-ink-subtle">
         Packet captures
       </h3>
+      {pcaps.error ? (
+        <p className="text-ink-muted" data-testid="pcap-error">
+          Captures could not be listed: {pcaps.error.message}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-malicious">
           {error}
         </p>
       ) : null}
-      <ul className="mt-1 flex flex-wrap gap-2">
+      <ul className="mt-1 flex flex-wrap gap-2" data-testid="pcap-list">
         {(pcaps.data ?? []).map((p) => (
           <li key={p.object_name}>
             <button

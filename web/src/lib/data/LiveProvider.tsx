@@ -12,6 +12,7 @@ import {
 import { useStore } from "zustand";
 
 import { createPipelineFeed, type Feed, type FeedBatch } from "@/lib/airspace/feed";
+import { createHttpApi } from "@/lib/api/http";
 import type { SentinelApi } from "@/lib/api/sentinel";
 import { createWorkerFeed } from "@/lib/airspace/workerFeed";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -20,6 +21,7 @@ import { recordTiming } from "@/lib/perf";
 import { publicConfig } from "@/lib/publicConfig";
 
 import { createLiveSource } from "./live";
+import { offlineReason, type OfflineReason } from "./offline";
 import { parseLoad, withSyntheticLoad } from "./mock/load";
 import { MockControl, type MockInjection, type MockLink, type MockOverlay } from "./mock/overlay";
 import { HISTORY_MS, MockServer } from "./mock/server";
@@ -29,13 +31,17 @@ import type { DataSource } from "./types";
 
 type BatchListener = (batch: FeedBatch) => void;
 
+const OFFLINE_PROBE_MS = 5_000;
+
 interface LiveContextValue {
   store: LiveStore;
   /** Every feed batch, for consumers that must not go through React state (the particle engine). */
   subscribe: (fn: BatchListener) => () => void;
   inWorker: boolean;
-  /** The backend the pages query: the in-browser mock (ADR-0013) or, from Phase 8c-2, the REST API. */
-  api: SentinelApi | null;
+  /** The backend the pages query: the in-browser mock (ADR-0013) or the REST API (live mode, ADR-0014). */
+  api: SentinelApi;
+  /** False while the backend cannot be reached (live mode); the shell shows the offline banner. */
+  apiReachable: boolean;
 }
 
 /** Forwards the mock server's changes to whichever feed is running (worker, or main thread after a fallback). */
@@ -56,6 +62,20 @@ class MockRelay implements MockLink {
   reset() {
     this.overlay = null;
     this.target = null;
+  }
+}
+
+/** The latest auth callbacks, for the REST client created once per provider. */
+class AuthBridge {
+  constructor(private auth: ReturnType<typeof useAuth>) {}
+  set(auth: ReturnType<typeof useAuth>) {
+    this.auth = auth;
+  }
+  token(): string | null {
+    return this.auth.getAccessToken();
+  }
+  refresh(): Promise<boolean> {
+    return this.auth.refresh();
   }
 }
 
@@ -83,6 +103,22 @@ export function LiveProvider({
     publicConfig.dataSource === "mock" ? new MockServer(() => fetchFlight()) : null,
   );
   const [relay] = useState(() => new MockRelay());
+  const [apiReachable, setApiReachable] = useState(true);
+  // The REST client reads the token and refreshes through the latest auth context.
+  const [authBridge] = useState(() => new AuthBridge(auth));
+  useLayoutEffect(() => {
+    authBridge.set(auth);
+  });
+  const [api] = useState<SentinelApi>(
+    () =>
+      mockServer ??
+      createHttpApi({
+        baseUrl: publicConfig.apiUrl,
+        getAccessToken: () => authBridge.token(),
+        refresh: () => authBridge.refresh(),
+        onReachable: setApiReachable,
+      }),
+  );
   const inWorker = !injected && workerSupported && !workerFailed;
   const signedIn = auth.session !== null;
 
@@ -170,6 +206,15 @@ export function LiveProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, injected, store, listeners, relay]);
 
+  // While the API is unreachable, probe it every few seconds: a successful call clears the banner.
+  useEffect(() => {
+    if (apiReachable || api.kind !== "live" || !signedIn) return;
+    const h = window.setInterval(() => {
+      api.listAlerts({ limit: 1 }).catch(() => undefined);
+    }, OFFLINE_PROBE_MS);
+    return () => window.clearInterval(h);
+  }, [apiReachable, api, signedIn]);
+
   const [subscribe] = useState(() => (fn: BatchListener) => {
     listeners.add(fn);
     return () => {
@@ -178,7 +223,7 @@ export function LiveProvider({
   });
 
   return (
-    <LiveContext.Provider value={{ store, subscribe, inWorker, api: mockServer }}>
+    <LiveContext.Provider value={{ store, subscribe, inWorker, api, apiReachable }}>
       {children}
     </LiveContext.Provider>
   );
@@ -209,9 +254,26 @@ function syntheticLoad(): number {
   return publicConfig.dataSource === "live" ? 0 : parseLoad(window.location.search);
 }
 
-/** The backend the pages query (null in live mode until Phase 8c-2 wires the REST client). */
-export function useApi(): SentinelApi | null {
+/** The backend the pages query: the mock server or the REST client. */
+export function useApi(): SentinelApi {
   return useLiveContext().api;
+}
+
+/** False while the REST API cannot be reached (live mode only; the mock is always reachable). */
+export function useApiReachable(): boolean {
+  return useLiveContext().apiReachable;
+}
+
+export type { OfflineReason } from "./offline";
+
+/**
+ * Why the dashboard is offline, or null: the REST API cannot be reached, or the live feed lost its connection
+ * (live mode). Pages keep showing the last data; actions that change state wait until it is back.
+ */
+export function useOffline(): OfflineReason | null {
+  const { apiReachable, api } = useLiveContext();
+  const connection = useLive((s) => s.connection);
+  return offlineReason(api.kind, apiReachable, connection);
 }
 
 export function useFeedInfo(): { load: number; inWorker: boolean } {

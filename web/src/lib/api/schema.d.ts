@@ -1203,6 +1203,11 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /**
+             * Refresh In Cookie
+             * @default false
+             */
+            refresh_in_cookie: boolean;
         };
         /**
          * MavMessage
@@ -1371,7 +1376,7 @@ export interface components {
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
-            refresh_token: string;
+            refresh_token?: string | null;
         };
         /** ReportOut */
         ReportOut: {
@@ -1503,7 +1508,7 @@ export interface components {
             /** Refresh Expires In */
             refresh_expires_in: number;
             /** Refresh Token */
-            refresh_token: string;
+            refresh_token: string | null;
             /**
              * Token Type
              * @default bearer
@@ -2215,9 +2220,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["RefreshIn"];
+                "application/json": components["schemas"]["RefreshIn"] | null;
             };
         };
         responses: {

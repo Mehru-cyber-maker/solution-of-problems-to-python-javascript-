@@ -2,6 +2,10 @@
 
 Refresh tokens rotate on every use. Presenting an already-used refresh token means it was copied
 (stolen or replayed): the whole login session is revoked and the event is audited.
+
+The web UI keeps its refresh token in an httpOnly, SameSite=Strict cookie scoped to
+``/api/auth`` (ADR-0014): login with ``refresh_in_cookie`` sets it, a refresh without a token in
+the body reads and rotates it, logout clears it. Scripts keep passing the token in the JSON body.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app import audit
@@ -41,6 +46,38 @@ router = public_router(prefix="/api/auth", tags=["auth"])
 private = analyst_router(prefix="/api/auth", tags=["auth"])
 
 INVALID = HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+
+REFRESH_COOKIE = "sentinel_refresh"
+REFRESH_COOKIE_PATH = "/api/auth"
+
+
+def _set_refresh_cookie(response: Response, state: AppState, token: str, max_age: int) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE,
+        token,
+        max_age=max_age,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        secure=state.cfg.refresh_cookie_secure,
+        samesite="strict",
+    )
+
+
+def _clear_refresh_cookie(response: Response, state: AppState) -> None:
+    response.delete_cookie(
+        REFRESH_COOKIE,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        secure=state.cfg.refresh_cookie_secure,
+        samesite="strict",
+    )
+
+
+def _to_cookie(response: Response, state: AppState, out: TokenOut) -> TokenOut:
+    """Move the refresh token from the body into the cookie."""
+    if out.refresh_token is not None:
+        _set_refresh_cookie(response, state, out.refresh_token, out.refresh_expires_in)
+    return out.model_copy(update={"refresh_token": None})
 
 
 def user_out(u: User) -> UserOut:
@@ -88,7 +125,9 @@ async def _issue(
     summary="Log in with e-mail and password (rate-limited per client IP)",
     dependencies=[Depends(limit("login"))],
 )
-async def login(body: LoginIn, request: Request, db: Db, state: State) -> TokenOut:
+async def login(
+    body: LoginIn, request: Request, response: Response, db: Db, state: State
+) -> TokenOut:
     now = _now(state)
     ip = client_ip(request)
     user = (await db.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
@@ -128,7 +167,7 @@ async def login(body: LoginIn, request: Request, db: Db, state: State) -> TokenO
         ip=ip,
     )
     await db.commit()
-    return out
+    return _to_cookie(response, state, out) if body.refresh_in_cookie else out
 
 
 @router.post(
@@ -137,14 +176,43 @@ async def login(body: LoginIn, request: Request, db: Db, state: State) -> TokenO
     summary="Rotate the refresh token (rate-limited per client IP)",
     dependencies=[Depends(limit("refresh"))],
 )
-async def refresh(body: RefreshIn, request: Request, db: Db, state: State) -> TokenOut:
+async def refresh(
+    request: Request, response: Response, db: Db, state: State, body: RefreshIn | None = None
+) -> TokenOut | JSONResponse:
+    presented = body.refresh_token if body is not None else None
+    if presented is not None:
+        return await _rotate(presented, request, db, state)
+    # Cookie mode (the web UI). SameSite=Strict keeps the cookie off cross-site requests; refuse
+    # a foreign Origin as well, so a cookie refresh only ever answers the web origin.
+    origin = request.headers.get("origin")
+    if origin is not None and origin != state.cfg.cors_origin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="origin not allowed")
+    cookie = request.cookies.get(REFRESH_COOKIE)
+    if not cookie or not 16 <= len(cookie) <= 256:
+        return _invalid_clearing_cookie(state)
+    try:
+        out = await _rotate(cookie, request, db, state)
+    except HTTPException as e:
+        if e.status_code == status.HTTP_401_UNAUTHORIZED:
+            return _invalid_clearing_cookie(state)
+        raise
+    return _to_cookie(response, state, out)
+
+
+def _invalid_clearing_cookie(state: AppState) -> JSONResponse:
+    r = JSONResponse({"detail": INVALID.detail}, status_code=status.HTTP_401_UNAUTHORIZED)
+    _clear_refresh_cookie(r, state)
+    return r
+
+
+async def _rotate(presented: str, request: Request, db: Db, state: AppState) -> TokenOut:
     now = _now(state)
     row = (
         await db.execute(
             select(RefreshToken, LoginSession, User)
             .join(LoginSession, LoginSession.id == RefreshToken.session_id)
             .join(User, User.id == LoginSession.user_id)
-            .where(RefreshToken.token_hash == hash_refresh_token(body.refresh_token))
+            .where(RefreshToken.token_hash == hash_refresh_token(presented))
             .with_for_update(of=[RefreshToken, LoginSession])
         )
     ).first()
@@ -192,7 +260,9 @@ async def logout(principal: CurrentUser, request: Request, db: Db, state: State)
         ip=client_ip(request),
     )
     await db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    out = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_refresh_cookie(out, state)
+    return out
 
 
 @private.get("/me", response_model=UserOut, summary="The signed-in user")

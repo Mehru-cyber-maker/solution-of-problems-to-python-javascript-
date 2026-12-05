@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import httpx
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
 from tests.conftest import Api, Users
@@ -134,20 +135,27 @@ async def test_role_dependencies_match_the_policy(api: Api) -> None:
                 assert frozenset({"admin"}) not in roles, f"{method} {path} is admin-only"
 
 
-async def _call(api: Api, method: str, path: str, headers: dict[str, str]) -> int:
+async def _request(api: Api, method: str, path: str, headers: dict[str, str]) -> httpx.Response:
     url = path.format(**PARAMS)
     body: dict[str, Any] | None = {} if method in ("POST", "PATCH") else None
-    r = await api.client.request(method, url, headers=headers, params=QUERY.get(path), json=body)
-    return r.status_code
+    return await api.client.request(method, url, headers=headers, params=QUERY.get(path), json=body)
+
+
+async def _call(api: Api, method: str, path: str, headers: dict[str, str]) -> int:
+    return (await _request(api, method, path, headers)).status_code
 
 
 async def test_anonymous_callers_get_401_except_on_public_routes(api: Api, users: Users) -> None:
     for (method, path), policy in POLICY.items():
-        code = await _call(api, method, path, {})
+        r = await _request(api, method, path, {})
         if policy == PUBLIC:
-            assert code not in (401, 403), f"{method} {path} -> {code}"
+            # No auth guard: a public route may answer 401 itself (a refresh without a token,
+            # ADR-0014), but never the guard's Bearer challenge, and never 403.
+            assert r.status_code != 403, f"{method} {path} -> 403"
+            assert "www-authenticate" not in r.headers, f"{method} {path} is behind the auth guard"
         else:
-            assert code == 401, f"{method} {path} -> {code} (expected 401)"
+            assert r.status_code == 401, f"{method} {path} -> {r.status_code} (expected 401)"
+            assert r.headers.get("www-authenticate") == "Bearer", f"{method} {path}"
 
 
 async def test_analysts_are_refused_admin_routes_and_admins_are_not(api: Api, users: Users) -> None:

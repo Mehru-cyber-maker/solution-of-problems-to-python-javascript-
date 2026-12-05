@@ -9,6 +9,7 @@ import { LiveProvider } from "@/lib/data/LiveProvider";
 
 import { Icon } from "../ui/Icon";
 import { Brand } from "./Brand";
+import { OfflineBanner } from "./OfflineBanner";
 import { Sidebar, SidebarNav } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -86,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onMenu={() => setDrawer(true)} />
+          <OfflineBanner />
           <main id="content" tabIndex={-1} className="flex-1 px-3 py-5 sm:px-4 lg:pl-0 lg:pr-3">
             {canAccess(pathname, role) ? (
               children

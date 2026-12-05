@@ -30,7 +30,7 @@ export function useApiData<T>(
   const [version, setVersion] = useState(0);
 
   const fetchNow = useEffectEvent((signal: { cancelled: boolean }) => {
-    if (!api || key === null) return;
+    if (key === null) return;
     load(api).then(
       (data) => {
         if (!signal.cancelled) setState({ key, data, error: null });

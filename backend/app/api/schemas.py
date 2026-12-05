@@ -51,18 +51,22 @@ class LoginIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: Email
     password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+    # The web UI asks for the refresh token as an httpOnly cookie instead of in the body (ADR-0014).
+    refresh_in_cookie: bool = False
 
 
 class RefreshIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    refresh_token: Annotated[str, StringConstraints(min_length=16, max_length=256)]
+    # Omitted by the web UI: the token then comes from the httpOnly cookie (ADR-0014).
+    refresh_token: Annotated[str, StringConstraints(min_length=16, max_length=256)] | None = None
 
 
 class TokenOut(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth2 type
     expires_in: int
-    refresh_token: str
+    # null when the refresh token was set as a cookie: page scripts never see it (ADR-0014).
+    refresh_token: str | None
     refresh_expires_in: int
     user: UserOut
 

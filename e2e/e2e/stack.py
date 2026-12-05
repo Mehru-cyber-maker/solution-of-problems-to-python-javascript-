@@ -199,6 +199,8 @@ class Proc:
 class LocalStack:
     cfg: E2eConfig
     run_dir: Path
+    # Started in this order; the web e2e (e2e.webstack) needs only Redis and the backend.
+    services: tuple[Service, ...] = (Service.REDIS, Service.BACKEND, Service.SENSOR, Service.ML)
     topology: Topology = field(init=False)
     passwords: dict[str, str] = field(init=False)
     admin_email: str = ADMIN_EMAIL
@@ -355,7 +357,7 @@ class LocalStack:
         )
         if out.returncode != 0:
             raise StackError(f"redis_acl.sh failed: {out.stderr.strip()}")
-        for service in (Service.REDIS, Service.BACKEND, Service.SENSOR, Service.ML):
+        for service in self.services:
             env = os.environ.copy() if service is Service.REDIS else self.service_env(service)
             self.procs[service] = Proc(
                 service.value, self._argv(service), env, self.run_dir / f"{service.value}.log"

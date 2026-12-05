@@ -66,6 +66,16 @@ Safety: attacks are sent only by the simulator's own `ScenarioRunner`. Its rules
 
 The load phase raises the rate cap to the configured load rate for that one run.
 
+## Web UI against the real stack (Phase 8c-2)
+
+`python -m e2e.webstack` starts only Redis and the backend (`WebStack`, a `LocalStack` with
+`services=(REDIS, BACKEND)`). The backend gets `CORS_ORIGIN` set to the web UI's origin and a Secure refresh cookie.
+The driver creates an analyst account and publishes a few drone heartbeats plus three unsigned `COMMAND_LONG`
+frames from 127.0.0.1:14999 (sys_id 42) to `mav:messages`. These are data written to the local Redis: nothing is
+sent over a network. Once the backend has stored them, it publishes the alert that cites them, waits for the
+agent's pending approval, and serves `GET /state` (accounts, alert and approval IDs) until it gets SIGTERM. Then it
+stops the processes and drops the database. `make -C web e2e-live` runs it through Playwright's `webServer`.
+
 ## Layout
 
 | Module | Role |

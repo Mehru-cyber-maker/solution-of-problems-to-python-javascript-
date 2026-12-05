@@ -100,6 +100,34 @@ async def test_without_storage_configured_the_endpoints_answer_503(
     assert r.status_code == 503
 
 
+class BrokenStore:
+    def list(self, prefix: str, limit: int) -> list[PcapObject]:
+        raise ConnectionRefusedError("minio down")
+
+    def presign(self, object_name: str, ttl_s: int) -> str:
+        raise ConnectionRefusedError("minio down")
+
+
+async def test_storage_failure_answers_503_with_detail_and_cors(
+    cfg: BackendConfig, clock: FakeClock, users: Users
+) -> None:
+    """A MinIO outage is the backend's own 503, not a bare 500.
+
+    The browser can read it (CORS), and the web UI does not mistake it for the backend being
+    down (offline banner).
+    """
+    async for a in make_api(cfg, clock, pcap_store=BrokenStore()):
+        h = await a.headers(users.analyst_email) | {"Origin": cfg.cors_origin}
+        r = await a.client.get("/api/pcaps", headers=h)
+        assert r.status_code == 503
+        assert r.json() == {"detail": "PCAP storage unavailable"}
+        assert r.headers["access-control-allow-origin"] == cfg.cors_origin
+        r = await a.client.get(
+            "/api/pcaps/url", params={"object_name": OBJECTS[0].object_name}, headers=h
+        )
+        assert r.status_code == 503
+
+
 def test_minio_store_signs_locally_for_the_public_endpoint() -> None:
     """Real MinIO client, no server: signing needs no network when the region is preset."""
     cfg = BackendConfig(

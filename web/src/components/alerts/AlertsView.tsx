@@ -10,7 +10,6 @@ import type { Alert } from "@/lib/data/types";
 import { useApiData } from "@/lib/hooks/useApiData";
 
 import { InspectorHost } from "../agent/Inspect";
-import { LiveBackendPending } from "../shell/LiveBackendPending";
 import { Badge } from "../ui/Badge";
 import { Icon } from "../ui/Icon";
 import { ATTACK_LABEL, STATUS } from "../ui/labels";
@@ -104,8 +103,6 @@ export function AlertsView() {
     () => [...new Set(alerts.map((a) => a.drone_id))].sort((a, b) => a - b),
     [alerts],
   );
-
-  if (!api) return <LiveBackendPending page="Alerts" />;
 
   return (
     <InspectorHost>

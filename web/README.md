@@ -1,12 +1,15 @@
 # Web — DroneNet Sentinel 3D dashboard
 
-**Status:** Phase 8a (foundation), 8b (Live airspace) and 8c-1 (the dashboard pages on mock data) done. 8a: design
+**Status:** Phase 8a (foundation), 8b (Live airspace) and 8c (the dashboard pages, on mock data and on the real
+backend) done. 8a: design
 system, app shell with sign-in and roles, mock and live data sources, render-mode check with 2D fallback, dev FPS
 overlay, the landing page with the exploding drone. 8b: `/airspace` — drones placed from telemetry, curved links,
 packets as instanced particles (cyan spheres / red octahedra; circles / triangles in 2D), a packet inspector, a
 virtualised feed with filters and pause, the feed parsed in a Web Worker (ADR-0012). 8c-1: `/graph`, `/alerts`
 with the agent panel and approvals, `/forensics` replay and `/reports` with PDF export, on an in-browser mock
-backend (ADR-0013). In live mode these four pages wait for 8c-2 (the REST client); `/anatomy` arrives in 8d.
+backend (ADR-0013). 8c-2: the same pages on the real backend through a REST client, the refresh token in an
+httpOnly cookie so a reload keeps you signed in (ADR-0014), an offline banner, and Playwright against the real
+stack. `/anatomy` arrives in 8d.
 
 ## Purpose
 
@@ -30,7 +33,10 @@ Mock mode needs nothing else. Sign in with a demo account (shown on the login pa
 
 Live mode: start the backend (`make up` at the root), then
 `NEXT_PUBLIC_DATA_SOURCE=live NEXT_PUBLIC_API_URL=http://localhost:8000 NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/live npm run dev`.
-Live tokens are kept in memory only, so a reload asks you to sign in again (ADR-0011).
+The access token stays in memory; the refresh token is an httpOnly, `SameSite=Strict` cookie scoped to
+`/api/auth` (ADR-0014), so a reload signs you back in silently. The UI and the API must be on the same site
+(`localhost` with any ports is fine) and the backend's `CORS_ORIGIN` must be the UI's origin. Over plain http on a
+host other than `localhost`/`127.0.0.1`, set `REFRESH_COOKIE_SECURE=false` on the backend.
 
 Useful switches:
 
@@ -72,6 +78,17 @@ Useful switches:
 - `/reports?id=<id>` — Markdown as text (never HTML), citations open the packet, "Download PDF" builds it in the
   browser (`@react-pdf/renderer`, loaded on click).
 
+## Live mode (Phase 8c-2, ADR-0014)
+
+- **REST client:** `createHttpApi` (`src/lib/api/http.ts`) implements `SentinelApi` with the generated
+  `openapi-fetch` client. Every call carries the in-memory access token; a 401 triggers one refresh from the
+  cookie and one retry. Errors keep the backend's `detail` text (four-eyes, expired approval, ...).
+- **Offline banner:** shown when the REST API cannot be reached (a network error, or a gateway's 502–504 page) or
+  the `/ws/live` feed is reconnecting. The backend's own 503s (no PCAP storage, agent not running) carry a
+  `detail` and do not count. While offline, approve/reject/request/status forms and chat are disabled; the shell
+  re-checks every 5 s and clears the banner when the backend answers.
+- **PCAPs:** `/forensics` lists the sensor's captures and downloads one through a short-lived pre-signed URL.
+
 ## Test and lint
 
 ```bash
@@ -82,6 +99,7 @@ make lint             # eslint (no `any`) + prettier --check + tsc --noEmit
 make check-generated  # generated files match their generators (see below)
 make e2e              # build (mock) + Playwright: navigation, mock mode, 2D fallback, landing, airspace, perf, axe,
                       #   alerts + approvals, graph, forensics, reports + PDF
+make e2e-live         # build (live, in .next-live) + Playwright against the real backend (see below)
 make lighthouse       # build (mock) + Lighthouse on / and /login: performance and accessibility >= 90
 make fmt
 ```
@@ -90,6 +108,16 @@ make fmt
 (`node scripts/serve-standalone.mjs`, the same layout as the Docker image). If something else holds the port,
 the run fails or reuses that server: stop it first. Lighthouse uses Playwright's Chromium; set `CHROME_PATH`
 to use another. Reports land in `playwright-report/` and `lighthouse-report/` (git-ignored).
+
+`make e2e-live` (`playwright.live.config.ts`, specs in `e2e-live/`) starts Redis and the backend as local
+processes with `python -m e2e.webstack` (from `e2e/`; it reuses the Phase 7 harness), seeds one command-injection
+attack and waits until the Sentinel agent asks for an approval. Then a live-mode build on 127.0.0.1:3300 talks to
+the backend on 127.0.0.1:18080. It needs `redis-server` on the PATH, the Python packages installed
+(`pip install -e common -e sensor -e ml -e backend -e e2e`), and PostgreSQL 16 with pgvector: set
+`E2E_DATABASE_URL` or `TEST_DATABASE_URL` (a throw-away database is created and dropped). Pass
+`PYTHON=/path/to/python` if `python` is not that environment. The tests cover cookie sign-in and reload, an analyst
+who cannot approve, admin approve → active block → `block_sender` on `mav:control`, the PCAP list with no storage,
+the offline banner, and sign-out clearing the cookie.
 
 ## Generated files
 

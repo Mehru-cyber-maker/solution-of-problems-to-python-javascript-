@@ -18,14 +18,20 @@ import { createLiveAuth } from "./live";
 import { createMockAuth } from "./mock";
 import type { AuthBackend, Session } from "./types";
 
-/** Mock sessions survive a reload (they open nothing); live tokens never touch storage (ADR-0011). */
+/**
+ * Mock sessions survive a reload through sessionStorage (they open nothing). Live tokens never touch storage: the
+ * access token is in memory and a reload resumes the session from the httpOnly refresh cookie (ADR-0014).
+ */
 const MOCK_SESSION_KEY = "dronenet.mock-session";
 const REFRESH_LEAD_MS = 60_000;
 
 interface AuthContextValue {
   backend: AuthBackend["kind"];
   session: Session | null;
-  /** False until the stored mock session (if any) has been read, so guards do not redirect too early. */
+  /**
+   * False until the session a reload left behind has been read (mock: sessionStorage; live: one refresh from the
+   * cookie), so guards do not redirect to the login page too early.
+   */
   ready: boolean;
   login: (email: string, password: string) => Promise<Session>;
   logout: () => Promise<void>;
@@ -72,7 +78,9 @@ export function AuthProvider({
   const [session, setSession] = useState<Session | null>(() =>
     backend.kind === "mock" && typeof window !== "undefined" ? readStored() : null,
   );
-  const ready = useHydrated();
+  const hydrated = useHydrated();
+  const [resumed, setResumed] = useState(backend.kind === "mock");
+  const ready = hydrated && resumed;
   const sessionRef = useRef<Session | null>(session);
 
   const update = useCallback(
@@ -83,6 +91,20 @@ export function AuthProvider({
     },
     [backend.kind],
   );
+
+  // Live: one refresh from the cookie on load. A login that finishes first wins.
+  useEffect(() => {
+    if (backend.kind !== "live") return;
+    let cancelled = false;
+    void backend.resume().then((s) => {
+      if (cancelled) return;
+      if (s && !sessionRef.current) update(s);
+      setResumed(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, update]);
 
   const refresh = useCallback(async () => {
     const current = sessionRef.current;

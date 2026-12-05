@@ -11,7 +11,6 @@ export interface Session {
   accessToken: string;
   /** Epoch ms when the access token expires. */
   accessExpiresAt: number;
-  refreshToken: string;
 }
 
 export class AuthError extends Error {
@@ -27,6 +26,9 @@ export class AuthError extends Error {
 export interface AuthBackend {
   readonly kind: "mock" | "live";
   login(email: string, password: string): Promise<Session>;
+  /** A new access token. Live: from the httpOnly refresh cookie (ADR-0014), which also rotates. */
   refresh(session: Session): Promise<Session>;
+  /** The session a reload left behind (live: the refresh cookie), or null. Never throws. */
+  resume(): Promise<Session | null>;
   logout(session: Session): Promise<void>;
 }

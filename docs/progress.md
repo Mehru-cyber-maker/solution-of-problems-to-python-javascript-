@@ -3,7 +3,7 @@
 Source of truth for what is done, what is next, and known issues. Update at the end of every session.
 
 ## Current status
-- **Current phase:** Phase 8c-1 done (branch `phase-8c-pages`, based on `phase-8b-airspace`): Network graph, Alerts + agent panel, Forensics replay and Reports on mock data. Next: 8c-2 (the real backend for these pages). Phase 7 left 2 targets not met (see the Phase 7 section)
+- **Current phase:** Phase 8c done. 8c-1 (branch `phase-8c-pages`): Network graph, Alerts + agent panel, Forensics replay and Reports on mock data. 8c-2 (branch `phase-8c-backend`): the same pages on the real backend, refresh cookie (ADR-0014), offline banner, Playwright against the real stack. Next: 8d (Drone Anatomy). Phase 7 left 2 targets not met (see the Phase 7 section)
 - **Last updated:** 2026-12-05
 
 ## Phase checklist
@@ -21,13 +21,13 @@ Source of truth for what is done, what is next, and known issues. Update at the 
 | 7 | Testing | ✅ Implemented — `make e2e` / `make e2e-quick` (ADR-0010); full run `e2e-20261204T194438Z-67fc` cited in `docs/evaluation.md`. **Not met:** correct-type detection of `spoofed_sysid` (3/20) and correct-type latency p95 for `spoofed_sysid` and `replay`. Compose driver and real PX4 SITL to run on the developer machine |
 | 8a | 3D website foundation | ✅ Implemented — Playwright 19/19 and Lighthouse ≥ 97 perf / 100 a11y on mock data (ADR-0011). 60 fps on a real GPU and Lighthouse on a real phone to check on the developer machine |
 | 8b | Live 3D airspace | ✅ Implemented — Playwright 30/30 (10 new), CPU budgets met at the 5,000-particle cap (ADR-0012). M-13 frame rate on a real GPU to measure on the developer machine |
-| 8c | Graph, alerts, agent panel, replay | ◐ 8c-1 implemented on mock data — Playwright 42/42 (12 new), Lighthouse 99/100 (ADR-0013). 8c-2 (REST client, refresh cookie, offline banner, real-stack e2e) to do |
+| 8c | Graph, alerts, agent panel, replay | ✅ Implemented — mock data: Playwright 42/42, Lighthouse 99/100 (ADR-0013). Real backend: Playwright 6/6 against the backend + Redis as local processes (ADR-0014). PCAP download with a real MinIO to check on the developer machine |
 | 8d | Drone Anatomy & Attack Surface | ☐ (spec in `docs/drone-anatomy.md`, mock preview exists) |
 | 9 | Improve | ☐ |
 | 10 | Demo and report | ☐ |
 | 11 | Stretch (optional) | ☐ |
 
-Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0013.
+Docs already present: `CLAUDE.md`, `PROMPTS.md`, `docs/drone-anatomy.md`, `docs/demo.md`, ADR-0001…0014.
 
 ## Phase 0 — Environment check results (cloud container, Ubuntu 24.04, 2026-12-03)
 | Item | Required | Found | Status |
@@ -876,6 +876,67 @@ SameSite=Strict, own ADR) in 8c-2; 8c split into 8c-1 (pages on mock data) and 8
 - The 3D graph frame rate on a real GPU (CI renders WebGL in software).
 - A PDF with non-Latin-1 text shows `?` for those characters (built-in fonts; see ADR-0013).
 
+## Phase 8c-2 — The dashboard pages on the real backend (2026-12-05, branch `phase-8c-backend`)
+
+Plan "1111" approved before coding: (1) the refresh token in an httpOnly, SameSite=Strict cookie scoped to
+`/api/auth` (ADR-0014); (2) a REST client implementing `SentinelApi`, with silent refresh, the session resumed from
+the cookie on reload, and the PCAP list; (3) an offline banner with actions disabled while offline; (4) Playwright
+against the real stack as local processes, reusing the Phase 7 harness.
+
+### What was built
+- **Backend** (`backend/app/api/auth.py`): `POST /api/auth/login` with `refresh_in_cookie: true` sets the
+  `sentinel_refresh` cookie (HttpOnly, SameSite=Strict, Path=/api/auth, Secure unless
+  `REFRESH_COOKIE_SECURE=false`) and returns no refresh token in the body. Refresh without a body token rotates
+  the cookie: a foreign `Origin` gets 403 and a bad cookie gets 401 and is cleared. Logout clears the cookie.
+  Scripts keep sending the token in the body, unchanged.
+- **Web:** `createHttpApi` (`web/src/lib/api/http.ts`) implements `SentinelApi`: bearer token, one refresh and
+  retry on 401, the backend's `detail` in errors. `AuthProvider` resumes the session from the cookie on reload.
+  `LiveProvider` exposes the API and its reachability. The `LiveBackendPending` placeholders are gone.
+- **Offline banner** (`web/src/components/shell/OfflineBanner.tsx`): shown when the REST API cannot be reached or
+  the feed is reconnecting. Forms that change state and chat are disabled meanwhile. A probe every 5 s clears it.
+- **PCAP list** on `/forensics`: captures from `GET /api/pcaps`, downloaded through a pre-signed URL. A listing
+  error is shown in place.
+- **Real-stack e2e:**
+  - `e2e/e2e/webstack.py` (`python -m e2e.webstack`): Redis + backend only, one seeded command-injection attack,
+    waits for the agent's approval request, then serves `/state`.
+  - `web/playwright.live.config.ts` + `web/e2e-live/live.spec.ts`, run with `make -C web e2e-live` (live build in
+    `.next-live`, so it never replaces the mock build).
+  - A new CI job, `web-e2e-live`, uses the `timescale/timescaledb-ha:pg16` service container.
+
+### Bugs the new tests found (fixed)
+- **False "offline" banner from a MinIO outage.** `GET /api/pcaps` with MinIO down retried for about 6 s, then
+  raised an unhandled exception. The bare 500 had no CORS headers, so the browser reported a network error and the
+  UI said the whole backend was offline (and disabled approvals). The PCAP endpoints now answer
+  `503 {"detail": "PCAP storage unavailable"}` (`backend/tests/test_pcap_urls.py`). The client counts 502–504 as
+  unreachable only without a FastAPI `detail`, so the backend's own 503s ("not configured", "agent not running")
+  no longer raise the banner.
+- **Test-only:** `context.cookies(url)` in Playwright leaves out Secure cookies for an `http://` URL, which made the
+  first sign-out check pass vacuously. The spec now reads the cookie from the whole context. It also waits for the
+  logout response, because the UI redirects to `/login` before the cookie-clearing answer arrives.
+
+### Results (cloud container, headless Chromium)
+- `make -C backend lint` ✅ · `make -C backend test` ✅ 299 passed, 1 skipped, coverage 94.6 % (auth 97 %). The
+  database is local PostgreSQL 16 + pgvector without TimescaleDB, as before.
+- `make -C web lint` ✅ · `make -C web test` ✅ 140 tests (10 new: HTTP client, offline reason) ·
+  `make -C web e2e` ✅ 42/42 (mock, no regressions)
+- `make -C web e2e-live` ✅ 6/6, twice in a row, from a clean build:
+  - cookie sign-in, reload, rotation;
+  - an analyst cannot approve;
+  - admin approve → resolved alert, active block, `block_sender` on `mav:control` with a stream ID;
+  - the PCAP list with no storage, and no offline banner;
+  - offline banner on and off;
+  - sign-out clears the cookie.
+
+  No processes or databases were left behind.
+- `make -C e2e lint` ✅ · e2e unit tests ✅ (2 new for the driver)
+
+### Not verified here
+- A real PCAP download: the local stack has no MinIO. With `docker compose up`, open `/forensics`, download a
+  capture and check that the URL expires after `MINIO_PRESIGN_TTL_S`.
+- The `web-e2e-live` CI job runs for the first time on the pull request.
+- The live UI through `docker compose` (web container + backend container); the same-site cookie needs both on
+  `localhost`.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -905,5 +966,6 @@ SameSite=Strict, own ADR) in 8c-2; 8c split into 8c-1 (pages on mock data) and 8
     `/?render=3d` and check the FPS overlay stays near 60 while scrolling; record it here.
 13. ~~Phase 8b — Live 3D airspace~~ — done (see above). On your machine: measure M-13 (instructions above).
 14. ~~Phase 8c-1 — the pages on mock data~~ — done (see above). Push `phase-8c-pages` and open its PR on top of #12.
-15. Phase 8c-2 — REST client implementing `SentinelApi`, refresh token in an httpOnly SameSite=Strict cookie (ADR),
-    offline banner, PCAP list, e2e against the real stack.
+15. ~~Phase 8c-2 — the pages on the real backend~~ — done (see above). On your machine: a PCAP download with
+    `docker compose up` (MinIO), and the live UI through the compose web container.
+16. Phase 8d — Drone Anatomy (`/anatomy`, spec in `docs/drone-anatomy.md`): plan first.
