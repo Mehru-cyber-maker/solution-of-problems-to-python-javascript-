@@ -49,4 +49,5 @@
 - **Tests:** in `backend/tests/test_auth.py`, cookie attributes, rotation and reuse through the cookie,
   foreign-origin refusal, the body taking precedence over the cookie, logout clearing the cookie, and the
   config switch. The permission matrix now tells a public route's own 401 (refresh without a token) from the
-  auth guard's Bearer challenge.
+  auth guard's Bearer challenge. `web/e2e-live/live.spec.ts` checks the cookie's attributes in a real
+  browser against the real backend, plus rotation on reload and removal on sign-out.

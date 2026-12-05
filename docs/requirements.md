@@ -429,7 +429,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-24 | M | 3c | `ml/tests/test_fast_path_rules.py` | M-5 |
 | FR-25 | M | 3c | `ml/tests/test_inference_engine.py::test_dedup_one_alert_per_key_with_growing_evidence` | T10 |
 | FR-26 | M | 3c, 6 | `ml/tests/test_thresholds_reload.py` (mav:settings applied without a restart) + `backend/tests/test_settings.py` (snapshot published on change, retried by the sweep) | US-A4 |
-| FR-27 | M | 4 | `backend/tests/test_auth.py` (login, expiry, refresh rotation) | US-A5 |
+| FR-27 | M | 4 | `backend/tests/test_auth.py` (login, expiry, refresh rotation; the web UI's refresh cookie, ADR-0014) + `web/e2e-live/live.spec.ts` (sign-in, reload, sign-out against the real backend) | US-A5 |
 | FR-28 | M | 4 | `backend/tests/integration/test_migrations.py` (upgrade/downgrade, testcontainers) | — |
 | FR-29 | M | 4 | `backend/tests/test_api_alerts.py`, `test_api_messages.py` | US-N2 |
 | FR-30 | M | 4 | `backend/tests/test_ws_live.py` + `backend/tests/load/test_ws_load.py` | NFR-7 |
@@ -438,7 +438,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-33 | M | 6 | `backend/tests/test_blocks.py` (renew, unblock, ordered outbox) + `backend/tests/test_expiry_job.py` (1 h expiry) | US-A3 |
 | FR-34 | M | 4, 6 | `backend/tests/test_audit_log.py` (append-only, logins) + audit assertions in `backend/tests/test_approvals.py`, `test_blocks.py`, `test_expiry_job.py`, `test_settings.py` (request, approve, reject, refusal, expiry, unblock, renew, settings change with old/new) | T6 |
 | FR-35 | M | 6 | `backend/tests/test_settings.py` (registry bounds, validation, agent limits, approval/block lifetimes) | US-A4 |
-| FR-36 | S | 4 | `backend/tests/test_pcap_urls.py` (TTL, RBAC) | US-N5, T7 |
+| FR-36 | S | 4 | `backend/tests/test_pcap_urls.py` (TTL, RBAC, storage outage → 503) | US-N5, T7 |
 | FR-37 | S | 4 | `backend/tests/integration/test_incident_search.py` (deterministic embeddings) | US-N8 |
 | FR-38 | M | 8d | `backend/tests/test_components_api.py` (schema-valid, §9 rules) | US-N7 |
 | FR-39 | S | 8d | `backend/tests/test_demo_endpoint.py` (DEMO_MODE off → 404, catalogue-only, audit) | US-A6, T13 |
@@ -457,7 +457,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | FR-52 | M | 8a | `web/e2e/mock_mode.spec.ts` (no network calls to the backend) | US-E1 |
 | FR-53 | M | 8b | `web/src/lib/airspace/particles.test.ts` (cap, sampling rate, shape per class, recolour) + `web/e2e/airspace.spec.ts` (inspector, filters, pause, 3D/2D) | US-N1, M-13 |
 | FR-54 | M | 8c | `web/e2e/alerts.spec.ts` (history and filters, evidence → packet inspector, SHAP, agent steps, chat, admin approve → resolved + active block) + `web/src/lib/data/mock/server.test.ts` (responses match the OpenAPI schemas) | US-N2, US-A1 |
-| FR-55 | M | 8c | `web/e2e/forensics.spec.ts` (play, speed, marker seek, agent steps at the position) + `web/src/lib/forensics/replay.test.ts`; PCAP download with the real backend in 8c-2 | US-N5 |
+| FR-55 | M | 8c | `web/e2e/forensics.spec.ts` (play, speed, marker seek, agent steps at the position) + `web/src/lib/forensics/replay.test.ts`; PCAP list and download through `SentinelApi` (8c-2; `web/e2e-live/live.spec.ts` covers the list with no storage — a real download needs MinIO, see `docs/progress.md`) | US-N5 |
 | FR-56 | M | 8d | `web/e2e/anatomy.spec.ts` (§9 criteria) | US-N7 |
 | FR-57 | M | 8a | `web/e2e/fallback_2d.spec.ts` (WebGL disabled, software renderer) + `web/src/lib/gpu/capability.test.ts` | NFR-26 |
 | FR-58 | M | 8c | `web/e2e/alerts.spec.ts` (analyst requests but cannot approve; four-eyes refusal) + backend permission matrix | NFR-13 |
@@ -485,7 +485,7 @@ created in the owner phase. Status is ticked in `docs/progress.md` when the test
 | NFR-11 | M | 5 | `backend/tests/agent/test_budget_and_outage.py` | M-12 |
 | NFR-12 | M | 1, 4 | compose healthchecks + `backend/tests/test_health_metrics.py` | — |
 | NFR-13 | M | 6 | `backend/tests/test_permission_matrix.py` (every route × role) | — |
-| NFR-14 | M | 4 | `backend/tests/test_auth.py` (hash algorithm, TTLs, rotation, revocation) | — |
+| NFR-14 | M | 4 | `backend/tests/test_auth.py` (hash algorithm, TTLs, rotation, revocation; httpOnly SameSite=Strict refresh cookie and its Origin check, ADR-0014) | — |
 | NFR-15 | M | 5, 6 | `backend/tests/agent/test_tools.py` + `backend/tests/test_approvals.py` + `backend/tests/agent/test_prompt_injection.py` + `backend/tests/integration/test_full_loop.py` (nothing blocked until an admin approves) + eval set | M-12 |
 | NFR-16 | M | 6 | `backend/tests/test_rate_limits.py` (login, refresh, chat/agent runs, approvals, settings) | — |
 | NFR-17 | M | 4, 6 | `backend/tests/test_cors.py` + `scripts/check_compose.py` (ports bound to 127.0.0.1) | — |
