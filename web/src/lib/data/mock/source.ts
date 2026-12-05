@@ -1,4 +1,5 @@
 import type { DataSource, FlightFile, WsFrame } from "../types";
+import type { MockControl } from "./overlay";
 import { MockTimeline } from "./timeline";
 
 /** Same cadence as the backend's `/ws/live` batches (FR-30). */
@@ -8,6 +9,15 @@ export interface MockSourceOptions {
   loadFlight: () => Promise<FlightFile>;
   now?: () => number;
   setInterval?: (fn: () => void, ms: number) => () => void;
+  /**
+   * Start of the shared mock timeline (epoch ms). The mock backend builds the same timeline, so the past it
+   * serves and the live feed agree on every ID (ADR-0013). Defaults to the moment the flight has loaded.
+   */
+  epochMs?: number;
+  /** Where the live feed starts reading (defaults to the epoch). */
+  fromMs?: number;
+  /** Blocks, status overrides and injected records from the mock backend. */
+  control?: MockControl;
 }
 
 const browserInterval = (fn: () => void, ms: number) => {
@@ -32,14 +42,20 @@ export function createMockSource(options: MockSourceOptions): DataSource {
         .loadFlight()
         .then((flight) => {
           if (stopped) return;
-          const timeline = new MockTimeline(flight, now());
-          let last = timeline.startMs;
+          const timeline = new MockTimeline(flight, options.epochMs ?? now());
+          let last = options.fromMs ?? timeline.startMs;
           let seq = 0;
           onState("open");
           stopTimer = every(() => {
             const t = now();
-            const slice = timeline.between(last, t);
+            const control = options.control;
+            const slice = timeline.between(last, t, control?.policy());
             last = t;
+            if (control) {
+              const extra = control.drain();
+              slice.alerts.push(...extra.alerts);
+              slice.agent_steps.push(...extra.agent_steps);
+            }
             const frame: WsFrame = { type: "batch", seq: seq++, ...slice, dropped: 0 };
             onFrame(frame);
           }, FRAME_INTERVAL_MS);

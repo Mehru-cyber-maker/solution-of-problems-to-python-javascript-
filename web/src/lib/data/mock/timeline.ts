@@ -14,10 +14,45 @@ type CycleEvent =
   | { offset: number; kind: "alert"; episode: number; status: Alert["status"] }
   | { offset: number; kind: "step"; episode: number; step: number };
 
+/** One run of a scripted episode: episode `index` of cycle `cycle`. */
+export interface EpisodeRef {
+  cycle: number;
+  index: number;
+}
+
 export type TimelineEvent =
-  | { at: number; kind: "message"; message: MessageEnvelope }
-  | { at: number; kind: "alert"; alert: Alert }
-  | { at: number; kind: "step"; step: AgentStep };
+  | { at: number; kind: "message"; message: MessageEnvelope; episode?: EpisodeRef }
+  | { at: number; kind: "alert"; alert: Alert; episode: EpisodeRef }
+  | { at: number; kind: "step"; step: AgentStep; episode: EpisodeRef };
+
+/**
+ * What the mock "backend" has changed (ADR-0013): blocks the sensor enforces and alert statuses set by people.
+ * Applied the same way to the live feed and to history queries, so both always agree.
+ */
+export interface TimelinePolicy {
+  /** True when the sensor drops frames from this sender at `atMs` (an active block). */
+  blocked(ip: string, port: number, sysId: number, atMs: number): boolean;
+  /** The status a person set for this alert, and when; later scripted updates keep that status. */
+  override(alertId: string): { status: Alert["status"]; at: number } | undefined;
+}
+
+/** IDs of everything one episode run produces (seeded, so the same run always has the same IDs). */
+export interface EpisodeIds {
+  alertId: string;
+  runId: string;
+  approvalId: string;
+  reportId: string;
+}
+
+export function episodeIds(cycle: number, index: number): EpisodeIds {
+  const seed = cycle * 1009 + index * 31;
+  return {
+    alertId: seededUuid(seed + 1),
+    runId: seededUuid(seed + 2),
+    approvalId: seededUuid(seed + 3),
+    reportId: seededUuid(seed + 4),
+  };
+}
 
 export interface TimelineSlice {
   messages: MessageEnvelope[];
@@ -28,7 +63,7 @@ export interface TimelineSlice {
 const FIRST_STEP_DELAY_MS = 200;
 
 export class MockTimeline {
-  private readonly events: CycleEvent[];
+  private readonly plan: CycleEvent[];
   /** Same-millisecond counter per event, for unique stream IDs (`<ms>-<n>`). */
   private readonly idSuffix: number[];
   private readonly loopsPerCycle: number;
@@ -78,7 +113,7 @@ export class MockTimeline {
     });
     const order = { flight: 0, attack: 0, alert: 1, step: 2 } as const;
     events.sort((a, b) => a.offset - b.offset || order[a.kind] - order[b.kind]);
-    this.events = events;
+    this.plan = events;
     this.idSuffix = [];
     let prev = -1;
     let n = 0;
@@ -90,20 +125,69 @@ export class MockTimeline {
   }
 
   /** Everything that happened in the half-open interval (fromMs, toMs]. */
-  between(fromMs: number, toMs: number): TimelineSlice {
+  between(fromMs: number, toMs: number, policy?: TimelinePolicy): TimelineSlice {
     const out: TimelineSlice = { messages: [], alerts: [], agent_steps: [] };
+    for (const ev of this.events(fromMs, toMs, policy)) {
+      if (ev.kind === "message") out.messages.push(ev.message);
+      else if (ev.kind === "alert") out.alerts.push(ev.alert);
+      else out.agent_steps.push(ev.step);
+    }
+    return out;
+  }
+
+  /**
+   * Events in (fromMs, toMs], in order, with the policy applied: frames from a blocked sender are dropped (the
+   * sensor drops them before publishing), an episode whose attacker was already blocked when it started raises
+   * no alert and starts no investigation, and alert updates after a person's decision keep that decision.
+   * `episodesOnly` skips the normal flight (for queries about alerts and runs).
+   */
+  events(
+    fromMs: number,
+    toMs: number,
+    policy?: TimelinePolicy,
+    episodesOnly = false,
+  ): TimelineEvent[] {
+    const out: TimelineEvent[] = [];
     if (toMs <= fromMs) return out;
     const first = Math.max(0, Math.floor((fromMs - this.startMs) / CYCLE_MS));
     const last = Math.floor((toMs - this.startMs) / CYCLE_MS);
     for (let c = first; c <= last; c++) {
+      const silenced = this.episodes.map((ep) =>
+        policy
+          ? policy.blocked(
+              ep.attacker.ip,
+              ep.attacker.port,
+              ep.attacker.sysId,
+              this.startMs + c * CYCLE_MS + ep.startMs,
+            )
+          : false,
+      );
       for (const ev of this.cycle(c)) {
         if (ev.at <= fromMs || ev.at > toMs) continue;
-        if (ev.kind === "message") out.messages.push(ev.message);
-        else if (ev.kind === "alert") out.alerts.push(ev.alert);
-        else out.agent_steps.push(ev.step);
+        if (episodesOnly && ev.episode === undefined) continue;
+        if (ev.kind === "message") {
+          const m = ev.message.msg;
+          if (policy?.blocked(m.src_ip, m.src_port, m.sys_id, ev.at)) continue;
+          out.push(ev);
+          continue;
+        }
+        if (silenced[ev.episode.index]) continue;
+        if (ev.kind === "alert" && policy) {
+          const o = policy.override(ev.alert.alert_id);
+          if (o && ev.at >= o.at) {
+            out.push({ ...ev, alert: { ...ev.alert, status: o.status } });
+            continue;
+          }
+        }
+        out.push(ev);
       }
     }
     return out;
+  }
+
+  /** Cycle index of a time (episode runs are numbered by it). */
+  cycleOf(atMs: number): number {
+    return Math.floor((atMs - this.startMs) / CYCLE_MS);
   }
 
   private cycle(c: number): TimelineEvent[] {
@@ -117,17 +201,16 @@ export class MockTimeline {
 
   private materialize(c: number): TimelineEvent[] {
     const base = this.startMs + c * CYCLE_MS;
-    const idOf = (i: number) => `${base + (this.events[i]?.offset ?? 0)}-${this.idSuffix[i] ?? 0}`;
+    const idOf = (i: number) => `${base + (this.plan[i]?.offset ?? 0)}-${this.idSuffix[i] ?? 0}`;
     const attackIds = this.episodes.map(() => [] as string[]);
-    const alertIds = this.episodes.map((_, e) => seededUuid(c * 1009 + e * 31 + 1));
-    const runIds = this.episodes.map((_, e) => seededUuid(c * 1009 + e * 31 + 2));
+    const ids = this.episodes.map((_, e) => episodeIds(c, e));
     // Evidence is fixed when the alert is first raised: later status updates cite the same frames.
     const evidenceOf: (string[] | undefined)[] = this.episodes.map(() => undefined);
     const evidence = (e: number, count: number) =>
       (evidenceOf[e] ??= (attackIds[e] ?? []).slice(0, count));
     const out: TimelineEvent[] = [];
 
-    this.events.forEach((ev, i) => {
+    this.plan.forEach((ev, i) => {
       const at = base + ev.offset;
       const ts = at / 1000;
       if (ev.kind === "flight") {
@@ -156,7 +239,12 @@ export class MockTimeline {
           signed: false,
           ...tpl,
         };
-        out.push({ at, kind: "message", message: { id, msg } });
+        out.push({
+          at,
+          kind: "message",
+          message: { id, msg },
+          episode: { cycle: c, index: ev.episode },
+        });
       } else if (ev.kind === "alert") {
         const ep = this.episodes[ev.episode];
         if (!ep) return;
@@ -164,7 +252,7 @@ export class MockTimeline {
         if (first === undefined) return;
         const alert: Alert = {
           schema_version: 1,
-          alert_id: alertIds[ev.episode] ?? "",
+          alert_id: ids[ev.episode]?.alertId ?? "",
           ts: (base + ep.startMs + ep.alertAfterMs) / 1000,
           drone_id: ep.droneId,
           attack_type: ep.attackType,
@@ -175,19 +263,18 @@ export class MockTimeline {
           affected_components: ep.components,
           status: ev.status,
         };
-        out.push({ at, kind: "alert", alert });
+        out.push({ at, kind: "alert", alert, episode: { cycle: c, index: ev.episode } });
       } else {
         const ep = this.episodes[ev.episode];
         if (!ep) return;
         const step = this.step(ep, ev.step, {
           ts,
-          runId: runIds[ev.episode] ?? "",
+          ids: ids[ev.episode] ?? episodeIds(c, ev.episode),
           stepId: seededUuid(c * 1009 + ev.episode * 31 + 100 + ev.step),
-          alertId: alertIds[ev.episode] ?? "",
           evidence: evidence(ev.episode, ep.evidenceCount),
           framesSoFar: (attackIds[ev.episode] ?? []).length,
         });
-        out.push({ at, kind: "step", step });
+        out.push({ at, kind: "step", step, episode: { cycle: c, index: ev.episode } });
       }
     });
     return out;
@@ -198,9 +285,8 @@ export class MockTimeline {
     index: number,
     ctx: {
       ts: number;
-      runId: string;
+      ids: EpisodeIds;
       stepId: string;
-      alertId: string;
       evidence: string[];
       framesSoFar: number;
     },
@@ -222,7 +308,7 @@ export class MockTimeline {
     switch (p.kind) {
       case "thought":
         summary = `Investigating the ${ep.attackType} alert on drone ${ep.droneId} (score ${ep.score.toFixed(2)}).`;
-        data = { alert_id: ctx.alertId };
+        data = { alert_id: ctx.ids.alertId };
         break;
       case "tool_call": {
         const call = index < 3 ? toolCalls[0] : toolCalls[1];
@@ -252,12 +338,13 @@ export class MockTimeline {
         summary = `Requested admin approval to block ${sender} (sys_id ${ep.attacker.sysId}); it expires in 15 min.`;
         data = {
           action: "block_sender",
+          approval_id: ctx.ids.approvalId,
           target: { src_ip: ep.attacker.ip, src_port: ep.attacker.port, sys_id: ep.attacker.sysId },
         };
         break;
       case "report":
         summary = `Report: ${ep.attackType} against drone ${ep.droneId}; recommended action ${ep.decision}.`;
-        data = { citations: cites, checker: "passed" };
+        data = { citations: cites, checker: "passed", report_id: ctx.ids.reportId };
         break;
       default:
         summary = "Investigation finished.";
@@ -266,7 +353,7 @@ export class MockTimeline {
     return {
       schema_version: 1,
       step_id: ctx.stepId,
-      run_id: ctx.runId,
+      run_id: ctx.ids.runId,
       seq: index,
       ts: ctx.ts,
       mode: "investigation",

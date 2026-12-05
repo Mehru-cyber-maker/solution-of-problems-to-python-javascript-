@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useStore } from "zustand";
 
 import { createPipelineFeed, type Feed, type FeedBatch } from "@/lib/airspace/feed";
+import type { SentinelApi } from "@/lib/api/sentinel";
 import { createWorkerFeed } from "@/lib/airspace/workerFeed";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useClientValue } from "@/lib/hooks/useClient";
@@ -12,6 +13,8 @@ import { publicConfig } from "@/lib/publicConfig";
 
 import { createLiveSource } from "./live";
 import { parseLoad, withSyntheticLoad } from "./mock/load";
+import { MockControl, type MockInjection, type MockLink, type MockOverlay } from "./mock/overlay";
+import { HISTORY_MS, MockServer } from "./mock/server";
 import { createMockSource, fetchFlight } from "./mock/source";
 import { createLiveStore, type LiveState, type LiveStore } from "./store";
 import type { DataSource } from "./types";
@@ -23,9 +26,32 @@ interface LiveContextValue {
   /** Every feed batch, for consumers that must not go through React state (the particle engine). */
   subscribe: (fn: BatchListener) => () => void;
   inWorker: boolean;
+  /** The backend the pages query: the in-browser mock (ADR-0013) or, from Phase 8c-2, the REST API. */
+  api: SentinelApi | null;
 }
 
-const LiveContext = createContext<LiveContextValue | null>(null);
+/** Forwards the mock server's changes to whichever feed is running (worker, or main thread after a fallback). */
+class MockRelay implements MockLink {
+  target: MockLink | null = null;
+  private overlay: MockOverlay | null = null;
+  connect(target: MockLink | null) {
+    this.target = target;
+    if (target && this.overlay) target.setOverlay(this.overlay);
+  }
+  setOverlay(overlay: MockOverlay) {
+    this.overlay = overlay;
+    this.target?.setOverlay(overlay);
+  }
+  inject(injection: MockInjection) {
+    this.target?.inject(injection);
+  }
+  reset() {
+    this.overlay = null;
+    this.target = null;
+  }
+}
+
+export const LiveContext = createContext<LiveContextValue | null>(null);
 
 /**
  * Starts the feed for signed-in pages (ADR-0012): a Web Worker owns the data source, parses frames and runs
@@ -45,6 +71,10 @@ export function LiveProvider({
   const [listeners] = useState(() => new Set<BatchListener>());
   const [workerFailed, setWorkerFailed] = useState(false);
   const workerSupported = useClientValue(() => typeof Worker !== "undefined", false);
+  const [mockServer] = useState(() =>
+    publicConfig.dataSource === "mock" ? new MockServer(() => fetchFlight()) : null,
+  );
+  const [relay] = useState(() => new MockRelay());
   const inWorker = !injected && workerSupported && !workerFailed;
   const signedIn = auth.session !== null;
 
@@ -55,6 +85,13 @@ export function LiveProvider({
     const load = syntheticLoad();
     const { ingestBatch, setConnection, reset } = store.getState();
     reset();
+    // One timeline for the feed and the mock backend: it starts HISTORY_MS before now, so the backend has a
+    // past to serve, and the feed starts reading at now (ADR-0013).
+    const fromMs = Date.now();
+    const epochMs = fromMs - HISTORY_MS;
+    relay.reset();
+    if (mockServer && auth.session)
+      mockServer.attach({ epochMs, link: relay, user: auth.session.user });
     const handlers = {
       onBatch: (batch: FeedBatch) => {
         const t0 = performance.now();
@@ -74,9 +111,14 @@ export function LiveProvider({
               getAccessToken: auth.getAccessToken,
               refresh: auth.refresh,
             })
-          : withSyntheticLoad(createMockSource({ loadFlight: () => fetchFlight() }), load));
+          : withSyntheticLoad(
+              createMockSource({ loadFlight: () => fetchFlight(), epochMs, fromMs, control }),
+              load,
+            ));
+      relay.connect(control);
       return createPipelineFeed(source);
     };
+    const control = new MockControl();
 
     let stop: () => void;
     if (injected || typeof Worker === "undefined") {
@@ -87,6 +129,8 @@ export function LiveProvider({
         wsUrl: publicConfig.wsUrl,
         flightUrl: new URL("/mock/flight.json", window.location.href).toString(),
         load,
+        epochMs,
+        fromMs,
         getAccessToken: auth.getAccessToken,
         refresh: auth.refresh,
         onWorkerError: () => {
@@ -96,11 +140,16 @@ export function LiveProvider({
         },
       });
       stop = feed.start(handlers);
+      relay.connect(feed.mock);
     }
-    return () => stop();
+    return () => {
+      stop();
+      relay.reset();
+      mockServer?.detach();
+    };
     // auth callbacks are stable for a session; restart only when signing in or out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, injected, store, listeners]);
+  }, [signedIn, injected, store, listeners, mockServer, relay]);
 
   const [subscribe] = useState(() => (fn: BatchListener) => {
     listeners.add(fn);
@@ -110,7 +159,9 @@ export function LiveProvider({
   });
 
   return (
-    <LiveContext.Provider value={{ store, subscribe, inWorker }}>{children}</LiveContext.Provider>
+    <LiveContext.Provider value={{ store, subscribe, inWorker, api: mockServer }}>
+      {children}
+    </LiveContext.Provider>
   );
 }
 
@@ -137,6 +188,11 @@ export function useFeedSubscription(): LiveContextValue["subscribe"] {
 /** Synthetic extra msg/s from `?load=` (mock only), 0 otherwise. */
 function syntheticLoad(): number {
   return publicConfig.dataSource === "live" ? 0 : parseLoad(window.location.search);
+}
+
+/** The backend the pages query (null in live mode until Phase 8c-2 wires the REST client). */
+export function useApi(): SentinelApi | null {
+  return useLiveContext().api;
 }
 
 export function useFeedInfo(): { load: number; inWorker: boolean } {

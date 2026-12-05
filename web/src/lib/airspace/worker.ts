@@ -7,6 +7,7 @@
  */
 import { createLiveSource } from "@/lib/data/live";
 import { withSyntheticLoad } from "@/lib/data/mock/load";
+import { MockControl } from "@/lib/data/mock/overlay";
 import { createMockSource, fetchFlight } from "@/lib/data/mock/source";
 
 import { createPipelineFeed } from "./feed";
@@ -21,6 +22,8 @@ const scope = self as unknown as WorkerScope;
 let stop: (() => void) | null = null;
 let token: string | null = null;
 let pendingRefresh: ((ok: boolean) => void) | null = null;
+/** Blocks, status overrides and injected records from the page's mock backend (mock mode only). */
+let control = new MockControl();
 
 scope.onmessage = (ev) => {
   const msg = ev.data;
@@ -28,6 +31,7 @@ scope.onmessage = (ev) => {
     case "start": {
       stop?.();
       token = msg.token;
+      control = new MockControl();
       const source =
         msg.dataSource === "live"
           ? createLiveSource({
@@ -40,7 +44,12 @@ scope.onmessage = (ev) => {
                 }),
             })
           : withSyntheticLoad(
-              createMockSource({ loadFlight: () => fetchFlight(msg.flightUrl) }),
+              createMockSource({
+                loadFlight: () => fetchFlight(msg.flightUrl),
+                epochMs: msg.epochMs,
+                fromMs: msg.fromMs,
+                control,
+              }),
               msg.load,
             );
       stop = createPipelineFeed(source).start({
@@ -60,6 +69,12 @@ scope.onmessage = (ev) => {
       token = msg.token;
       pendingRefresh?.(msg.ok);
       pendingRefresh = null;
+      break;
+    case "mock-overlay":
+      control.setOverlay(msg.overlay);
+      break;
+    case "mock-inject":
+      control.inject(msg.injection);
       break;
     case "stop":
       stop?.();
