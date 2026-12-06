@@ -1,0 +1,13 @@
+# Line endings: LF everywhere, also on a Windows checkout. Shell scripts, Makefiles and Dockerfiles
+# break with CRLF (bash: $'\r': command not found), and the Redis ACL script is mounted into a container.
+* text=auto eol=lf
+
+# Binary files: never convert or diff as text.
+*.png  binary
+*.jpg  binary
+*.glb  binary
+*.gz   binary
+*.pcap binary
+*.tlog binary
+*.webm binary
+*.parquet binary

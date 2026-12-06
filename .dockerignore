@@ -1,0 +1,32 @@
+# Build context for the service images (docker-compose.yml builds them from the repo root).
+# The Dockerfiles copy only contracts/, common/ and their own service directories; keep local
+# environments, data, models, experiment runs and caches out of the context.
+.git
+.venv
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.coverage
+**/htmlcov
+**/mlruns
+**/mlartifacts
+**/bench_results
+**/eval_results
+data
+models
+e2e/.work
+e2e/e2e_results
+web
+.env
+.env.*
+!.env.example
+*.parquet
+*.joblib
+*.pcap
+*.pcapng
+*.tlog
+!fixtures/**

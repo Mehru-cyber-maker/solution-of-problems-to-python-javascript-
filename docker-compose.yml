@@ -31,7 +31,9 @@ services:
       - pgdata:/home/postgres/pgdata/data
     healthcheck:
       <<: *hc
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Over TCP: on first start the image's init server listens on the Unix socket only, so a socket
+      # check passes before the real server is up and the backend's first migration is refused.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
     networks: [sentinel]
 
   # One ACL user per service (NFR-18, ADR-0008); the unauthenticated default user is off. The users
