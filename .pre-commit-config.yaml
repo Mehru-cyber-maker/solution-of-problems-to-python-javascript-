@@ -7,6 +7,8 @@ repos:
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
       - id: check-yaml
+        # Compose override files use compose's own YAML tags (!override).
+        exclude: ^scripts/ci/compose\..*\.yml$
       - id: check-json
       - id: check-added-large-files
         args: [--maxkb=5000]

@@ -16,6 +16,9 @@ jobs:
   python:
     name: python (${{ matrix.service }})
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +78,9 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -100,6 +106,9 @@ jobs:
   web-e2e:
     needs: web
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -137,6 +146,9 @@ jobs:
   web-e2e-live:
     needs: web
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     services:
       postgres:
         image: timescale/timescaledb-ha:pg16
@@ -182,8 +194,56 @@ jobs:
             e2e/e2e_results/webstack/*.log
           if-no-files-found: ignore
 
+  # Phase 10: the scripted demo end to end without a presenter (make demo-smoke): local stack, the
+  # attack, the alert, the agent's request, approval, block, and the re-sent attack dropped. It uses
+  # a small model trained on the committed fixture (models are never committed).
+  demo:
+    runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: timescale/timescaledb-ha:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - name: Install the services and the stack driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e common -e sensor -e attacks -e ml -e backend -e "e2e[dev]"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+      - name: Lint and test the e2e package (stack driver, report, demo driver)
+        run: make -C e2e lint test PYTHON=python
+      - name: Train the mini model on the committed fixture
+        run: make -C e2e mini-model PYTHON=python
+      - name: Demo, unattended
+        run: E2E_MODEL_DIR=$PWD/e2e/.work/mini-model make demo-smoke PYTHON=python < /dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-smoke
+          path: e2e/e2e_results/demo/
+          if-no-files-found: ignore
+
   compose:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Validate docker-compose.yml
@@ -191,15 +251,76 @@ jobs:
       - name: Published ports bound to 127.0.0.1 only (NFR-17)
         run: pip install pyyaml && python3 scripts/check_compose.py
 
+  # The real images: build them, start the stack from a generated .env (scripts/make_env.py) with a
+  # mini model, check every healthcheck and the migrations on TimescaleDB, then run the demo in
+  # compose mode (simulated drones and GCS, no PX4). MinIO is left out until ADR-0019 is decided:
+  # its Docker Hub images are gone.
+  compose-stack:
+    runs-on: ubuntu-latest
+    # Hang guard: building the three images takes about 6 min, so this job gets 30 min.
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:scripts/ci/compose.no-minio.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - name: Install the stack driver and the trainer (the images install their own)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e common -e sensor -e attacks -e ml -e backend -e e2e
+      - name: Generate .env and the mini model (models/current)
+        run: |
+          python3 scripts/make_env.py --quiet
+          make -C e2e mini-model PYTHON=python
+          mkdir -p models && cp -r e2e/.work/mini-model models/current
+      - name: Build the images and start the stack (every healthcheck must pass)
+        run: docker compose --profile sensor --profile ml up -d --build --wait --wait-timeout 300
+      - name: No container restarted (a restart means a start-up race)
+        run: |
+          docker inspect -f '{{.Name}} {{.RestartCount}}' $(docker compose ps -q) | tee restarts.txt
+          ! awk '$2 != 0' restarts.txt | grep .
+      - name: Demo in compose mode, unattended
+        run: |
+          scripts/demo.sh --stack compose --simulate-peers --auto --normal-s 10 \
+            --result "$PWD/e2e/e2e_results/demo/compose.json" < /dev/null
+        env:
+          PYTHON: python
+      - name: Container logs
+        if: always()
+        run: |
+          mkdir -p e2e/e2e_results/demo
+          docker compose --profile sensor --profile ml logs --no-color > e2e/e2e_results/demo/compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-stack
+          path: e2e/e2e_results/demo/
+          if-no-files-found: ignore
+      - name: Tear down
+        if: always()
+        run: docker compose --profile sensor --profile ml down -v
+
   docs:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Requirements traceability (every FR/NFR has a phase and a test)
         run: python3 scripts/check_requirements.py
+      - name: Architecture doc (five Mermaid views; streams, paths, ADRs and ports exist)
+        run: python3 scripts/check_architecture.py
 
   pre-commit:
     runs-on: ubuntu-latest
+    # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
+    # at 20 min instead of holding a runner for the 6 h default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

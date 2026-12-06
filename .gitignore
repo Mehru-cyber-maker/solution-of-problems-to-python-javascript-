@@ -67,3 +67,6 @@ e2e/e2e_results/
 !e2e/tests/data/
 !web/src/lib/data/
 !web/public/models/
+
+# Phase 10 demo video (make -C web demo-video)
+web/demo-video/
