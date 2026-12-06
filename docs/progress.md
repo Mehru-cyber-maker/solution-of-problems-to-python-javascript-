@@ -1260,6 +1260,63 @@ Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hi
 - The live-LLM eval (M-9) and a live-LLM demo. Both need an API key; the demo uses the offline reference analyst.
 - The CI `demo` job and the hang guard. They run on GitHub with this PR.
 
+## Phase 10 — Laptop readiness check (2026-12-06, branch `phase-10-demo`)
+Goal: the presenting laptop (Windows) runs the demo first time, from a fresh clone, with no manual
+configuration.
+
+### Found and fixed
+- **The `minio/minio` and `minio/mc` images are gone from Docker Hub** (404). `docker compose up` could not
+  start on a fresh machine: `backend` and `sensor` wait for `minio-init`. The fix needs a choice, so it is
+  **ADR-0019 (Proposed)**. Meanwhile:
+  - plan A (`make demo`) needs only the `postgres` service, so it is unaffected;
+  - `scripts/ci/compose.no-minio.yml` starts every other service.
+- **Postgres healthcheck race:** on first start, the image's init server listens on the Unix socket only, so
+  `pg_isready` passed before the real server was up. The healthcheck now checks over TCP.
+- **No `.dockerignore`:** the build context included `.venv`, `node_modules`, `data/`, `e2e/.work` and `.git`
+  (over 3 GB here). It now excludes them.
+- **`scripts/demo.sh`:**
+  - its hint named a make target that does not exist (`make -C ml all`);
+  - it now reads `E2E_DATABASE_URL` from `.env`.
+- **The demo now checks ports before starting.** If the MAVLink UDP ports or port 8000 are taken (by a compose
+  sensor or backend, PX4, QGroundControl or an earlier demo), it says what to stop. Before, it showed a
+  traceback.
+- **No Windows line-ending protection:** `.gitattributes` now forces LF. Every committed file was already LF.
+
+### Added
+- `scripts/make_env.py`: writes `.env` from `.env.example`. It sets:
+  - random secrets (Postgres, the 5 Redis users, MinIO, JWT, the bootstrap admin), with matching database URLs;
+  - the web origin `http://127.0.0.1:3000`;
+  - the offline reference analyst, unless `ANTHROPIC_API_KEY` is set.
+
+  It never overwrites `.env` without `--force`, and writes it with mode 0600. 6 tests.
+- `scripts/setup_wsl.sh`: a one-shot setup for Ubuntu 24.04 / WSL 2 that is safe to run again (see
+  `docs/laptop-setup.md`).
+- `make demo ARGS="--stack compose --simulate-peers"`: the compose-mode demo without PX4 SITL.
+- CI job `compose-stack`: builds the images, starts the stack from a generated `.env` with the mini model,
+  fails if any container restarted, runs the compose-mode demo, then tears down.
+- `docs/laptop-setup.md` (Windows side, Ubuntu side, presenting, troubleshooting) and `scripts/README.md` rows.
+
+### Results (cloud container)
+| Check | Result |
+|---|---|
+| Fresh clone of `phase-10-demo`: `make setup` | passed |
+| Fresh clone: `make -C ml data dataset train` (`docs/` untouched) | passed in 6 min 15 s; `git status` clean |
+| Fresh clone: lint, every service | clean |
+| Fresh clone: tests | common 181, sensor 66, attacks 128, ml 120, backend 339 + 1 skipped, e2e 47, web 166 |
+| Fresh clone: `make demo ARGS="--auto"` with its own model | passed: alert in 2 ms, block applied 77 ms after approval, 21/21 re-sent frames dropped |
+| Docker images (sensor, ml, backend, mlflow) built from the Dockerfiles | passed (here with the proxy's CA added in a scratch copy) |
+| `docker compose up --wait` with fresh volumes (no MinIO) | all 5 services healthy, 0 restarts |
+| `make demo ARGS="--stack compose --simulate-peers --auto"` | passed twice: alert in 3–4 ms, block applied 66–88 ms after approval, all re-sent frames dropped |
+| `make demo ARGS="--auto"` on the compose PostgreSQL, database URL read from `.env` | passed |
+| `scripts/setup_wsl.sh --no-docker --no-smoke` in a clean `ubuntu:24.04` container, as a sudo user | passed in 8 min 8 s: Python 3.11.18 through uv, Node v20.20.2 (checksum OK), `make setup`, `.env`, model trained, web build |
+| Its Docker Engine step, alone, in a privileged `ubuntu:24.04` container | Docker's apt repository, `docker-ce` and the compose plugin installed; the daemon could not start in a nested container (`ulimit` not permitted). The script now stops with a WSL systemd hint if that happens. |
+| e2e package | 56 tests (9 new), lint clean; pre-commit and `detect-secrets` clean |
+
+### Not verified here
+- WSL itself, Docker Engine inside WSL, and the Windows browser reaching `127.0.0.1:3000` in WSL. These can
+  only be checked on the laptop.
+- The CI `compose-stack` job. It runs on GitHub with this push.
+
 ## Next
 1. On your machine: `cp .env.example .env` (set CHANGE_ME values) → `make setup` → `make up` → all services healthy.
 2. Finish Phase 0 (PX4 heartbeat) and the Phase 3a/3b checks on real PX4 SITL (instructions in `sensor/README.md`,
@@ -1296,9 +1353,7 @@ Generalisation to an unseen flood fell (0.532 → 0.358). It is reported, not hi
     typing fix; the 3 physics residuals as features; new training runs for the hard cases, with the held-out test
     runs untouched; thresholds tuned on the validation split; ADR-0016 (block a sustained flood after approval)
     plus eval cases; a full `make e2e`; a before/after table in `docs/evaluation.md`.
-18. Phase 10, on your machine (presenting laptop):
-    - start PX4 SITL and the compose stack;
-    - run `make demo ARGS="--stack compose --auto"` twice;
-    - record `make demo-video` there;
-    - work through `docs/demo-fallback.md` "Before the day".
+18. Phase 10, on the presenting laptop: follow `docs/laptop-setup.md` (WSL 2 + `scripts/setup_wsl.sh`), run
+    `make demo ARGS="--auto"` twice, record `make demo-video` there, and work through `docs/demo-fallback.md`
+    "Before the day". Decide ADR-0019 (MinIO image) for the full compose stack.
 19. Write the report from `docs/report-outline.md`: the literature review needs sources you have read yourself. Rehearse `docs/viva.md`.

@@ -15,14 +15,15 @@ what the demo prints during the run. Do not quote any other number.
 
 ## Before the day
 
-1. Rehearse on **the laptop you will present with**, with the same power settings, display and network. A
+1. Set the laptop up with [`docs/laptop-setup.md`](laptop-setup.md) (Windows: WSL 2 + `scripts/setup_wsl.sh`).
+2. Rehearse on **the laptop you will present with**, with the same power settings, display and network. A
    rehearsal on another machine proves nothing about this one.
-2. Run `make demo ARGS="--auto"` until it passes twice in a row. It exits 0 only if every step happened.
-3. Record the fallback video with `make demo-video` and play it once, start to finish, on the presenting laptop.
+3. Run `make demo ARGS="--auto"` until it passes twice in a row. It exits 0 only if every step happened.
+4. Record the fallback video with `make demo-video` and play it once, start to finish, on the presenting laptop.
    Keep a second copy on a USB stick.
-4. Check plan C: `make -C web serve`, open <http://127.0.0.1:3100>, sign in as `admin@demo.sentinel` /
+5. Check plan C: `make -C web serve`, open <http://127.0.0.1:3100>, sign in as `admin@demo.sentinel` /
    `demo-admin` (mock data only, no backend), and approve one block on the Alerts page.
-5. Turn off notifications, sleep and screen savers. Set the terminal font to at least 18 pt.
+6. Turn off notifications, sleep and screen savers. Set the terminal font to at least 18 pt.
 
 ## 30 minutes before
 

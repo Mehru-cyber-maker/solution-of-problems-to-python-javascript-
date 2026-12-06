@@ -63,9 +63,11 @@ really drops the attacker's packets, and the proxy fails **open** if Redis is do
 ## Quick start
 
 Prerequisites: Python 3.11, Node 20, Docker with compose, make. PX4 SITL for live traffic (see `docs/progress.md`).
+On Windows, or a fresh Ubuntu 24.04: [`docs/laptop-setup.md`](docs/laptop-setup.md) (`scripts/setup_wsl.sh` installs
+everything, writes `.env` and trains the model).
 
 ```bash
-cp .env.example .env        # set every CHANGE_ME value
+python3 scripts/make_env.py  # .env from .env.example with fresh random secrets (or copy it and set every CHANGE_ME)
 make setup                  # .venv (Python 3.11) with all services + web node_modules
 make lint && make test      # everything
 make up                     # Postgres+TimescaleDB+pgvector, Redis, MinIO, MLflow
@@ -107,6 +109,7 @@ block → the attack is dropped. Demo-day plans A (live), B (video) and C (mock 
 | [`docs/evaluation.md`](docs/evaluation.md) | offline and end-to-end results |
 | [`docs/drone-anatomy.md`](docs/drone-anatomy.md) | drone components, threats, detection, mitigations |
 | [`docs/demo.md`](docs/demo.md), [`docs/demo-fallback.md`](docs/demo-fallback.md) | demo runbook and demo-day plans |
+| [`docs/laptop-setup.md`](docs/laptop-setup.md) | setting up the presenting laptop (Windows + WSL 2) |
 | [`docs/report-outline.md`](docs/report-outline.md), [`docs/viva.md`](docs/viva.md) | final report outline and viva preparation |
 | [`docs/review.md`](docs/review.md) | senior review and its fixes |
 | [`docs/adr/`](docs/adr/) | architecture decision records 0001–0018 |
