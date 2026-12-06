@@ -1,0 +1,16 @@
+# Compose override: the stack without MinIO (ADR-0019, proposed). The minio/minio and minio/mc images
+# left Docker Hub; until a replacement is chosen, CI starts every other service with this file:
+#   COMPOSE_FILE=docker-compose.yml:scripts/ci/compose.no-minio.yml docker compose ... up -d --wait
+# PCAP upload (sensor) and PCAP download links (backend) are unavailable meanwhile; detection, the
+# agent, approvals and blocks do not use MinIO. Needs Docker Compose 2.24+ (the !override tag).
+services:
+  minio: {profiles: [minio]}
+  minio-init: {profiles: [minio]}
+  mlflow: {profiles: [minio]}
+  backend:
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  sensor:
+    depends_on: !override
+      redis: {condition: service_healthy}

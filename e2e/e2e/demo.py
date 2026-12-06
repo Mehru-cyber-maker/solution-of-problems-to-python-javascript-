@@ -38,6 +38,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import sys
 import threading
 import time
@@ -551,6 +552,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--backend-port", type=int, default=8000, help="local stack backend port")
     p.add_argument("--web-url", default="http://127.0.0.1:3000", help="the web UI (live mode)")
     p.add_argument("--result", type=Path, default=None, help="write the measured steps as JSON")
+    p.add_argument(
+        "--simulate-peers",
+        action="store_true",
+        help="compose stack: play the drones and the GCS like the local stack (no PX4 SITL needed)",
+    )
     a = p.parse_args(argv)
     for name in ("normal_s", "attack_s", "probe_s"):
         if not 0 < getattr(a, name) <= 120:
@@ -558,6 +564,34 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     if not 0 <= a.pace <= 60:
         p.error("--pace must be in [0, 60]")
     return a
+
+
+def busy_udp_ports(cfg: E2eConfig, sensor: bool = True) -> list[int]:
+    """The MAVLink ports the simulated drones and GCS (and, with ``sensor``, the local sensor) bind
+    that something else already holds: a compose sensor, PX4 SITL, QGroundControl, an earlier
+    demo."""
+    t = cfg.topology
+    ports = [t.gcs_port, *(t.drone_base_port + i for i in range(t.drones))]
+    if sensor:
+        for i in range(t.drones):
+            ports += [t.listen_base_port + i, t.gcs_side_base_port + i]
+    busy = []
+    for port in ports:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.bind((t.host, port))
+            except OSError:
+                busy.append(port)
+    return busy
+
+
+def tcp_port_busy(port: int, host: str = "127.0.0.1") -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+        except OSError:
+            return True
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -573,6 +607,23 @@ def main(argv: list[str] | None = None) -> int:
     run_dir = WORK_DIR / f"demo-{time.strftime('%Y%m%dT%H%M%S')}"
     narrator.step(1, f"Start the stack ({cfg.target.value})")
     stack: Stack
+    if cfg.target is Target.LOCAL or args.simulate_peers:
+        own = "the local stack" if cfg.target is Target.LOCAL else "the simulated drones and GCS"
+        if busy := busy_udp_ports(cfg, sensor=cfg.target is Target.LOCAL):
+            print(
+                f"demo: UDP ports {', '.join(map(str, busy))} are in use, but {own} need them. "
+                "Stop whatever holds them (docker compose stop sensor; PX4 SITL; QGroundControl; "
+                "an earlier demo) and run it again.",
+                file=sys.stderr,
+            )
+            return 2
+    if cfg.target is Target.LOCAL and tcp_port_busy(args.backend_port):
+        print(
+            f"demo: port {args.backend_port} is in use, but the local stack's backend needs it. "
+            "Stop the compose backend (docker compose stop backend) or pass --backend-port.",
+            file=sys.stderr,
+        )
+        return 2
     try:
         if cfg.target is Target.COMPOSE:
             stack = ComposeStack(cfg, run_dir)
@@ -601,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
                 probe_s=args.probe_s,
                 pace_s=args.pace,
                 web_url=args.web_url,
-                play_peers=cfg.target is Target.LOCAL,
+                play_peers=cfg.target is Target.LOCAL or args.simulate_peers,
                 stdin=sys.stdin,
             )
             try:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import socket
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -10,7 +12,7 @@ from typing import Any
 import pytest
 
 from e2e import demo as d
-from e2e.config import E2eConfig
+from e2e.config import E2eConfig, Topology
 
 
 def _block(port: int, status: str = "active") -> dict[str, Any]:
@@ -85,6 +87,47 @@ def test_arguments_are_bounded(argv: list[str]) -> None:
 def test_defaults_are_the_presenter_mode_on_the_local_stack() -> None:
     a = d.parse_args([])
     assert (a.stack, a.auto, a.reset, a.pace, a.backend_port) == (None, False, False, 0.0, 8000)
+
+
+def test_simulate_peers_is_off_by_default() -> None:
+    assert d.parse_args([]).simulate_peers is False
+    assert d.parse_args(["--stack", "compose", "--simulate-peers"]).simulate_peers is True
+
+
+def _udp_held() -> socket.socket:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("127.0.0.1", 0))
+    return s
+
+
+def test_busy_udp_ports_names_the_ports_another_process_holds() -> None:
+    held = _udp_held()
+    try:
+        port = held.getsockname()[1]
+        free = [_udp_held() for _ in range(3)]
+        bases = [f.getsockname()[1] for f in free]
+        for f in free:
+            f.close()
+        # one drone: the GCS port is held, every other port is free
+        topo = Topology(drones=1, gcs_port=port, listen_base_port=bases[0])
+        topo = replace(topo, gcs_side_base_port=bases[1], drone_base_port=bases[2])
+        cfg = replace(E2eConfig(), topology=topo)
+        assert d.busy_udp_ports(cfg) == [port]
+        # the sensor's own ports are only checked for the local stack
+        cfg = replace(cfg, topology=replace(topo, gcs_port=bases[0], listen_base_port=port))
+        assert d.busy_udp_ports(cfg) == [port]
+        assert d.busy_udp_ports(cfg, sensor=False) == []
+    finally:
+        held.close()
+
+
+def test_tcp_port_busy() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert d.tcp_port_busy(port)
+    assert not d.tcp_port_busy(port)
 
 
 # ── approval step ───────────────────────────────────────────────────────────────────────────────

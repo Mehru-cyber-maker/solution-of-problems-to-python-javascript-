@@ -251,6 +251,59 @@ jobs:
       - name: Published ports bound to 127.0.0.1 only (NFR-17)
         run: pip install pyyaml && python3 scripts/check_compose.py
 
+  # The real images: build them, start the stack from a generated .env (scripts/make_env.py) with a
+  # mini model, check every healthcheck and the migrations on TimescaleDB, then run the demo in
+  # compose mode (simulated drones and GCS, no PX4). MinIO is left out until ADR-0019 is decided:
+  # its Docker Hub images are gone.
+  compose-stack:
+    runs-on: ubuntu-latest
+    # Hang guard: building the three images takes about 6 min, so this job gets 30 min.
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:scripts/ci/compose.no-minio.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+      - name: Install the stack driver and the trainer (the images install their own)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e common -e sensor -e attacks -e ml -e backend -e e2e
+      - name: Generate .env and the mini model (models/current)
+        run: |
+          python3 scripts/make_env.py --quiet
+          make -C e2e mini-model PYTHON=python
+          mkdir -p models && cp -r e2e/.work/mini-model models/current
+      - name: Build the images and start the stack (every healthcheck must pass)
+        run: docker compose --profile sensor --profile ml up -d --build --wait --wait-timeout 300
+      - name: No container restarted (a restart means a start-up race)
+        run: |
+          docker inspect -f '{{.Name}} {{.RestartCount}}' $(docker compose ps -q) | tee restarts.txt
+          ! awk '$2 != 0' restarts.txt | grep .
+      - name: Demo in compose mode, unattended
+        run: |
+          scripts/demo.sh --stack compose --simulate-peers --auto --normal-s 10 \
+            --result "$PWD/e2e/e2e_results/demo/compose.json" < /dev/null
+        env:
+          PYTHON: python
+      - name: Container logs
+        if: always()
+        run: |
+          mkdir -p e2e/e2e_results/demo
+          docker compose --profile sensor --profile ml logs --no-color > e2e/e2e_results/demo/compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-stack
+          path: e2e/e2e_results/demo/
+          if-no-files-found: ignore
+      - name: Tear down
+        if: always()
+        run: docker compose --profile sensor --profile ml down -v
+
   docs:
     runs-on: ubuntu-latest
     # Hang guard (Phase 10): the slowest job takes about 5 min; a stuck test now fails the job
